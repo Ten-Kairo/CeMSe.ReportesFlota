@@ -33,10 +33,10 @@ Aplicación de escritorio **portable** para Windows 11 que opera en **una sola m
 | Tema | Decisión | Motivo |
 |---|---|---|
 | Runtime | **.NET 10 (LTS)**, publicado como `win-x64`, **autocontenido y de un solo archivo** | No requiere instalar .NET ni nada más (D-01, D-06) |
-| UI | **WPF** con patrón MVC adaptado (§3) | D-02 |
+| UI | **WPF** con patrón **MVVM** (§3) | D-02; MVVM es el patrón natural de WPF |
 | Excel | **ClosedXML** (licencia MIT) | No requiere Office instalado |
 | CSV | **CsvHelper** | Delimitador y codificación configurables [D-31] |
-| Infraestructura de UI | **CommunityToolkit.Mvvm** (enlace de datos y comandos) | Evita código repetitivo de `INotifyPropertyChanged` |
+| Infraestructura MVVM | **CommunityToolkit.Mvvm** (`ObservableObject`, `[ObservableProperty]`, `[RelayCommand]`, mensajería) | Evita código repetitivo de `INotifyPropertyChanged` e `ICommand`; librería de Microsoft (MIT) |
 | Inyección de dependencias | `Microsoft.Extensions.DependencyInjection` | Facilita las pruebas |
 | Reglas | Archivos JSON versionados y **firmados** | Editables sin recompilar; no se pueden alterar sin que se detecte |
 | Contraseñas | **PBKDF2-SHA256** (incluido en .NET), ≥600 mil iteraciones, sal por usuario | No requiere librerías externas; estándar recomendado por OWASP |
@@ -75,7 +75,7 @@ La app no escribe en el registro, en `%ProgramData%` ni en `Program Files`. Lo q
 ```
 ┌───────────────────────────────────────────────────────────────┐
 │  Presentación (WPF)                                           │
-│   Vistas (XAML) ◄─binding─ Controladores ──► casos de uso     │
+│   Vistas (XAML) ◄─binding─ VistaModelos ──► casos de uso      │
 └───────────────────────────────┬───────────────────────────────┘
 ┌───────────────────────────────▼───────────────────────────────┐
 │  Aplicación (casos de uso + interfaces)                       │
@@ -96,17 +96,22 @@ La app no escribe en el registro, en `%ProgramData%` ni en `Program Files`. Lo q
 └───────────────────────────────────────────────────────────────┘
 ```
 
-### MVC en WPF
-
-WPF está pensado para MVVM. Para respetar el requisito de MVC sin pelear con el framework:
+### MVVM en WPF
 
 | Rol | En WPF | Responsabilidad |
 |---|---|---|
-| **Modelo** | Dominio + Aplicación | Reglas de negocio, datos, seguridad y auditoría |
-| **Vista** | `Window` / `UserControl` en XAML | Solo presentación. El *code-behind* queda vacío, salvo lo estrictamente visual |
-| **Controlador** | Clase `*Controlador` que hace de `DataContext` de la vista | Recibe las acciones del usuario (comandos), invoca casos de uso, registra la auditoría y expone el estado que la vista muestra |
+| **Modelo** | Dominio + Aplicación | Reglas de negocio, datos, seguridad y auditoría. No sabe que existe una UI |
+| **Vista** | `Window` / `UserControl` en XAML | Solo presentación. Se enlaza (*binding*) a propiedades y comandos del VistaModelo. El *code-behind* queda vacío, salvo lo estrictamente visual (foco, animaciones) |
+| **VistaModelo** | Clase `*VistaModelo` (hereda de `ObservableObject`), asignada como `DataContext` de la vista | Expone el estado de la pantalla como propiedades observables y las acciones como comandos (`IRelayCommand` / `IAsyncRelayCommand`). Invoca los casos de uso y registra la auditoría |
 
-Las vistas nunca llaman a servicios directamente, y los controladores no conocen controles de WPF. Así los controladores se pueden probar sin abrir ventanas.
+Reglas del patrón:
+- **La Vista no conoce servicios, y el VistaModelo no conoce controles de WPF**: no hay referencias a `Window`, `MessageBox` ni `DataGrid` en los VistaModelos. Así se prueban con pruebas unitarias, sin abrir ventanas.
+- **Diálogos por interfaz**: abrir archivos, elegir carpeta y los mensajes de confirmación pasan por `IServicioDialogos`. Su implementación WPF está en la UI, y en las pruebas se sustituye por un simulado.
+- **Navegación**: un `ShellVistaModelo` expone `VistaModeloActual`. Cada módulo (Proceso, Auditoría, Usuarios) es un VistaModelo, y la vista correspondiente se resuelve con un `DataTemplate` por tipo. El menú muestra solo los módulos permitidos por el nivel del usuario.
+- **Comunicación entre VistaModelos** con la mensajería de CommunityToolkit (`WeakReferenceMessenger`), por ejemplo "sesión cerrada" o "sesión expirada", sin referencias directas entre ellos.
+- **Validación de formularios** (login, alta de usuarios) con `ObservableValidator` + `INotifyDataErrorInfo`, para que los errores se muestren junto al campo.
+- **Asincronía**: las operaciones largas usan `IAsyncRelayCommand` con `CancellationToken`. El progreso se expone como propiedad enlazada y la UI nunca se bloquea.
+- **Datos de las cuadrículas**: los VistaModelos exponen colecciones de **modelos de presentación** (`FilaVistaPrevia`, `EventoAuditoriaVista`), nunca entidades del dominio directamente.
 
 ### Estructura de la solución
 
@@ -116,18 +121,23 @@ src/
   IncidentesTrafico.Dominio/
   IncidentesTrafico.Aplicacion/
   IncidentesTrafico.Infraestructura/
-  IncidentesTrafico.UI/                  # WPF
-    Vistas/  Controladores/  Recursos/
+  IncidentesTrafico.Presentacion/        # VistaModelos y modelos de presentación (sin referencia a WPF)
+    VistaModelos/  Modelos/  Servicios/  # Servicios = interfaces como IServicioDialogos
+  IncidentesTrafico.UI/                  # WPF: proyecto ejecutable
+    Vistas/  Servicios/  Recursos/  Convertidores/
 tests/
   IncidentesTrafico.Dominio.Pruebas/
   IncidentesTrafico.Aplicacion.Pruebas/
   IncidentesTrafico.Infraestructura.Pruebas/
+  IncidentesTrafico.Presentacion.Pruebas/
 config/
   reglas/
 docs/
 ```
 
 Un solo ejecutable contiene los módulos de **Proceso**, **Auditoría** y **Administración**. Cada módulo se muestra según el nivel del usuario.
+
+Los VistaModelos viven en un proyecto aparte (`Presentacion`) que **no referencia WPF**. Así el compilador garantiza la separación del patrón: si un VistaModelo intenta usar un control, no compila.
 
 ### Lineamientos de Clean Code
 - Nombres en español, descriptivos y sin abreviaturas (D-04). Se siguen las convenciones .NET (PascalCase para tipos y miembros públicos).

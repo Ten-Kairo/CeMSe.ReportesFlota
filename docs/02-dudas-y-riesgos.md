@@ -11,7 +11,7 @@
 | ID | Tema | Respuesta | Consecuencia en el diseño |
 |---|---|---|---|
 | D-01 | Plataforma | Windows 11. No se puede instalar nada | Ejecutable **autocontenido de un solo archivo** (.NET incluido) |
-| D-02 | UI | WPF en lugar de WinForms | WPF con patrón MVC adaptado (ver plan §3) |
+| D-02 | UI | WPF en lugar de WinForms, con patrón **MVVM** (cambia el requisito original de MVC) | WPF + MVVM con CommunityToolkit.Mvvm (ver plan §3) |
 | D-03 | Formatos | Solo `.xlsx`. `.csv` en casos específicos | Lector `.xlsx` en v1 + lector `.csv` como opción secundaria |
 | D-04 | Idioma | Español | Código del dominio y de la aplicación en español |
 | D-05 | Origen/destino | SharePoint sincronizado por OneDrive. La app no se conecta; solo usa los diálogos de abrir archivo y elegir carpeta | Sin integración con SharePoint; se trabaja con rutas locales sincronizadas |
@@ -115,7 +115,7 @@ Notas:
 | Fecha | ID | Decisión |
 |---|---|---|
 | 2026-11-22 | D-01, D-06 | Ejecutable portable autocontenido, sin instalación |
-| 2026-11-22 | D-02 | WPF |
+| 2026-11-22 | D-02 | WPF con MVVM (reemplaza MVC) |
 | 2026-11-22 | D-03 | `.xlsx` principal, `.csv` ocasional |
 | 2026-11-22 | D-04 | Código en español |
 | 2026-11-22 | D-05 | SharePoint vía OneDrive, solo con diálogos de archivo y carpeta |
