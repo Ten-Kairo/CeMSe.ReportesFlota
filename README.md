@@ -6,6 +6,7 @@ Aplicación de escritorio en C# (.NET) para validar, normalizar y consolidar var
 
 - [Plan de diseño](docs/01-plan-diseno.md): arquitectura, flujo, interfaz y auditoría.
 - [Dudas y riesgos](docs/02-dudas-y-riesgos.md): decisiones pendientes, riesgos de operación y plantilla de reglas.
+- [Proceso Viajes](docs/03-proceso-viajes.md): análisis de entrada y salida, reglas deducidas y dudas.
 
 ## Estado
 

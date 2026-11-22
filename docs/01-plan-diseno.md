@@ -14,7 +14,7 @@ Aplicación de escritorio **portable** para Windows 11 que opera en **una sola m
 2. **Normaliza columnas** según reglas configurables:
    - convierte a tipo numérico los números guardados como texto;
    - en columnas mixtas (número + texto), deja **solo el valor numérico** según la regla de la columna.
-3. **Concatena** todo en **un Excel final**, guardado en la carpeta que elija el usuario.
+3. **Concatena** todo en **un Excel final**, guardado en la carpeta que elija el usuario. El proceso **Viajes** es la excepción: cada turno (07:00–14:59:59, 15:00–22:59:59, 23:00–06:59:59) se procesa por separado durante el turno siguiente y genera su propio archivo sanitizado. Los **archivos unificados** que alimentan Power BI corresponden a otros procesos, como infracciones o incidencias durante el viaje (ver [03-proceso-viajes.md §8](03-proceso-viajes.md)).
 4. Exige **login propio** con usuarios, contraseñas y niveles creados por el administrador. Todos los usuarios comparten la misma cuenta de Windows.
 5. **Audita** cada proceso: quién (usuario de la app), en qué máquina, cuándo y qué trabajo hizo. Los logs van **cifrados** y **solo el administrador puede leerlos**.
 
@@ -172,6 +172,10 @@ Los VistaModelos viven en un proyecto aparte (`Presentacion`) que **no referenci
      ▼
 [7] Evento de auditoría "ProcesoEjecutado"
 ```
+
+Validaciones según el proceso:
+- **Viajes**: un reporte por turno. Se valida que el intervalo sea un turno exacto, que el turno ya haya terminado y que no se haya procesado antes. La salida es por turno; no hay consolidación ([03-proceso-viajes.md §8](03-proceso-viajes.md)).
+- **Procesos unificados** (infracciones, incidencias): además se valida el juego de turnos, y la exportación sigue los requisitos de Power BI. Se diseñan cuando lleguen sus ejemplos.
 
 Los archivos originales **nunca se modifican**. La salida se escribe primero a un temporal y luego se renombra, para no dejar archivos a medias en SharePoint.
 
