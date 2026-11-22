@@ -1,0 +1,407 @@
+# Plan de diseño — IncidentesTrafico
+
+> Estado: **v0.3** (2026-11-22). Incorpora las respuestas a D-01…D-11, D-19, D-23, D-24, D-27, D-29 y D-32 (una sola máquina).
+> Las reglas de validación se definirán cuando lleguen los Excel de ejemplo.
+> Las decisiones abiertas están en [02-dudas-y-riesgos.md](02-dudas-y-riesgos.md). Si un punto aparece como **[D-xx]**, hay una duda pendiente.
+
+---
+
+## 1. Objetivo
+
+Aplicación de escritorio **portable** para Windows 11 que opera en **una sola máquina autorizada** (D-32) y que:
+
+1. Carga **varios archivos Excel** (`.xlsx`, y `.csv` en casos específicos) con estructura parecida, cada uno con incidentes de tráfico distintos. Los toma de carpetas de SharePoint sincronizadas con OneDrive.
+2. **Normaliza columnas** según reglas configurables:
+   - convierte a tipo numérico los números guardados como texto;
+   - en columnas mixtas (número + texto), deja **solo el valor numérico** según la regla de la columna.
+3. **Concatena** todo en **un Excel final**, guardado en la carpeta que elija el usuario.
+4. Exige **login propio** con usuarios, contraseñas y niveles creados por el administrador. Todos los usuarios comparten la misma cuenta de Windows.
+5. **Audita** cada proceso: quién (usuario de la app), en qué máquina, cuándo y qué trabajo hizo. Los logs van **cifrados** y **solo el administrador puede leerlos**.
+
+### Restricciones
+- **No se puede instalar nada** ni se tienen permisos de administrador. Es un `.exe` autocontenido que corre desde cualquier carpeta.
+- Sin base de datos SQL.
+- Sin conexión directa a SharePoint: solo los diálogos de Windows para abrir archivos y elegir carpeta.
+- El usuario **no puede editar** valores durante la revisión.
+- **Una sola máquina** ejecuta la app. En cualquier otra PC la app se niega a operar (§6.4), aunque alguien copie el `.exe`.
+- **Una sola instancia**: si la app ya está abierta, un segundo intento de abrirla trae al frente la ventana existente. Así no hay dos escrituras simultáneas al log.
+
+---
+
+## 2. Decisiones técnicas
+
+| Tema | Decisión | Motivo |
+|---|---|---|
+| Runtime | **.NET 10 (LTS)**, publicado como `win-x64`, **autocontenido y de un solo archivo** | No requiere instalar .NET ni nada más (D-01, D-06) |
+| UI | **WPF** con patrón MVC adaptado (§3) | D-02 |
+| Excel | **ClosedXML** (licencia MIT) | No requiere Office instalado |
+| CSV | **CsvHelper** | Delimitador y codificación configurables [D-31] |
+| Infraestructura de UI | **CommunityToolkit.Mvvm** (enlace de datos y comandos) | Evita código repetitivo de `INotifyPropertyChanged` |
+| Inyección de dependencias | `Microsoft.Extensions.DependencyInjection` | Facilita las pruebas |
+| Reglas | Archivos JSON versionados y **firmados** | Editables sin recompilar; no se pueden alterar sin que se detecte |
+| Contraseñas | **PBKDF2-SHA256** (incluido en .NET), ≥600 mil iteraciones, sal por usuario | No requiere librerías externas; estándar recomendado por OWASP |
+| Cifrado | AES-256-GCM + RSA-OAEP (logs), RSA-PSS (firmas), todo con `System.Security.Cryptography` | Sin dependencias externas |
+| Log técnico | Serilog a un archivo local, **separado** de la auditoría | Diagnóstico de errores |
+| Pruebas | xUnit + FluentAssertions | — |
+
+### Publicación portable
+
+```
+dotnet publish src/IncidentesTrafico.UI -c Release -r win-x64 --self-contained true ^
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+```
+
+Contenido de la distribución:
+
+```
+IncidentesTrafico\
+  IncidentesTrafico.exe        ← único ejecutable
+  config.json                  ← rutas: archivo de usuarios, carpeta de logs, reglas
+  reglas\*.json                ← perfiles de reglas firmados
+```
+
+La app no escribe en el registro, en `%ProgramData%` ni en `Program Files`. Lo que necesite localmente va a `%LOCALAPPDATA%\IncidentesTrafico\`, que se puede escribir sin permisos de administrador.
+
+> Se asume que un `.exe` sin firmar se puede ejecutar en la máquina (D-29). Se valida antes de la entrega (riesgo R-14).
+>
+> Respaldo: se guarda una copia de `IncidentesTrafico.exe`, `config.json` y `reglas\` en SharePoint, para restaurar rápido si la máquina falla (R-22).
+
+---
+
+## 3. Arquitectura
+
+### Capas
+
+```
+┌───────────────────────────────────────────────────────────────┐
+│  Presentación (WPF)                                           │
+│   Vistas (XAML) ◄─binding─ Controladores ──► casos de uso     │
+└───────────────────────────────┬───────────────────────────────┘
+┌───────────────────────────────▼───────────────────────────────┐
+│  Aplicación (casos de uso + interfaces)                       │
+│   IniciarSesion · ProcesarArchivos · ConsultarAuditoria ·     │
+│   AdministrarUsuarios                                         │
+└───────────────────────────────┬───────────────────────────────┘
+┌───────────────────────────────▼───────────────────────────────┐
+│  Dominio (C# puro, sin dependencias)                          │
+│   Usuario, NivelAcceso, ReglaColumna, ResultadoConversion,    │
+│   EventoAuditoria, Motor de reglas                            │
+└───────────────────────────────────────────────────────────────┘
+                                ▲
+┌───────────────────────────────┴───────────────────────────────┐
+│  Infraestructura                                              │
+│   LectorXlsx · LectorCsv · EscritorXlsx · RepositorioUsuarios │
+│   (archivo cifrado) · AlmacenAuditoria (logs cifrados) ·      │
+│   ServicioCriptografia · ProveedorMaquina · Configuracion     │
+└───────────────────────────────────────────────────────────────┘
+```
+
+### MVC en WPF
+
+WPF está pensado para MVVM. Para respetar el requisito de MVC sin pelear con el framework:
+
+| Rol | En WPF | Responsabilidad |
+|---|---|---|
+| **Modelo** | Dominio + Aplicación | Reglas de negocio, datos, seguridad y auditoría |
+| **Vista** | `Window` / `UserControl` en XAML | Solo presentación. El *code-behind* queda vacío, salvo lo estrictamente visual |
+| **Controlador** | Clase `*Controlador` que hace de `DataContext` de la vista | Recibe las acciones del usuario (comandos), invoca casos de uso, registra la auditoría y expone el estado que la vista muestra |
+
+Las vistas nunca llaman a servicios directamente, y los controladores no conocen controles de WPF. Así los controladores se pueden probar sin abrir ventanas.
+
+### Estructura de la solución
+
+```
+IncidentesTrafico.sln
+src/
+  IncidentesTrafico.Dominio/
+  IncidentesTrafico.Aplicacion/
+  IncidentesTrafico.Infraestructura/
+  IncidentesTrafico.UI/                  # WPF
+    Vistas/  Controladores/  Recursos/
+tests/
+  IncidentesTrafico.Dominio.Pruebas/
+  IncidentesTrafico.Aplicacion.Pruebas/
+  IncidentesTrafico.Infraestructura.Pruebas/
+config/
+  reglas/
+docs/
+```
+
+Un solo ejecutable contiene los módulos de **Proceso**, **Auditoría** y **Administración**. Cada módulo se muestra según el nivel del usuario.
+
+### Lineamientos de Clean Code
+- Nombres en español, descriptivos y sin abreviaturas (D-04). Se siguen las convenciones .NET (PascalCase para tipos y miembros públicos).
+- Funciones cortas con una sola responsabilidad. Sin parámetros booleanos "bandera".
+- SOLID: cada estrategia de conversión implementa `IEstrategiaConversion`, de modo que agregar reglas no modifica el motor.
+- Ninguna lógica en las vistas. La infraestructura solo se usa a través de interfaces.
+- Ninguna excepción silenciada.
+- Pruebas unitarias obligatorias para reglas, criptografía, permisos y formato de auditoría.
+- `.editorconfig`, `Nullable enable` y `TreatWarningsAsErrors` en Dominio y Aplicación.
+
+---
+
+## 4. Flujo de procesamiento
+
+```
+[0] Login (usuario de la app + contraseña)
+     ▼
+[1] Selección de archivos  (diálogo de Windows → carpeta SharePoint/OneDrive)
+     │  valida extensión, bloqueo, archivo "solo en línea" de OneDrive, hash SHA-256
+     ▼
+[2] Detección de estructura y mapeo de columnas (por nombre/alias)
+     ▼
+[3] Validación y normalización (motor de reglas)
+     │  cada celda → SinCambio | Convertido | NoConvertible
+     ▼
+[4] Revisión (SOLO LECTURA, D-10): cambios y errores resaltados
+     ▼
+[5] Consolidación: concatena filas + ArchivoOrigen, HojaOrigen, FilaOrigen
+     ▼
+[6] Exportación (diálogo "elegir carpeta" → SharePoint/OneDrive)
+        Hojas: Datos · Cambios · Errores · Resumen
+     ▼
+[7] Evento de auditoría "ProcesoEjecutado"
+```
+
+Los archivos originales **nunca se modifican**. La salida se escribe primero a un temporal y luego se renombra, para no dejar archivos a medias en SharePoint.
+
+### Motor de reglas (preliminar)
+
+```json
+{
+  "versionReglas": "0.1.0",
+  "perfil": "IncidentesTrafico-General",
+  "columnas": [
+    {
+      "nombre": "Kilometro",
+      "alias": ["KM", "Km.", "Kilómetro"],
+      "obligatoria": true,
+      "tipoDestino": "Decimal",
+      "estrategia": "ExtraerPrimerNumero",
+      "siNoConvertible": "MarcarError"
+    }
+  ]
+}
+```
+
+| Estrategia | Entrada | Salida |
+|---|---|---|
+| `TextoANumero` | `"125"` | `125` |
+| `ExtraerPrimerNumero` | `"km 45.5 aprox"` | `45.5` |
+| `QuitarCaracteres` | `"$1,250.00"` | `1250.00` |
+| `MapeoTexto` | `"N/A"`, `"-"` | vacío / 0 |
+| `RegexPersonalizada` | según patrón | grupo capturado |
+
+---
+
+## 5. Interfaz de usuario (WPF)
+
+### 5.1 Login
+
+```
+┌─ IncidentesTrafico ─────────────────────┐
+│                                         │
+│   Usuario     [________________]        │
+│   Contraseña  [________________]        │
+│                                         │
+│                     [ Iniciar sesión ]  │
+│                                         │
+│   🖥 Máquina: PC-OPER-03   v1.0.0        │
+└─────────────────────────────────────────┘
+```
+
+- Después de 5 intentos fallidos, el acceso se bloquea 15 minutos [D-26]. Cada intento fallido queda auditado.
+- Si no existe archivo de usuarios, se abre el **asistente de configuración inicial** [D-28].
+- Si la máquina **no es la autorizada**, solo un admin puede iniciar sesión, y únicamente para autorizar esta máquina (§6.4). El intento queda auditado.
+
+### 5.2 Ventana principal (menú según nivel)
+
+```
+┌─ IncidentesTrafico v1.0 ─────────────────────────────────────────────────┐
+│ ▸ Procesar archivos │                                                    │
+│ ▸ Auditoría    (A)  │       (contenido del módulo seleccionado)          │
+│ ▸ Usuarios     (A)  │                                                    │
+│ ▸ Mi contraseña     │                                                    │
+│ ▸ Cerrar sesión     │                                                    │
+├──────────────────────────────────────────────────────────────────────────┤
+│ 👤 jperez (Operador)   🖥 PC-OPER-03   🕒 22/11/2026 10:42                 │
+└──────────────────────────────────────────────────────────────────────────┘
+(A) = visible solo para el Administrador (y para el Auditor, si se crea ese nivel [D-25])
+```
+
+- La sesión se cierra sola tras un tiempo de inactividad (propuesta: 15 min), porque la cuenta de Windows es compartida.
+
+### 5.3 Procesar archivos (asistente de 4 pasos)
+
+```
+ ① Archivos  ›  ② Columnas  ›  ③ Validación  ›  ④ Resultado
+
+ Perfil de reglas: [ IncidentesTrafico-General v0.1.0 ▼ ]
+ [ Agregar archivos… ]   (o arrastrar aquí)
+
+ Archivo                    Hojas  Filas   Estado
+ incidentes_norte.xlsx        1    1,240   ✔ Listo
+ incidentes_sur.xlsx          2      980   ⚠ Elegir hoja
+ incidentes_centro.xlsx       —        —   ✖ No descargado de OneDrive
+                                         [ Quitar ]  [ Siguiente › ]
+```
+
+- **② Columnas**: tabla con cada columna esperada, la columna equivalente en cada archivo y su estado.
+- **③ Validación**: cuadrícula de **solo lectura** con 🟡 convertido y 🔴 no convertible, filtros "Solo cambios" y "Solo errores", y un panel con el valor original, el nuevo y la regla aplicada. La cuadrícula usa virtualización para archivos grandes.
+- **④ Resultado**: resumen y el botón `[Guardar Excel consolidado…]`, que abre el diálogo para elegir carpeta. El nombre sugerido es `Consolidado_<yyyyMMdd_HHmm>_<MAQUINA>.xlsx`.
+- Los procesos largos muestran progreso y se pueden **cancelar**.
+
+### 5.4 Auditoría (solo admin)
+
+```
+ Log: C:\Users\…\SharePoint\…\IncidentesTrafico\auditoria.alog
+ Desde [01/11/2026]  Hasta [22/11/2026]  Usuario [Todos ▼]  Acción [Todas ▼]
+
+ Fecha/hora         Usuario   Máquina      Acción              Detalle
+ 22/11 10:42:13     jperez    PC-OPER-03   ProcesoEjecutado    3 archivos → Consolidado_…xlsx
+ 22/11 10:40:02     jperez    PC-OPER-03   InicioSesion
+ 22/11 09:15:47     —         PC-OTRA-07   MaquinaNoAutorizada usuario "jperez"
+
+ Integridad: ✔ cadena completa (eventos 1–842)      ⚠ si falta o cambia un evento, se indica cuál
+                                                    [ Exportar a Excel ]
+```
+
+### 5.5 Usuarios (solo admin)
+
+```
+ Usuario    Nombre completo     Nivel           Estado     Último acceso
+ admin      Administrador       Administrador   Activo     22/11 08:00
+ jperez     Juan Pérez          Operador        Activo     22/11 10:40
+ mlopez     María López         Operador        Inactivo   02/10 17:22
+
+ [ Nuevo usuario ]  [ Cambiar nivel ]  [ Restablecer contraseña ]  [ Desactivar ]
+```
+
+- Los usuarios **no se borran**, solo se desactivan, para que los logs antiguos sigan siendo legibles [D-30].
+- Al restablecer una contraseña, el usuario debe cambiarla en su siguiente inicio de sesión.
+
+---
+
+## 6. Seguridad: usuarios, niveles y claves
+
+### 6.1 Niveles de acceso [D-25]
+
+| Permiso | Operador | Auditor (opcional) | Administrador |
+|---|:-:|:-:|:-:|
+| Procesar y exportar archivos | ✔ | ✔ | ✔ |
+| Cambiar su propia contraseña | ✔ | ✔ | ✔ |
+| Leer logs de auditoría | | ✔ | ✔ |
+| Crear usuarios, cambiar niveles, restablecer contraseñas | | | ✔ |
+| Depurar logs con más de 6 meses | | | ✔ |
+
+### 6.2 Archivo de usuarios (`usuarios.sec`)
+
+Ubicación: **archivo central** en una carpeta de SharePoint (D-23), con la ruta configurada en `config.json`.
+
+Contenido lógico:
+
+```
+Encabezado: formato, versión, fecha de modificación, modificado por
+MaquinaAutorizada: nombre de la única máquina que puede operar (D-32)
+Usuarios[]:
+  Id, NombreUsuario, NombreCompleto, Nivel, Activo,
+  Sal, HashContraseña (PBKDF2-SHA256), Iteraciones,
+  DebeCambiarContraseña, FechaCreacion, CreadoPor
+Claves:
+  ClavePublicaAuditoria                    (RSA, para cifrar logs)
+  ClavePrivadaAuditoria envuelta por cada admin/auditor
+  ClavePrivadaAuditoria envuelta por la clave de recuperación   [D-27]
+  ClavePrivadaFirma envuelta por cada admin
+Firma: RSA-PSS sobre todo lo anterior
+```
+
+Cómo cumple lo pedido en D-09:
+- **Las contraseñas nunca se guardan en claro, ni se cifran de forma reversible**: se guarda solo su hash con sal. Al iniciar sesión se recalcula el hash y se compara. Es más seguro que cifrarlas.
+- La **clave que abre los logs** se guarda dentro del mismo archivo, *envuelta* (cifrada) con una clave derivada de la contraseña de cada admin. Solo al iniciar sesión como admin se puede desenvolver y leer los logs.
+- **Integridad**: el archivo va firmado. Para firmarlo hace falta la clave de firma, que solo un admin con sesión iniciada puede desenvolver. Si alguien edita el archivo a mano, por ejemplo para agregarse como admin, la firma deja de ser válida y la app lo rechaza.
+- La clave pública de firma se **ancla** en el primer uso: el asistente inicial genera las claves, y la máquina guarda la huella de la clave de firma en `%LOCALAPPDATA%`. Así no se puede sustituir el archivo completo por otro firmado con otra clave sin que salga una alerta.
+
+### 6.3 Flujo de primer uso [D-28]
+
+1. La app no encuentra `usuarios.sec` y abre el asistente de configuración inicial.
+2. Se crea el primer administrador con su contraseña.
+3. Se generan las claves de auditoría y de firma.
+4. Se muestra una **clave de recuperación** para imprimir y guardar en un lugar seguro (D-27). Es la única forma de recuperar los logs si se olvidan todas las contraseñas de admin. El asistente no avanza hasta que se confirma que se guardó, y se recomienda crear un segundo admin.
+5. La máquina actual queda registrada como **máquina autorizada**.
+6. Se crea y firma `usuarios.sec`.
+
+### 6.4 Máquina autorizada (D-32)
+
+- Al arrancar, la app compara `Environment.MachineName` con `MaquinaAutorizada` del archivo de usuarios firmado.
+- **Si coincide**, opera con normalidad.
+- **Si no coincide**:
+  - no permite procesar archivos ni consultar logs;
+  - registra el evento `MaquinaNoAutorizada` en el log (la clave pública permite escribir sin poder leer);
+  - solo un **admin** puede iniciar sesión, y únicamente para **reautorizar** la máquina cuando se reemplazó o renombró la anterior [D-33]. El cambio queda auditado con la máquina anterior y la nueva.
+- Como el archivo va firmado, nadie puede cambiar la máquina autorizada editándolo a mano.
+
+> El nombre de la máquina no es un dato imposible de falsificar: alguien con conocimientos podría renombrar otra PC. El control evita la **diseminación accidental o casual** del ejecutable, y cualquier cambio de máquina queda registrado en el log.
+
+---
+
+## 7. Auditoría
+
+### 7.1 Qué se registra (D-08: solo el trabajo realizado)
+
+| Campo | Fuente |
+|---|---|
+| `Secuencia` (consecutivo del log) + `IdEvento` | App |
+| `FechaHoraUtc`, `FechaHoraLocal`, `ZonaHoraria` | Reloj del sistema |
+| `Usuario` (usuario de la app) y `Nivel` | Sesión |
+| `Maquina` | `Environment.MachineName` |
+| `CuentaWindows` | Dato extra; es compartida y no identifica a la persona |
+| `VersionApp`, `PerfilReglas`, `VersionReglas` | App |
+| `Accion` y `Detalle` | Ver catálogo |
+| `HashAnterior` | Encadenamiento |
+
+| Acción | Detalle registrado |
+|---|---|
+| `InicioSesion` / `CierreSesion` / `SesionExpirada` | — |
+| `InicioSesionFallido` / `UsuarioBloqueado` | Nombre de usuario intentado |
+| `MaquinaNoAutorizada` / `MaquinaReautorizada` | Máquina detectada; máquina anterior y nueva |
+| `ProcesoEjecutado` | Archivos de entrada (nombre + SHA-256), archivo de salida (nombre + SHA-256), número de filas, de conversiones y de errores, duración |
+| `ProcesoCancelado` / `ProcesoFallido` | Etapa y motivo |
+| `UsuarioCreado` / `NivelCambiado` / `ContrasenaRestablecida` / `UsuarioDesactivado` | Usuario afectado |
+| `ContrasenaCambiada` | — |
+| `AuditoriaConsultada` / `AuditoriaExportada` / `LogsDepurados` | Rango de fechas |
+
+No se registra el contenido de las celdas. El detalle celda por celda queda en la hoja "Cambios" del Excel exportado.
+
+### 7.2 Almacenamiento y cifrado
+- **Un solo archivo de log** en SharePoint (D-24): `auditoria.alog`, con la ruta en `config.json`. Cada evento se **agrega al final**; nunca se reescribe lo anterior.
+- Si la carpeta de SharePoint no está disponible (OneDrive detenido o sin conexión), el evento se guarda en una cola local en `%LOCALAPPDATA%` y se agrega al log en cuanto vuelve el acceso, sin perder el orden de la secuencia.
+- Cada evento se cifra con **AES-256-GCM**, usando una clave de sesión que a su vez va cifrada con la **clave pública de auditoría**. La app puede *escribir* logs sin saber leerlos; solo un admin con sesión iniciada puede descifrarlos.
+- **Cadena de hashes + secuencia**: un evento borrado o alterado se detecta y se marca en la pantalla de Auditoría.
+- **Retención (D-11)**: la pantalla marca los eventos con más de 6 meses. Solo el admin puede depurarlos. La depuración reescribe el archivo sin esos eventos y deja como primer registro un evento `LogsDepurados`, firmado con la clave del admin, que indica el rango eliminado y el hash del último evento borrado. Así la cadena sigue siendo verificable después de depurar.
+
+> ⚠ Con una cuenta de Windows compartida y sin instalación, nada impide físicamente borrar un archivo. El diseño garantiza que **se detecte**. El historial de versiones y la papelera de SharePoint permiten recuperarlo.
+
+---
+
+## 8. Fases de desarrollo
+
+| Fase | Entregable | Depende de |
+|---|---|---|
+| **0. Base** | Solución, proyectos, DI, `.editorconfig`, pruebas, publicación portable, instancia única | — |
+| **1. Seguridad** | Archivo de usuarios, login, niveles, asistente inicial, módulo de Usuarios, máquina autorizada | D-25, D-26, D-28, D-30, D-33 (tienen propuesta por defecto) |
+| **2. Auditoría** | Log único cifrado, cadena de hashes, cola local, pantalla de Auditoría, depuración | — |
+| **3. Lectura** | Carga de `.xlsx`/`.csv`, detección de hojas y encabezados, mapeo | **Excel de ejemplo** |
+| **4. Motor de reglas** | Estrategias de conversión + JSON firmado + pruebas | **Reglas y resultado esperado** |
+| **5. UI de proceso** | Asistente de 4 pasos, revisión de solo lectura, progreso y cancelación | 3, 4 |
+| **6. Consolidación y exportación** | Excel final con sus 4 hojas | 4 |
+| **7. Endurecimiento** | Archivos grandes, mensajes de error, pruebas con usuarios | — |
+
+Las fases 1 y 2 no dependen de los Excel, así que pueden avanzar mientras llegan los ejemplos.
+
+---
+
+## 9. Lo que necesito para avanzar
+
+1. **Excel de ejemplo** (2–3 archivos) y **el resultado esperado**.
+2. Por cada columna a normalizar: casos de entrada → salida, con la plantilla de [02-dudas-y-riesgos.md](02-dudas-y-riesgos.md).
+3. Opcional: confirmar las propuestas por defecto de D-25, D-26, D-28, D-30, D-31 y D-33. Si no hay respuesta, se avanza con ellas.
