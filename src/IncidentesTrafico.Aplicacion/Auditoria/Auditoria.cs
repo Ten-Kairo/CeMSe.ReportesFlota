@@ -14,6 +14,9 @@ public static class AccionesAuditoria
 
     /// <summary>Se generó la salida de un turno (Viajes, Incidencias, …).</summary>
     public const string TurnoProcesado = "TurnoProcesado";
+
+    /// <summary>Un Auditor o Administrador abrió la pantalla de auditoría.</summary>
+    public const string AuditoriaConsultada = "AuditoriaConsultada";
 }
 
 /// <summary>

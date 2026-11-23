@@ -1,0 +1,104 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using IncidentesTrafico.Aplicacion.Auditoria;
+
+namespace IncidentesTrafico.Presentacion.VistaModelos;
+
+/// <summary>Fila de la pantalla de auditoría, ya en texto.</summary>
+public sealed record FilaAuditoria(
+    long Secuencia, string Fecha, string Accion, string Usuario, string Maquina, string Detalle, string Integridad, bool Integro);
+
+/// <summary>
+/// Módulo Auditoría (Auditor y Administrador): eventos más recientes primero, filtro por texto
+/// y verificación de la cadena. Solo lectura: no se puede editar ni borrar nada (D-11).
+/// </summary>
+public sealed partial class AuditoriaVistaModelo : FormularioVistaModelo
+{
+    private readonly ConsultaAuditoria _consulta;
+    private IReadOnlyList<FilaAuditoria> _todas = [];
+
+    public AuditoriaVistaModelo(ConsultaAuditoria consulta)
+    {
+        _consulta = consulta;
+        Recargar();
+    }
+
+    public ObservableCollection<FilaAuditoria> Filas { get; } = [];
+
+    [ObservableProperty]
+    private string _filtro = string.Empty;
+
+    [ObservableProperty]
+    private bool _soloConProblemas;
+
+    [ObservableProperty]
+    private string _resumen = string.Empty;
+
+    [ObservableProperty]
+    private bool _hayProblemas;
+
+    partial void OnFiltroChanged(string value) => Aplicar();
+
+    partial void OnSoloConProblemasChanged(bool value) => Aplicar();
+
+    [RelayCommand]
+    private void Recargar()
+    {
+        Limpiar();
+        var resultado = _consulta.Consultar();
+        if (!Mostrar(resultado))
+        {
+            _todas = [];
+            Resumen = string.Empty;
+            HayProblemas = false;
+            Aplicar();
+            return;
+        }
+
+        var lectura = resultado.Valor!;
+        _todas = lectura.Eventos.OrderByDescending(e => e.Secuencia).Select(Fila).ToList();
+        HayProblemas = lectura.ConProblemas > 0;
+        Resumen =
+            $"{lectura.Eventos.Count:N0} evento(s). " +
+            (HayProblemas
+                ? $"ATENCIÓN: {lectura.ConProblemas:N0} con problemas de integridad (líneas borradas, alteradas o ilegibles)."
+                : "Cadena íntegra: no falta ni se alteró ninguna línea.") +
+            (lectura.Pendientes > 0 ? $" {lectura.Pendientes:N0} evento(s) esperan en esta máquina a que la carpeta esté disponible." : string.Empty) +
+            (lectura.Ruta is null ? string.Empty : $"{Environment.NewLine}Log: {lectura.Ruta}");
+        Aplicar();
+    }
+
+    private void Aplicar()
+    {
+        Filas.Clear();
+        foreach (var fila in _todas.Where(Coincide))
+        {
+            Filas.Add(fila);
+        }
+    }
+
+    private bool Coincide(FilaAuditoria fila)
+    {
+        if (SoloConProblemas && fila.Integro)
+        {
+            return false;
+        }
+
+        var texto = Filtro.Trim();
+        return texto.Length == 0 ||
+               new[] { fila.Accion, fila.Usuario, fila.Maquina, fila.Detalle, fila.Fecha }
+                   .Any(c => c.Contains(texto, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    private static FilaAuditoria Fila(EventoLeido e) => new(
+        e.Secuencia,
+        e.Fecha?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—",
+        e.Accion ?? "(no se puede leer)",
+        e.Usuario ?? "—",
+        e.Maquina ?? "—",
+        string.Join("; ", e.Detalle.Select(d => $"{d.Key}: {d.Value}")),
+        e.Integro ? "Correcta" : "Problema",
+        e.Integro);
+}

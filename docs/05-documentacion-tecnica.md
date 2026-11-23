@@ -187,6 +187,8 @@ Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` 
 
 **Registro del trabajo** — `Auditoria/RegistroTrabajo.cs`. `TurnoProcesado(proceso, resultado, entradas)` registra el evento `TurnoProcesado` solo si el resultado es exitoso, con el usuario de la sesión y la máquina. Detalle: proceso, turno, **nombres** de los archivos de entrada (sin carpeta), rutas de salida y de control, registros, filas con error y número de avisos. Nunca lleva contenido de celdas (D-08). Lo invoca la pantalla de proceso después de un turno exitoso.
 
+**Consulta de la auditoría** — `Auditoria/ConsultaAuditoria.cs`. `Consultar()` exige `Permiso.LeerAuditoria` y la clave privada de auditoría de la sesión, lee con `ILectorAuditoria` y registra `AuditoriaConsultada`. Un error de E/S se devuelve como resultado fallido. `LecturaAuditoria.ConProblemas` cuenta los eventos no íntegros.
+
 ### 3.3 Seguridad — `Seguridad/`
 
 **Puertos** (`Puertos.cs`):
@@ -325,7 +327,7 @@ Los intentos se guardan en la máquina porque un Operador no puede firmar el arc
 
 ### 4.6 Log de auditoría — `Auditoria/RegistroAuditoriaArchivo.cs`
 
-Primera parte de la fase 2: hoy escribe el log; leerlo en pantalla queda para después.
+Escribe el log y lo lee para la pantalla de Auditoría (`LectorAuditoriaArchivo`).
 
 | Aspecto | Detalle |
 |---|---|
@@ -334,7 +336,8 @@ Primera parte de la fase 2: hoy escribe el log; leerlo en pantalla queda para de
 | Cifrado | Cada evento (`EventoDto`: fecha UTC y local, zona horaria, acción, usuario, máquina, cuenta de Windows, detalle) se cifra en un `SobreHibrido` para la **clave pública de auditoría**, verificada con la firma y la huella de `usuarios.sec`. Cualquiera puede escribir; solo el Auditor y el Administrador pueden leer |
 | Sin conexión | Si la carpeta no está disponible (`IOException` o `UnauthorizedAccessException`), el sobre cifrado va a `auditoria-pendiente.jsonl` en el estado local. En el siguiente evento se agregan primero los pendientes y luego el nuevo, en orden y encadenados |
 | Concurrencia | `Lock` entre hilos y una sola instancia de la app. Se lee la última línea para continuar secuencia y cadena |
-| Lectura | `LectorAuditoria.Leer(ruta, privadaAuditoria)` descifra y marca `CadenaValida = false` si falta una secuencia, cambió una línea o no se puede descifrar. Lo usan las pruebas y lo usará la pantalla de Auditoría |
+| Lectura | `LectorAuditoria.Leer(ruta, privadaAuditoria)` lee con `FileShare.ReadWrite` y reintentos, descifra y marca `CadenaValida = false` si falta una secuencia, cambió una línea o no se puede descifrar. Una línea que no es JSON válido no hace fallar la lectura: se muestra como problema y la cadena sigue desde ella |
+| Puerto | `LectorAuditoriaArchivo : ILectorAuditoria` convierte a `LecturaAuditoria` (ruta, `EventoLeido` con fecha local, acción, usuario, máquina, cuenta de Windows, detalle e `Integro`, y número de pendientes locales). Sin log todavía, devuelve una lista vacía |
 
 > Si `usuarios.sec` no es confiable, no hay clave verificada para cifrar y el evento no se registra. En ese caso la aplicación tampoco deja iniciar sesión.
 >
@@ -373,6 +376,7 @@ Primera parte de la fase 2: hoy escribe el log; leerlo en pantalla queda para de
 | `ProcesoTurnoVistaModelo` (base) | Carpeta de salida, `ReemplazarExistente`, `ProcesarCommand` asíncrono (`Task.Run`, `Procesando` deshabilita el botón), errores bloqueantes con el turno, resultado con rutas y `Avisos`. Si falta algo, lo explica sin llamar al caso de uso. Tras un éxito llama a `RegistroTrabajo`. `IOException` o `UnauthorizedAccessException` (por ejemplo, un archivo abierto en Excel) se muestran como error |
 | `ProcesoViajesVistaModelo` | Menú "Viajes": elige el reporte del turno y ejecuta `ProcesarTurnoViajes` |
 | `ProcesoIncidenciasVistaModelo` | Menú "Incidencias": elige Lertek y Gorila y ejecuta `ProcesarTurnoIncidencias` |
+| `AuditoriaVistaModelo` | Menú "Auditoría" (Auditor y Administrador). Solo lectura: eventos del más reciente al más antiguo (`FilaAuditoria`), resumen de integridad (en rojo si hay problemas), pendientes locales y ruta del log, búsqueda por texto, casilla "Solo con problemas" y `Recargar`. Las filas no íntegras se resaltan |
 
 El menú muestra "Viajes" e "Incidencias" a todo nivel con `Permiso.ProcesarArchivos`. En la UI, ambas pantallas comparten la plantilla `SalidaYResultadoProceso` de `PrincipalVistas.xaml`.
 
@@ -508,12 +512,12 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | Tema | Referencia |
 |---|---|
 | Una reinstalación también borrando `%LOCALAPPDATA%\IncidentesTrafico` no deja aviso (se mitiga con permisos y versiones en SharePoint) | §4.6 |
-| Auditoría cifrada y pantalla del Auditor. Incluye **registrar los eventos de seguridad** (`InicioSesion`, `UsuarioCreado`, `NivelCambiado`, `ContrasenaRestablecida`, `UsuarioDesactivado`, `ContrasenaCambiada`, `MaquinaNoAutorizada`, `MaquinaReautorizada`, `UsuariosConsultados`), que hoy no se registran (ya se registra `IntentosFallidosRepetidos`). Falta también leer el log en pantalla y verificar su integridad para el Auditor | Plan §7, fase 2 |
+| **Registrar los eventos de seguridad** (`InicioSesion`, `UsuarioCreado`, `NivelCambiado`, `ContrasenaRestablecida`, `UsuarioDesactivado`, `ContrasenaCambiada`, `MaquinaNoAutorizada`, `MaquinaReautorizada`, `UsuariosConsultados`), que hoy no se registran. Ya se registran `IntentosFallidosRepetidos`, `ReinstalacionUsuarios`, `TurnoProcesado` y `AuditoriaConsultada`, y la pantalla del Auditor ya lee y verifica el log. Falta exportar o depurar eventos de más de 6 meses (D-10) | Plan §7, fase 2 |
 | Cierre de sesión por inactividad (15 min) | Plan §5.2 |
 | Índice de turnos procesados (advertir si se repite un turno) | docs/03 §8.3 |
 | `CarpetaAuditoria` en `config.json` (el campo existe, todavía sin uso) | Plan §7.2 |
 | Bloqueo `.lock` para dos administradores que editen a la vez | R-17. Hoy se detecta el conflicto por versión y se pide repetir |
-| Pantallas: auditoría (lectura del log) y pulido de usuarios. Ya existe la de proceso de Viajes e Incidencias; falta recordar la última carpeta de salida | Plan §5, fase 5 |
+| Pantallas: pulido de usuarios. Ya existen las de proceso de Viajes e Incidencias y la de Auditoría; falta recordar la última carpeta de salida | Plan §5, fase 5 |
 | Lector `.csv` | D-03, D-31 |
 | Log técnico (Serilog) | Plan §2 |
 
@@ -530,3 +534,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-22 | Borrar `usuarios.sec` o `config.json` ya no abre el primer uso en una máquina con instalación previa: estado `FaltaArchivoUsuarios`, reinstalación confirmada y evento `ReinstalacionUsuarios` en el log anterior (§3.3, §4.5, §4.6, §5.1, §10) |
 | 2026-11-22 | Ejemplos reorganizados en `Ejemplos/Viajes/` y `Ejemplos/Incidencias/` (antes `Inicidencias`); `ArchivosDeEjemplo` usa las rutas nuevas (§6.1) |
 | 2026-11-22 | Pantallas de proceso de Viajes e Incidencias (§5.1) y evento `TurnoProcesado` con `RegistroTrabajo` (§3.2). Subcarpeta de ejemplos renombrada a `Origenes Incidencias` (§6.1) |
+| 2026-11-22 | Pantalla de Auditoría: `ConsultaAuditoria` con `ILectorAuditoria` (§3.2), `LectorAuditoriaArchivo` y lectura tolerante a líneas alteradas (§4.6), `AuditoriaVistaModelo` (§5.1) y evento `AuditoriaConsultada` |

@@ -100,6 +100,63 @@
     </ScrollViewer>
   </DataTemplate>
 
+  <!-- Auditoría: solo lectura -->
+  <DataTemplate DataType="{x:Type vm:AuditoriaVistaModelo}">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Auditoría" Style="{StaticResource Titulo}" />
+      <StackPanel DockPanel.Dock="Top">
+        <TextBlock Text="{Binding Resumen}" TextWrapping="Wrap" Margin="0,0,0,8">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding HayProblemas}" Value="True">
+                  <Setter Property="Foreground" Value="#B00020" />
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <DockPanel Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Content="Recargar" Command="{Binding RecargarCommand}" Margin="8,0,0,0" />
+          <CheckBox DockPanel.Dock="Right" Content="Solo con problemas" IsChecked="{Binding SoloConProblemas}"
+                    VerticalAlignment="Center" Margin="12,0,0,0" />
+          <TextBlock DockPanel.Dock="Left" Text="Buscar:" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <TextBox Text="{Binding Filtro, UpdateSourceTrigger=PropertyChanged}" />
+        </DockPanel>
+      </StackPanel>
+      <DataGrid ItemsSource="{Binding Filas}" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single"
+                HeadersVisibility="Column" GridLinesVisibility="Horizontal">
+        <DataGrid.RowStyle>
+          <Style TargetType="DataGridRow">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Integro}" Value="False">
+                <Setter Property="Background" Value="#FDECEA" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </DataGrid.RowStyle>
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="#" Binding="{Binding Secuencia}" />
+          <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" />
+          <DataGridTextColumn Header="Acción" Binding="{Binding Accion}" />
+          <DataGridTextColumn Header="Usuario" Binding="{Binding Usuario}" />
+          <DataGridTextColumn Header="Máquina" Binding="{Binding Maquina}" />
+          <DataGridTextColumn Header="Integridad" Binding="{Binding Integridad}" />
+          <DataGridTextColumn Header="Detalle" Binding="{Binding Detalle}" Width="*">
+            <DataGridTextColumn.ElementStyle>
+              <Style TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap" />
+              </Style>
+            </DataGridTextColumn.ElementStyle>
+          </DataGridTextColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+  </DataTemplate>
+
   <!-- Usuarios: el Auditor solo ve la lista; el Administrador tiene los paneles de acciones -->
   <DataTemplate DataType="{x:Type vm:UsuariosVistaModelo}">
     <DockPanel>

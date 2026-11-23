@@ -148,7 +148,7 @@ public sealed class RegistroAuditoriaArchivo(
     internal static string HashDeLinea(string linea) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(linea)));
 }
 
-/// <summary>Lee y verifica el log con la clave privada de auditoría (base de la pantalla de Auditoría, fase 2).</summary>
+/// <summary>Lee y verifica el log con la clave privada de auditoría.</summary>
 internal static class LectorAuditoria
 {
     public sealed record EventoLeido(long Secuencia, EventoDto? Evento, bool CadenaValida);
@@ -158,16 +158,90 @@ internal static class LectorAuditoria
         var eventos = new List<EventoLeido>();
         var hashEsperado = string.Empty;
         long secuenciaEsperada = 1;
-        foreach (var linea in File.ReadAllLines(ruta).Where(l => l.Length > 0))
+        string[] lineas = [];
+        EscrituraSegura.Reintentar(() => lineas = LeerCompartido(ruta));
+        foreach (var linea in lineas.Where(l => l.Length > 0))
         {
-            var dto = JsonSerializer.Deserialize<LineaLogDto>(linea, Json.Opciones)!;
+            LineaLogDto? dto;
+            try
+            {
+                dto = JsonSerializer.Deserialize<LineaLogDto>(linea, Json.Opciones);
+            }
+            catch (JsonException)
+            {
+                dto = null;
+            }
+
+            if (dto?.Evento is null)
+            {
+                // Línea alterada o cortada: se muestra como problema y la cadena sigue desde ella.
+                eventos.Add(new EventoLeido(secuenciaEsperada, null, false));
+                hashEsperado = RegistroAuditoriaArchivo.HashDeLinea(linea);
+                secuenciaEsperada++;
+                continue;
+            }
+
             var valida = dto.Secuencia == secuenciaEsperada && dto.HashAnterior == hashEsperado;
-            var datos = Cripto.Descifrar(privadaAuditoria, dto.Evento);
-            eventos.Add(new EventoLeido(dto.Secuencia, datos is null ? null : Json.Leer<EventoDto>(datos), valida && datos is not null));
+            var datos = Descifrar(privadaAuditoria, dto.Evento);
+            var evento = datos is null ? null : LeerEvento(datos);
+            eventos.Add(new EventoLeido(dto.Secuencia, evento, valida && evento is not null));
             hashEsperado = RegistroAuditoriaArchivo.HashDeLinea(linea);
             secuenciaEsperada = dto.Secuencia + 1;
         }
 
         return eventos;
+    }
+
+    /// <summary>Lee aunque el escritor tenga el archivo abierto (OneDrive o la propia app).</summary>
+    private static string[] LeerCompartido(string ruta)
+    {
+        using var flujo = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var lector = new StreamReader(flujo, Encoding.UTF8);
+        return lector.ReadToEnd().Split('\n', StringSplitOptions.TrimEntries);
+    }
+
+    private static byte[]? Descifrar(byte[] privada, SobreHibrido sobre)
+    {
+        try
+        {
+            return Cripto.Descifrar(privada, sobre);
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    private static EventoDto? LeerEvento(byte[] datos)
+    {
+        try
+        {
+            return Json.Leer<EventoDto>(datos);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}
+
+/// <summary>Puerto de lectura para la pantalla del Auditor.</summary>
+public sealed class LectorAuditoriaArchivo(RegistroAuditoriaArchivo registro, EstadoLocal estadoLocal) : ILectorAuditoria
+{
+    public LecturaAuditoria Leer(byte[] privadaAuditoria)
+    {
+        var ruta = registro.RutaLog();
+        var pendientes = estadoLocal.LeerPendientes().Count;
+        if (ruta is null || !File.Exists(ruta))
+        {
+            return new LecturaAuditoria(ruta, [], pendientes);
+        }
+
+        var eventos = LectorAuditoria.Leer(ruta, privadaAuditoria)
+            .Select(e => new EventoLeido(
+                e.Secuencia, e.CadenaValida, e.Evento?.FechaLocal, e.Evento?.Accion, e.Evento?.Usuario, e.Evento?.Maquina,
+                e.Evento?.CuentaWindows, e.Evento?.Detalle ?? new Dictionary<string, string>()))
+            .ToList();
+        return new LecturaAuditoria(ruta, eventos, pendientes);
     }
 }

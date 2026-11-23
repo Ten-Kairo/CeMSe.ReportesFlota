@@ -29,6 +29,11 @@ public sealed partial class PrincipalVistaModelo : ObservableObject
             Modulos.Add(new ModuloMenu("Incidencias", fabrica.Crear<ProcesoIncidenciasVistaModelo>));
         }
 
+        if (sesion.Puede(Permiso.LeerAuditoria))
+        {
+            Modulos.Add(new ModuloMenu("Auditoría", fabrica.Crear<AuditoriaVistaModelo>));
+        }
+
         if (sesion.Puede(Permiso.VerUsuarios))
         {
             Modulos.Add(new ModuloMenu("Usuarios", fabrica.Crear<UsuariosVistaModelo>));

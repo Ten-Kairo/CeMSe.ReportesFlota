@@ -112,6 +112,43 @@ public sealed class RegistroAuditoriaArchivoPruebas : IDisposable
         Assert.Null(LectorAuditoria.Leer(RutaLog, llavesIntruso.PrivadaAuditoria!).Single().Evento);
     }
 
+    [Fact]
+    public void El_lector_de_la_pantalla_descifra_y_marca_una_linea_alterada_sin_fallar()
+    {
+        var registro = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado);
+        registro.Registrar(Evento("uno"));
+        registro.Registrar(Evento("dos"));
+        registro.Registrar(Evento("tres"));
+        var lineas = File.ReadAllLines(RutaLog).ToList();
+        lineas[1] = "{ esto no es una línea del log";
+        File.WriteAllLines(RutaLog, lineas);
+
+        using var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!;
+        var lectura = new LectorAuditoriaArchivo(registro, _estado).Leer(llaves.PrivadaAuditoria!);
+
+        Assert.Equal(RutaLog, lectura.Ruta);
+        Assert.Equal(3, lectura.Eventos.Count);
+        Assert.Equal("uno", lectura.Eventos[0].Usuario);
+        Assert.True(lectura.Eventos[0].Integro);
+        Assert.False(lectura.Eventos[1].Integro);
+        Assert.Null(lectura.Eventos[1].Accion);
+        Assert.False(lectura.Eventos[2].Integro); // su hashAnterior ya no coincide
+        Assert.Equal("tres", lectura.Eventos[2].Usuario);
+        Assert.Equal(2, lectura.ConProblemas);
+    }
+
+    [Fact]
+    public void Sin_log_todavia_la_lectura_esta_vacia()
+    {
+        var registro = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado);
+        using var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!;
+
+        var lectura = new LectorAuditoriaArchivo(registro, _estado).Leer(llaves.PrivadaAuditoria!);
+
+        Assert.Empty(lectura.Eventos);
+        Assert.Equal(0, lectura.Pendientes);
+    }
+
     private IReadOnlyList<LectorAuditoria.EventoLeido> Leer()
     {
         using var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!;

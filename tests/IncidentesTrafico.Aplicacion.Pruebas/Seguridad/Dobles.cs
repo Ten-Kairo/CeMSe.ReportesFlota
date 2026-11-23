@@ -120,6 +120,20 @@ internal sealed class AuditoriaEnMemoria : IRegistroAuditoria
     public void Registrar(EventoAuditoria evento) => Eventos.Add(evento);
 }
 
+/// <summary>Lector falso: devuelve la lectura indicada y recuerda la clave que recibió.</summary>
+internal sealed class LectorAuditoriaFalso : ILectorAuditoria
+{
+    public LecturaAuditoria Lectura { get; set; } = new(@"C:\SharePoint\auditoria.alog", [], 0);
+
+    public byte[]? ClaveRecibida { get; private set; }
+
+    public LecturaAuditoria Leer(byte[] privadaAuditoria)
+    {
+        ClaveRecibida = privadaAuditoria;
+        return Lectura;
+    }
+}
+
 internal sealed class IntentosEnMemoria : IRegistroIntentos
 {
     private readonly Dictionary<string, IntentosInicioSesion> _intentos = [];
@@ -169,6 +183,8 @@ internal sealed class Escenario
     public GestionContrasena Contrasena => new(Repositorio, Contexto);
 
     public ConfiguracionInicial ConfiguracionInicial => new(Entorno, Repositorio, Entorno, Entorno, Entorno, Auditoria);
+
+    public ConsultaAuditoria ConsultaAuditoria(ILectorAuditoria lector) => new(lector, Contexto, Auditoria, Entorno, Entorno);
 
     public void EntrarComo(string nombre, string contrasena) =>
         Assert.True(InicioSesion.Iniciar(nombre, contrasena).Exitoso);

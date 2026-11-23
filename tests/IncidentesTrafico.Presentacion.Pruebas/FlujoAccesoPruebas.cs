@@ -146,7 +146,7 @@ public class FlujoAccesoPruebas
         login.EntrarCommand.Execute(null);
 
         var principal = Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
-        Assert.Equal(["Inicio", "Viajes", "Incidencias", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
+        Assert.Equal(["Inicio", "Viajes", "Incidencias", "Auditoría", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
         Assert.Empty(login.Contrasena);
     }
 

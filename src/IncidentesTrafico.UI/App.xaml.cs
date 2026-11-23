@@ -66,7 +66,9 @@ public partial class App : Application
         servicios.AddSingleton(p => new RepositorioUsuariosArchivo(
             p.GetRequiredService<IConfiguracion>(), p.GetRequiredService<EstadoLocal>(), p.GetRequiredService<IReloj>()));
         servicios.AddSingleton<IRepositorioUsuarios>(p => p.GetRequiredService<RepositorioUsuariosArchivo>());
-        servicios.AddSingleton<IRegistroAuditoria, RegistroAuditoriaArchivo>();
+        servicios.AddSingleton<RegistroAuditoriaArchivo>();
+        servicios.AddSingleton<IRegistroAuditoria>(p => p.GetRequiredService<RegistroAuditoriaArchivo>());
+        servicios.AddSingleton<ILectorAuditoria, LectorAuditoriaArchivo>();
         servicios.AddSingleton<ILectorReporteViajes, LectorReporteViajes>();
         servicios.AddSingleton<ILectorReporteLertek, LectorReporteLertek>();
         servicios.AddSingleton<ILectorReporteGorila, LectorReporteGorila>();
@@ -84,6 +86,7 @@ public partial class App : Application
         servicios.AddTransient<ProcesarTurnoViajes>();
         servicios.AddTransient<ProcesarTurnoIncidencias>();
         servicios.AddTransient<RegistroTrabajo>();
+        servicios.AddTransient<ConsultaAuditoria>();
 
         // Presentación
         servicios.AddSingleton<Navegador>();
@@ -99,6 +102,7 @@ public partial class App : Application
         servicios.AddTransient<UsuariosVistaModelo>();
         servicios.AddTransient<ProcesoViajesVistaModelo>();
         servicios.AddTransient<ProcesoIncidenciasVistaModelo>();
+        servicios.AddTransient<AuditoriaVistaModelo>();
         servicios.AddSingleton(p => new ShellVistaModelo(
             p.GetRequiredService<Navegador>(), p.GetRequiredService<ContextoSesion>(),
             Environment.MachineName, VersionAplicacion()));
