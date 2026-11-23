@@ -37,11 +37,11 @@
 | ID | Duda | Prioridad | Propuesta por defecto | Respuesta |
 |---|---|---|---|---|
 | D-25 | ¿Cuántos niveles de acceso? | Alta | **Operador** (procesa archivos), **Auditor** (además, lee logs), **Administrador** (todo, incluidos usuarios) | ✔ Los 3 niveles. El Auditor lee logs y **ve la lista de usuarios** (sin contraseñas), pero **no crea ni modifica usuarios**; eso es exclusivo del Administrador (2026-11-22) |
-| D-26 | Política de contraseñas: longitud mínima, caducidad, bloqueo tras intentos fallidos | Alta | Mínimo 10 caracteres, sin caducidad, bloqueo de 15 min tras 5 intentos fallidos | |
-| D-28 | ¿Cómo se crea el **primer administrador**? | Alta | Al ejecutar por primera vez sin archivo de usuarios, un asistente crea el admin inicial y la clave de recuperación | |
-| D-30 | ¿Se puede **borrar o desactivar** usuarios? | Media | Solo **desactivar**: nunca se borran, para conservar la trazabilidad de los logs | |
+| D-26 | Política de contraseñas: longitud mínima, caducidad, bloqueo tras intentos fallidos | Alta | Mínimo 10 caracteres, sin caducidad, bloqueo de 15 min tras 5 intentos fallidos | ✔ Mínimo 10 caracteres y sin caducidad. **Sin bloqueo**: al quinto intento fallido seguido se registra en la auditoría que alguien intentó entrar y con qué usuario (2026-11-22) |
+| D-28 | ¿Cómo se crea el **primer administrador**? | Alta | Al ejecutar por primera vez sin archivo de usuarios, un asistente crea el admin inicial y la clave de recuperación | Implementada con la propuesta por defecto (2026-11-22, fase 1); se puede cambiar |
+| D-30 | ¿Se puede **borrar o desactivar** usuarios? | Media | Solo **desactivar**: nunca se borran, para conservar la trazabilidad de los logs | Implementada con la propuesta por defecto (2026-11-22, fase 1); se puede cambiar |
 | D-31 | Archivos `.csv`: ¿delimitador (`,` o `;`) y codificación (UTF-8 o ANSI/Windows-1252)? | Media | Detección automática con confirmación del usuario | |
-| D-33 | Si la máquina autorizada **se reemplaza o se renombra**, ¿quién autoriza la nueva? | Media | El admin, desde el módulo de Usuarios, inicia sesión en la nueva máquina y la autoriza. Si ningún admin puede, se usa la clave de recuperación | |
+| D-33 | Si la máquina autorizada **se reemplaza o se renombra**, ¿quién autoriza la nueva? | Media | El admin, desde el módulo de Usuarios, inicia sesión en la nueva máquina y la autoriza. Si ningún admin puede, se usa la clave de recuperación | Implementada con la propuesta por defecto (2026-11-22, fase 1); se puede cambiar. La recuperación crea un Administrador nuevo, que luego reautoriza |
 
 ### 2.2 Pendientes hasta recibir los Excel de ejemplo
 
@@ -72,7 +72,7 @@ Probabilidad (P) e Impacto (I): **A**lta · **M**edia · **B**aja.
 |---|---|---|---|---|
 | R-01 | Alguien borra o reemplaza los archivos de log. Con una cuenta de Windows compartida y sin instalación **no hay permisos NTFS que lo impidan** | M | A | Cadena de hashes + secuencia para **detectarlo**; logs en SharePoint, cuya papelera e historial de versiones permiten recuperarlos [D-24] |
 | R-02 | Se olvida la contraseña de todos los admin y los logs quedan ilegibles | B | A | Al menos 2 admins + clave de recuperación [D-27] |
-| R-03 | Se copia el archivo de usuarios y se intenta adivinar las contraseñas sin conexión (fuerza bruta) | M | A | Contraseñas con hash PBKDF2-SHA256 de alto costo (≥600 mil iteraciones), sal única por usuario y longitud mínima [D-26] |
+| R-03 | Se copia el archivo de usuarios y se intenta adivinar las contraseñas sin conexión (fuerza bruta) | M | A | Contraseñas con hash PBKDF2-SHA256 de alto costo (≥600 mil iteraciones), sal única por usuario y longitud mínima [D-26]. En la aplicación no hay bloqueo: los intentos repetidos quedan en la auditoría |
 | R-04 | Conversión numérica errónea silenciosa | A | A | *Se revisa con los ejemplos* |
 | R-05 | Reloj de la PC incorrecto o manipulado | M | M | UTC + zona horaria; detección de saltos hacia atrás |
 | R-06 | ~~Cuentas de Windows compartidas~~ | — | — | **Resuelto** con el login propio de la app (D-19) |

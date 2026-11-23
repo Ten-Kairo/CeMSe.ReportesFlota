@@ -1,0 +1,49 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using IncidentesTrafico.Aplicacion.Seguridad;
+using IncidentesTrafico.Dominio.Seguridad;
+using IncidentesTrafico.Presentacion.Navegacion;
+
+namespace IncidentesTrafico.Presentacion.VistaModelos;
+
+public sealed record ModuloMenu(string Titulo, Func<ObservableObject> Crear);
+
+/// <summary>Pantalla principal: menú según el nivel del usuario (docs/01 §5.2).</summary>
+public sealed partial class PrincipalVistaModelo : ObservableObject
+{
+    private readonly FlujoSesion _flujo;
+
+    public PrincipalVistaModelo(ContextoSesion contexto, FlujoSesion flujo, IFabricaVistaModelos fabrica)
+    {
+        ArgumentNullException.ThrowIfNull(contexto);
+        ArgumentNullException.ThrowIfNull(fabrica);
+        _flujo = flujo;
+        var sesion = contexto.Actual ?? throw new InvalidOperationException("No hay sesión iniciada.");
+        Usuario = $"{sesion.Usuario.NombreCompleto} ({Permisos.Nombre(sesion.Usuario.Nivel)})";
+
+        Modulos.Add(new ModuloMenu("Inicio", fabrica.Crear<InicioVistaModelo>));
+        if (sesion.Puede(Permiso.VerUsuarios))
+        {
+            Modulos.Add(new ModuloMenu("Usuarios", fabrica.Crear<UsuariosVistaModelo>));
+        }
+
+        Modulos.Add(new ModuloMenu("Mi contraseña", fabrica.Crear<CambioContrasenaVistaModelo>));
+        ModuloSeleccionado = Modulos[0];
+    }
+
+    public string Usuario { get; }
+
+    public ObservableCollection<ModuloMenu> Modulos { get; } = [];
+
+    [ObservableProperty]
+    private ModuloMenu? _moduloSeleccionado;
+
+    [ObservableProperty]
+    private ObservableObject? _contenido;
+
+    partial void OnModuloSeleccionadoChanged(ModuloMenu? value) => Contenido = value?.Crear();
+
+    [RelayCommand]
+    private void CerrarSesion() => _flujo.CerrarSesion();
+}

@@ -1,9 +1,14 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Windows;
+using IncidentesTrafico.Aplicacion.Auditoria;
 using IncidentesTrafico.Aplicacion.Procesos;
 using IncidentesTrafico.Aplicacion.Puertos;
+using IncidentesTrafico.Aplicacion.Seguridad;
+using IncidentesTrafico.Infraestructura.Auditoria;
 using IncidentesTrafico.Infraestructura.Excel;
+using IncidentesTrafico.Infraestructura.Seguridad;
 using IncidentesTrafico.Infraestructura.Sistema;
+using IncidentesTrafico.Presentacion.Navegacion;
 using IncidentesTrafico.Presentacion.Servicios;
 using IncidentesTrafico.Presentacion.VistaModelos;
 using IncidentesTrafico.UI.Servicios;
@@ -15,7 +20,7 @@ namespace IncidentesTrafico.UI;
     Justification = "WPF no destruye Application con IDisposable: los recursos se liberan en OnExit.")]
 public partial class App : Application
 {
-    // Una sola instancia: evita dos escrituras simultáneas al log (docs/01 §1).
+    // Una sola instancia: evita dos escrituras simultáneas al log y al archivo de usuarios (docs/01 §1).
     private const string NombreMutex = @"Local\IncidentesTrafico.InstanciaUnica";
 
     private Mutex? _instanciaUnica;
@@ -35,11 +40,13 @@ public partial class App : Application
         base.OnStartup(e);
         _servicios = ConfigurarServicios();
         var ventana = new MainWindow { DataContext = _servicios.GetRequiredService<ShellVistaModelo>() };
+        _servicios.GetRequiredService<FlujoSesion>().IrAlInicio();
         ventana.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _servicios?.GetService<ContextoSesion>()?.Cerrar(); // borra de memoria las claves desbloqueadas
         _servicios?.Dispose();
         _instanciaUnica?.Dispose();
         base.OnExit(e);
@@ -52,6 +59,14 @@ public partial class App : Application
         // Infraestructura
         servicios.AddSingleton<IReloj, RelojSistema>();
         servicios.AddSingleton<ISistemaArchivos, SistemaArchivosLocal>();
+        servicios.AddSingleton<IEquipo, EquipoLocal>();
+        servicios.AddSingleton<IConfiguracion>(_ => ConfiguracionArchivo.JuntoAlEjecutable());
+        servicios.AddSingleton(_ => EstadoLocal.DelUsuario());
+        servicios.AddSingleton<IRegistroIntentos, RegistroIntentosLocal>();
+        servicios.AddSingleton(p => new RepositorioUsuariosArchivo(
+            p.GetRequiredService<IConfiguracion>(), p.GetRequiredService<EstadoLocal>(), p.GetRequiredService<IReloj>()));
+        servicios.AddSingleton<IRepositorioUsuarios>(p => p.GetRequiredService<RepositorioUsuariosArchivo>());
+        servicios.AddSingleton<IRegistroAuditoria, RegistroAuditoriaArchivo>();
         servicios.AddSingleton<ILectorReporteViajes, LectorReporteViajes>();
         servicios.AddSingleton<ILectorReporteLertek, LectorReporteLertek>();
         servicios.AddSingleton<ILectorReporteGorila, LectorReporteGorila>();
@@ -60,16 +75,30 @@ public partial class App : Application
         servicios.AddSingleton<IEscritorArchivoControl, EscritorArchivoControl>();
         servicios.AddSingleton<IServicioDialogos, ServicioDialogosWpf>();
 
-        // Casos de uso
+        // Aplicación
+        servicios.AddSingleton<ContextoSesion>();
+        servicios.AddTransient<ConfiguracionInicial>();
+        servicios.AddTransient<InicioSesion>();
+        servicios.AddTransient<GestionUsuarios>();
+        servicios.AddTransient<GestionContrasena>();
         servicios.AddTransient<ProcesarTurnoViajes>();
         servicios.AddTransient<ProcesarTurnoIncidencias>();
 
-        // VistaModelos
+        // Presentación
+        servicios.AddSingleton<Navegador>();
+        servicios.AddSingleton<IFabricaVistaModelos, FabricaVistaModelos>();
+        servicios.AddSingleton<FlujoSesion>();
+        servicios.AddTransient<PrimerUsoVistaModelo>();
+        servicios.AddTransient<InicioSesionVistaModelo>();
+        servicios.AddTransient<RecuperacionAccesoVistaModelo>();
+        servicios.AddTransient<CambioContrasenaVistaModelo>();
+        servicios.AddTransient<ReautorizarMaquinaVistaModelo>();
+        servicios.AddTransient<PrincipalVistaModelo>();
         servicios.AddTransient<InicioVistaModelo>();
-        servicios.AddSingleton(proveedor => new ShellVistaModelo(
-            proveedor.GetRequiredService<InicioVistaModelo>(),
-            Environment.MachineName,
-            VersionAplicacion()));
+        servicios.AddTransient<UsuariosVistaModelo>();
+        servicios.AddSingleton(p => new ShellVistaModelo(
+            p.GetRequiredService<Navegador>(), p.GetRequiredService<ContextoSesion>(),
+            Environment.MachineName, VersionAplicacion()));
 
         return servicios.BuildServiceProvider();
     }

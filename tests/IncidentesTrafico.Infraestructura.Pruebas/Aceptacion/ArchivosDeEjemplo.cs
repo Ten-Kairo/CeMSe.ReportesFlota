@@ -22,7 +22,10 @@ internal static class ArchivosDeEjemplo
 
     public static string IncidenciasSalida => Ruta("Inicidencias", "Salida Incidencias", "Salida incidencias.xlsx");
 
-    public static bool Disponibles => Carpeta is not null;
+    public static bool ViajesDisponibles => Carpeta is not null && File.Exists(ViajesEntrada) && File.Exists(ViajesSalida);
+
+    public static bool IncidenciasDisponibles =>
+        Carpeta is not null && File.Exists(Lertek) && File.Exists(Gorila) && File.Exists(IncidenciasSalida);
 
     /// <summary>Lee una hoja como filas de valores tipados (desde la fila 2).</summary>
     public static List<XLCellValue[]> LeerHoja(string ruta, string hoja, int columnas)
@@ -89,14 +92,26 @@ internal static class ArchivosDeEjemplo
     }
 }
 
-/// <summary>Prueba que solo corre si está la carpeta Ejemplos; en otra máquina se marca como omitida.</summary>
-public sealed class FactConEjemplosAttribute : FactAttribute
+/// <summary>Prueba que solo corre si están los Excel de Viajes; si faltan, se marca como omitida.</summary>
+public sealed class FactConEjemplosViajesAttribute : FactAttribute
 {
-    public FactConEjemplosAttribute()
+    public FactConEjemplosViajesAttribute()
     {
-        if (!ArchivosDeEjemplo.Disponibles)
+        if (!ArchivosDeEjemplo.ViajesDisponibles)
         {
-            Skip = "No está la carpeta Ejemplos (datos reales fuera de git).";
+            Skip = "No están los Excel de ejemplo de Viajes (datos reales fuera de git).";
+        }
+    }
+}
+
+/// <summary>Prueba que solo corre si están los Excel de Incidencias; si faltan, se marca como omitida.</summary>
+public sealed class FactConEjemplosIncidenciasAttribute : FactAttribute
+{
+    public FactConEjemplosIncidenciasAttribute()
+    {
+        if (!ArchivosDeEjemplo.IncidenciasDisponibles)
+        {
+            Skip = "No están los Excel de ejemplo de Incidencias en Ejemplos/Inicidencias (datos reales fuera de git).";
         }
     }
 }

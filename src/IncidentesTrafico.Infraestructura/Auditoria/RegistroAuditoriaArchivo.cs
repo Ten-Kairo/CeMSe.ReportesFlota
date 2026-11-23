@@ -1,0 +1,152 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using IncidentesTrafico.Aplicacion.Auditoria;
+using IncidentesTrafico.Aplicacion.Seguridad;
+using IncidentesTrafico.Infraestructura.Seguridad;
+
+namespace IncidentesTrafico.Infraestructura.Auditoria;
+
+/// <summary>Contenido de un evento, antes de cifrarse. Ver docs/05 §4.6.</summary>
+internal sealed record EventoDto(
+    DateTime FechaUtc,
+    DateTime FechaLocal,
+    string ZonaHoraria,
+    string Accion,
+    string? Usuario,
+    string Maquina,
+    string CuentaWindows,
+    IReadOnlyDictionary<string, string> Detalle);
+
+/// <summary>Una línea del log: secuencia, hash de la línea anterior y el evento cifrado.</summary>
+internal sealed record LineaLogDto(long Secuencia, string HashAnterior, SobreHibrido Evento);
+
+/// <summary>
+/// Log único en la carpeta de SharePoint (D-24): auditoria.alog, una línea JSON por evento.
+/// Cada evento se cifra con la clave pública de auditoría (cualquiera puede escribir; solo el Auditor
+/// y el Administrador pueden leer) y queda encadenado al anterior para detectar borrados o cambios.
+/// </summary>
+public sealed class RegistroAuditoriaArchivo(
+    IConfiguracion configuracion, RepositorioUsuariosArchivo usuarios, EstadoLocal estadoLocal) : IRegistroAuditoria
+{
+    public const string NombreArchivo = "auditoria.alog";
+
+    private readonly Lock _bloqueo = new();
+
+    public void Registrar(EventoAuditoria evento)
+    {
+        ArgumentNullException.ThrowIfNull(evento);
+        string sobre;
+        try
+        {
+            sobre = Cifrar(evento);
+        }
+        catch (ArchivoUsuariosInvalidoException)
+        {
+            // Sin clave de auditoría verificada no se puede cifrar. Solo ocurre si el archivo de usuarios
+            // no es confiable, y en ese caso la aplicación no deja operar.
+            return;
+        }
+
+        lock (_bloqueo)
+        {
+            var ruta = RutaLog();
+            try
+            {
+                if (ruta is null)
+                {
+                    throw new DirectoryNotFoundException("No hay carpeta de auditoría configurada.");
+                }
+
+                Agregar(ruta, [.. estadoLocal.LeerPendientes(), sobre]);
+                estadoLocal.BorrarPendientes();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // SharePoint/OneDrive no disponible: se guarda cifrado en la cola local y se reintenta en el próximo evento.
+                estadoLocal.AgregarPendiente(sobre);
+            }
+        }
+    }
+
+    internal string? RutaLog()
+    {
+        var carpeta = configuracion.Cargar()?.CarpetaAuditoria ?? usuarios.CarpetaArchivoUsuarios();
+        return carpeta is null ? null : Path.Combine(carpeta, NombreArchivo);
+    }
+
+    private string Cifrar(EventoAuditoria evento)
+    {
+        var fecha = evento.Fecha;
+        var dto = new EventoDto(
+            fecha.ToUniversalTime(), fecha, TimeZoneInfo.Local.Id, evento.Accion, evento.Usuario, evento.Maquina,
+            Environment.UserName, evento.Detalle);
+        var sobre = Cripto.CifrarPara(usuarios.ClavePublicaAuditoria(), Json.Bytes(dto));
+        return JsonSerializer.Serialize(sobre, Json.Opciones);
+    }
+
+    /// <summary>Agrega los sobres al final del log, continuando la secuencia y la cadena de hashes.</summary>
+    private static void Agregar(string ruta, IReadOnlyList<string> sobres)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(ruta)!);
+        using var flujo = new FileStream(ruta, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+        var (secuencia, hashAnterior) = UltimaLinea(flujo);
+        flujo.Seek(0, SeekOrigin.End);
+        using var escritor = new StreamWriter(flujo, new UTF8Encoding(false));
+        foreach (var sobreJson in sobres)
+        {
+            var sobre = JsonSerializer.Deserialize<SobreHibrido>(sobreJson, Json.Opciones)!;
+            var linea = JsonSerializer.Serialize(new LineaLogDto(++secuencia, hashAnterior, sobre), Json.Opciones);
+            escritor.Write(linea);
+            escritor.Write('\n');
+            hashAnterior = HashDeLinea(linea);
+        }
+
+        escritor.Flush();
+        flujo.Flush(flushToDisk: true);
+    }
+
+    private static (long Secuencia, string Hash) UltimaLinea(FileStream flujo)
+    {
+        flujo.Seek(0, SeekOrigin.Begin);
+        using var lector = new StreamReader(flujo, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+        string? ultima = null;
+        while (lector.ReadLine() is { } linea)
+        {
+            if (linea.Length > 0)
+            {
+                ultima = linea;
+            }
+        }
+
+        return ultima is null
+            ? (0, string.Empty)
+            : (JsonSerializer.Deserialize<LineaLogDto>(ultima, Json.Opciones)!.Secuencia, HashDeLinea(ultima));
+    }
+
+    internal static string HashDeLinea(string linea) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(linea)));
+}
+
+/// <summary>Lee y verifica el log con la clave privada de auditoría (base de la pantalla de Auditoría, fase 2).</summary>
+internal static class LectorAuditoria
+{
+    public sealed record EventoLeido(long Secuencia, EventoDto? Evento, bool CadenaValida);
+
+    public static IReadOnlyList<EventoLeido> Leer(string ruta, byte[] privadaAuditoria)
+    {
+        var eventos = new List<EventoLeido>();
+        var hashEsperado = string.Empty;
+        long secuenciaEsperada = 1;
+        foreach (var linea in File.ReadAllLines(ruta).Where(l => l.Length > 0))
+        {
+            var dto = JsonSerializer.Deserialize<LineaLogDto>(linea, Json.Opciones)!;
+            var valida = dto.Secuencia == secuenciaEsperada && dto.HashAnterior == hashEsperado;
+            var datos = Cripto.Descifrar(privadaAuditoria, dto.Evento);
+            eventos.Add(new EventoLeido(dto.Secuencia, datos is null ? null : Json.Leer<EventoDto>(datos), valida && datos is not null));
+            hashEsperado = RegistroAuditoriaArchivo.HashDeLinea(linea);
+            secuenciaEsperada = dto.Secuencia + 1;
+        }
+
+        return eventos;
+    }
+}

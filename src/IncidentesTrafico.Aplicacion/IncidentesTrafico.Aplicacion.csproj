@@ -6,6 +6,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="IncidentesTrafico.Aplicacion.Pruebas" />
+    <InternalsVisibleTo Include="IncidentesTrafico.Presentacion.Pruebas" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\IncidentesTrafico.Dominio\IncidentesTrafico.Dominio.csproj" />
   </ItemGroup>
 

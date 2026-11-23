@@ -1,0 +1,103 @@
+using IncidentesTrafico.Aplicacion.Auditoria;
+using IncidentesTrafico.Aplicacion.Puertos;
+using IncidentesTrafico.Aplicacion.Seguridad;
+using IncidentesTrafico.Dominio.Seguridad;
+using IncidentesTrafico.Infraestructura.Auditoria;
+using IncidentesTrafico.Infraestructura.Seguridad;
+using IncidentesTrafico.Infraestructura.Sistema;
+
+namespace IncidentesTrafico.Infraestructura.Pruebas.Seguridad;
+
+public sealed class RegistroAuditoriaArchivoPruebas : IDisposable
+{
+    private const string ContrasenaAdmin = "Administrador-2026";
+
+    private readonly string _carpeta = Directory.CreateTempSubdirectory("IncidentesTrafico.Auditoria").FullName;
+    private readonly ConfiguracionArchivo _configuracion;
+    private readonly EstadoLocal _estado;
+    private readonly RepositorioUsuariosArchivo _usuarios;
+    private readonly Usuario _admin = new(Guid.NewGuid(), "admin", "Admin", NivelAcceso.Administrador, true, DateTime.Today, "x");
+
+    public RegistroAuditoriaArchivoPruebas()
+    {
+        _configuracion = new ConfiguracionArchivo(Path.Combine(_carpeta, "config.json"));
+        _configuracion.Guardar(new ConfiguracionAplicacion(Path.Combine(_carpeta, "usuarios.sec"), null));
+        _estado = new EstadoLocal(Path.Combine(_carpeta, "estado"));
+        _usuarios = new RepositorioUsuariosArchivo(_configuracion, _estado, new Reloj(), iteracionesPbkdf2: 1_000);
+        _usuarios.Inicializar(_admin, ContrasenaAdmin, "PC-OPER-03");
+    }
+
+    private string RutaLog => Path.Combine(_carpeta, RegistroAuditoriaArchivo.NombreArchivo);
+
+    public void Dispose() => Directory.Delete(_carpeta, recursive: true);
+
+    [Fact]
+    public void Los_eventos_se_guardan_cifrados_junto_al_archivo_de_usuarios()
+    {
+        var registro = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado);
+
+        registro.Registrar(Evento("intruso"));
+        registro.Registrar(Evento("otro.intruso"));
+
+        var texto = File.ReadAllText(RutaLog);
+        Assert.DoesNotContain("intruso", texto, StringComparison.Ordinal);
+        var eventos = Leer();
+        Assert.Equal([1L, 2L], eventos.Select(e => e.Secuencia));
+        Assert.All(eventos, e => Assert.True(e.CadenaValida));
+        Assert.Equal("intruso", eventos[0].Evento!.Usuario);
+        Assert.Equal(AccionesAuditoria.IntentosFallidosRepetidos, eventos[0].Evento!.Accion);
+        Assert.Equal("PC-OPER-03", eventos[1].Evento!.Maquina);
+        Assert.Equal("5", eventos[1].Evento!.Detalle["intentos"]);
+    }
+
+    [Fact]
+    public void Borrar_una_linea_rompe_la_cadena_y_se_detecta()
+    {
+        var registro = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado);
+        for (var i = 0; i < 3; i++)
+        {
+            registro.Registrar(Evento($"u{i}"));
+        }
+
+        var lineas = File.ReadAllLines(RutaLog).ToList();
+        lineas.RemoveAt(1);
+        File.WriteAllLines(RutaLog, lineas);
+
+        var eventos = Leer();
+        Assert.True(eventos[0].CadenaValida);
+        Assert.False(eventos[1].CadenaValida); // falta la secuencia 2
+    }
+
+    [Fact]
+    public void Sin_acceso_a_la_carpeta_el_evento_espera_en_la_cola_local_y_se_escribe_despues()
+    {
+        var bloqueada = Path.Combine(_carpeta, "sharepoint-sin-sincronizar");
+        File.WriteAllText(bloqueada, "un archivo con el nombre de la carpeta impide crearla");
+        _configuracion.Guardar(new ConfiguracionAplicacion(Path.Combine(_carpeta, "usuarios.sec"), bloqueada));
+        var registro = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado);
+
+        registro.Registrar(Evento("primero"));
+        Assert.Single(_estado.LeerPendientes());
+
+        _configuracion.Guardar(new ConfiguracionAplicacion(Path.Combine(_carpeta, "usuarios.sec"), null));
+        registro.Registrar(Evento("segundo"));
+
+        Assert.Empty(_estado.LeerPendientes());
+        Assert.Equal(["primero", "segundo"], Leer().Select(e => e.Evento!.Usuario));
+    }
+
+    private IReadOnlyList<LectorAuditoria.EventoLeido> Leer()
+    {
+        using var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!;
+        return LectorAuditoria.Leer(RutaLog, llaves.PrivadaAuditoria!);
+    }
+
+    private static EventoAuditoria Evento(string usuario) => new(
+        new DateTime(2026, 11, 22, 10, 0, 0), AccionesAuditoria.IntentosFallidosRepetidos, usuario, "PC-OPER-03",
+        new Dictionary<string, string> { ["intentos"] = "5" });
+
+    private sealed class Reloj : IReloj
+    {
+        public DateTime Ahora => new(2026, 11, 22, 10, 0, 0);
+    }
+}

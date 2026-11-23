@@ -234,7 +234,7 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 └─────────────────────────────────────────┘
 ```
 
-- Después de 5 intentos fallidos, el acceso se bloquea 15 minutos [D-26]. Cada intento fallido queda auditado.
+- **No hay bloqueo por intentos fallidos** (D-26). Al quinto fallo seguido con el mismo nombre de usuario, se registra en la auditoría que alguien intentó entrar y con qué usuario lo intentó; después el conteo vuelve a empezar.
 - Si no existe archivo de usuarios, se abre el **asistente de configuración inicial** [D-28].
 - Si la máquina **no es la autorizada**, solo un admin puede iniciar sesión, y únicamente para autorizar esta máquina (§6.4). El intento queda auditado.
 
@@ -295,10 +295,10 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 Vista del **Administrador**:
 
 ```
- Usuario    Nombre completo     Nivel           Estado     Creado por   Último acceso
- admin      Administrador       Administrador   Activo     (inicial)    22/11 08:00
- jperez     Juan Pérez          Operador        Activo     admin        22/11 10:40
- mlopez     María López         Operador        Inactivo   aramos       02/10 17:22
+ Usuario    Nombre completo     Nivel           Estado     Creado por   Creado
+ admin      Administrador       Administrador   Activo     (inicial)    22/11/2026
+ jperez     Juan Pérez          Operador        Activo     admin        22/11/2026
+ mlopez     María López         Operador        Inactivo   aramos       02/10/2026
 
  [ Nuevo usuario ]  [ Cambiar nivel ]  [ Restablecer contraseña ]  [ Desactivar ]
 ```
@@ -399,7 +399,7 @@ Cómo cumple lo pedido en D-09:
 | Acción | Detalle registrado |
 |---|---|
 | `InicioSesion` / `CierreSesion` / `SesionExpirada` | — |
-| `InicioSesionFallido` / `UsuarioBloqueado` | Nombre de usuario intentado |
+| `IntentosFallidosRepetidos` | Cada 5 fallos seguidos: usuario tal como se escribió (sin la contraseña) y número de intentos |
 | `MaquinaNoAutorizada` / `MaquinaReautorizada` | Máquina detectada; máquina anterior y nueva |
 | `ProcesoEjecutado` | Archivos de entrada (nombre + SHA-256), archivo de salida (nombre + SHA-256), número de filas, de conversiones y de errores, duración |
 | `ProcesoCancelado` / `ProcesoFallido` | Etapa y motivo |
@@ -440,7 +440,14 @@ Las fases 1 y 2 no dependen de los Excel, así que pueden avanzar mientras llega
 - ✔ **Fase 0**: solución, proyectos, configuración común, instancia única y publicación portable (un `.exe` de unos 65 MB).
 - ✔ **Motor de Viajes e Incidencias** (fases 3, 4 y 6 sin pantallas): lectura de los reportes, reglas, validaciones por turno, salida `.xlsx` con Tabla de Excel y archivo de control. Las pruebas de aceptación reproducen las 1,641 filas de Viajes y las 115,354 de Incidencias.
 - Las reglas de Viajes e Incidencias están **en código** (proyecto Dominio), con una clase por regla y pruebas. El perfil en JSON firmado (§4) se deja para cuando aparezca un tercer proceso, si sigue haciendo falta editar reglas sin recompilar.
-- Siguen pendientes: seguridad (fase 1), auditoría (fase 2), índice de turnos procesados y las pantallas (fase 5).
+- Siguen pendientes: auditoría (fase 2), índice de turnos procesados y las pantallas de proceso (fase 5).
+
+**Avance (2026-11-22, fase 1).** ✔ Seguridad: archivo central `usuarios.sec` firmado, inicio de sesión (sin bloqueo; registra cada 5 intentos fallidos), tres niveles, máquina autorizada y reautorización, asistente inicial con clave de recuperación, recuperación de acceso, módulo de Usuarios y cambio de contraseña. Diferencias con este plan:
+- **Cada usuario tiene sus propias claves** (RSA y ECDSA), además de las de firma y auditoría. Así puede cambiar su contraseña sin el Administrador, y el Administrador puede cambiarle el nivel sin conocer su contraseña.
+- Los **intentos fallidos** se guardan en la máquina (`%LOCALAPPDATA%`), no en el archivo central.
+- La columna **"Último acceso"** sale del log de auditoría (fase 2), no del archivo de usuarios.
+- Quedan para la fase 2 los **eventos de auditoría** de seguridad; queda pendiente el cierre por inactividad.
+- El detalle técnico está en [05-documentacion-tecnica.md](05-documentacion-tecnica.md) §2.6, §3.3, §4.4 y §9.
 
 ---
 

@@ -18,6 +18,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Reutiliza los dobles de seguridad de las pruebas de Aplicación -->
+  <ItemGroup>
+    <Compile Include="..\IncidentesTrafico.Aplicacion.Pruebas\Seguridad\Dobles.cs" Link="Dobles\DoblesSeguridad.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\IncidentesTrafico.Presentacion\IncidentesTrafico.Presentacion.csproj" />
   </ItemGroup>

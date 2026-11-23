@@ -12,7 +12,7 @@ public sealed class DatosIncidencias
 {
     public DatosIncidencias()
     {
-        if (!ArchivosDeEjemplo.Disponibles)
+        if (!ArchivosDeEjemplo.IncidenciasDisponibles)
         {
             return;
         }
@@ -40,7 +40,7 @@ public class AceptacionIncidenciasPruebas(DatosIncidencias datos) : IClassFixtur
     private const int FilasEsperadas = 115_354;
     private const int DuplicadosEsperados = 7_860;
 
-    [FactConEjemplos]
+    [FactConEjemplosIncidencias]
     public void Periodo_libre_reproduce_exactamente_el_script_SQL()
     {
         var resultado = ProcesadorIncidencias.Procesar(datos.Lertek.Filas, datos.Gorila.Filas);
@@ -56,7 +56,7 @@ public class AceptacionIncidenciasPruebas(DatosIncidencias datos) : IClassFixtur
         Assert.Equal(Ordenar(datos.Esperadas), Ordenar(resultado.Registros));
     }
 
-    [FactConEjemplos]
+    [FactConEjemplosIncidencias]
     public void Por_turnos_cuadra_con_la_salida_salvo_en_los_minutos_de_cambio_de_turno()
     {
         var turnos = DividirEnTurnos();

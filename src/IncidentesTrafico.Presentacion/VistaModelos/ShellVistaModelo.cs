@@ -1,20 +1,27 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using IncidentesTrafico.Aplicacion.Seguridad;
+using IncidentesTrafico.Dominio.Seguridad;
+using IncidentesTrafico.Presentacion.Navegacion;
 
 namespace IncidentesTrafico.Presentacion.VistaModelos;
 
-/// <summary>
-/// Ventana principal: expone el módulo activo y los datos de la barra de estado.
-/// Por ahora solo muestra el módulo de inicio; los módulos de Proceso, Auditoría y Usuarios
-/// se agregan en las fases siguientes (docs/01-plan-diseno.md §8).
-/// </summary>
+/// <summary>Ventana principal: muestra la pantalla que indique el <see cref="Navegador"/> y la barra de estado.</summary>
 public sealed partial class ShellVistaModelo : ObservableObject
 {
-    public ShellVistaModelo(InicioVistaModelo inicio, string maquina, string version)
+    private readonly Navegador _navegador;
+    private readonly ContextoSesion _contexto;
+
+    public ShellVistaModelo(Navegador navegador, ContextoSesion contexto, string maquina, string version)
     {
-        ArgumentNullException.ThrowIfNull(inicio);
-        _vistaModeloActual = inicio;
+        ArgumentNullException.ThrowIfNull(navegador);
+        ArgumentNullException.ThrowIfNull(contexto);
+        _navegador = navegador;
+        _contexto = contexto;
         Maquina = maquina;
         Version = version;
+        _navegador.Cambio += (_, _) => VistaModeloActual = _navegador.Actual;
+        _contexto.Cambio += (_, _) => OnPropertyChanged(nameof(UsuarioActual));
+        _vistaModeloActual = _navegador.Actual;
     }
 
     public string Titulo => $"IncidentesTrafico v{Version}";
@@ -23,6 +30,10 @@ public sealed partial class ShellVistaModelo : ObservableObject
 
     public string Version { get; }
 
+    public string UsuarioActual => _contexto.Actual is { } sesion
+        ? $"{sesion.Usuario.NombreUsuario} ({Permisos.Nombre(sesion.Usuario.Nivel)})"
+        : "Sin sesión";
+
     [ObservableProperty]
-    private ObservableObject _vistaModeloActual;
+    private ObservableObject? _vistaModeloActual;
 }

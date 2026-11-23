@@ -8,7 +8,7 @@ namespace IncidentesTrafico.Infraestructura.Pruebas.Aceptacion;
 /// <summary>docs/03-proceso-viajes.md §7: la entrada de ejemplo debe dar exactamente las filas de la salida de ejemplo.</summary>
 public class AceptacionViajesPruebas
 {
-    [FactConEjemplos]
+    [FactConEjemplosViajes]
     public void El_reporte_de_ejemplo_produce_exactamente_la_salida_de_ejemplo()
     {
         var reporte = new LectorReporteViajes().Leer(ArchivosDeEjemplo.ViajesEntrada);

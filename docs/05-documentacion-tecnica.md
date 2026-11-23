@@ -37,6 +37,7 @@ Reglas de dependencia:
 | ClosedXML | 0.105.1 | Infraestructura | Leer y escribir `.xlsx` sin Office |
 | CommunityToolkit.Mvvm | 8.4.2 | Presentación | `ObservableObject`, `[ObservableProperty]` |
 | Microsoft.Extensions.DependencyInjection | 11.0.0 | UI | Contenedor de servicios |
+| System.Security.Cryptography (incluido en .NET) | — | Infraestructura | PBKDF2, AES-GCM, RSA y ECDSA del archivo de usuarios |
 | xunit / xunit.runner.visualstudio | 2.9.3 / 3.1.4 | Pruebas | Pruebas unitarias y de aceptación |
 
 ---
@@ -127,6 +128,18 @@ El parámetro `turno` cambia dos cosas:
 | `null` (periodo libre) | `RedondearAlMinuto`, como el SQL original | No se filtran |
 | un `Turno` | `RedondearAlMinutoDentroDelTurno` | Se excluyen con advertencia |
 
+### 2.6 Seguridad — `Seguridad/`
+
+| Tipo | Responsabilidad |
+|---|---|
+| `NivelAcceso` | `Operador`, `Auditor`, `Administrador` |
+| `Permiso` + `Permisos.Tiene(nivel, permiso)` | **Única** matriz de permisos (docs/01 §6.1). El Auditor ve logs y la lista de usuarios; solo el Administrador administra usuarios, reautoriza la máquina y depura logs |
+| `Permisos.RecibeClaveDeAuditoria` / `RecibeClaveDeFirma` | Qué claves se envuelven para cada nivel: Auditor y Administrador reciben la de auditoría; solo el Administrador la de firma |
+| `Usuario` | Datos de la cuenta, **sin** contraseña ni hash |
+| `PoliticaContrasena` | De 10 a 128 caracteres y distinta del nombre de usuario (D-26) |
+| `PoliticaNombreUsuario` | De 3 a 32 caracteres `[a-z0-9._-]`; `Normalizar` recorta y pasa a minúsculas |
+| `IntentosInicioSesion` | Conteo de fallos seguidos por nombre de usuario. **Sin bloqueo**: `AlcanzoElLimite` al quinto (`FallidosParaRegistrar`), para registrarlo en la auditoría |
+
 ---
 
 ## 3. Aplicación (`src/IncidentesTrafico.Aplicacion`)
@@ -171,6 +184,33 @@ El parámetro `turno` cambia dos cosas:
 
 Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` y `ProcesarTurnoIncidencias.NombreProceso = "Incidencias"`.
 
+### 3.3 Seguridad — `Seguridad/`
+
+**Puertos** (`Puertos.cs`):
+
+| Interfaz | Implementación | Contrato |
+|---|---|---|
+| `IRepositorioUsuarios` | `RepositorioUsuariosArchivo` | `Cargar` (verifica firmas y huella), `Verificar` (contraseña → claves desbloqueadas), `Inicializar`, `DesbloquearConRecuperacion`, `CambiarContrasenaPropia`, `Aplicar(cambio)`. Lanza `ArchivoUsuariosInvalidoException` (archivo no confiable) o `ConflictoArchivoUsuariosException` (cambió desde que se leyó) |
+| `IRegistroIntentos` | `RegistroIntentosLocal` | Intentos fallidos por usuario en esta máquina |
+| `IEquipo` | `EquipoLocal` | `Environment.MachineName` |
+| `IConfiguracion` | `ConfiguracionArchivo` | `config.json` junto al `.exe` |
+| `IRegistroAuditoria` (en `Auditoria/`) | `RegistroAuditoriaArchivo` | `Registrar(EventoAuditoria)`. No lanza por fallas de escritura: usa la cola local. Acciones en `AccionesAuditoria` (hoy solo `IntentosFallidosRepetidos`) |
+
+**Modelo** (`Modelo.cs`): `ArchivoUsuarios` (cuentas ya verificadas, máquina autorizada, huella de la clave de firma y `Version`, que es el SHA-256 del archivo leído), `CuentaUsuario` (usuario, `DebeCambiarContrasena`, `CredencialIntegra`), `LlavesUsuario` (claves privadas en memoria, se borran con `Dispose`), `ClaveRecuperacion`, `ConfiguracionAplicacion` y los cambios administrativos `CrearUsuario`, `CambiarNivel`, `RestablecerContrasena`, `CambiarEstado` y `AutorizarMaquina`.
+
+**Sesión** (`ContextoSesion.cs`): `ContextoSesion` guarda la única `Sesion` activa. Al cerrar sesión se borran las claves de memoria. `Sesion.Puede(permiso)` devuelve `false` para todo cuando la sesión es `SoloReautorizacion`.
+
+**Casos de uso:**
+
+| Clase | Operaciones | Reglas |
+|---|---|---|
+| `ConfiguracionInicial` | `Diagnosticar()` → `SinConfiguracion`, `SinArchivoUsuarios`, `ArchivoInvalido` o `Listo`; `CrearPrimerAdministrador` | Pide la carpeta solo si no hay `config.json`; guarda `config.json` con `<carpeta>\usuarios.sec`; no reemplaza un archivo existente; autoriza la máquina actual |
+| `InicioSesion` | `Iniciar(usuario, contraseña)`, `IniciarConRecuperacion(...)` | No bloquea. Cada fallo suma al conteo del nombre escrito; al quinto seguido registra `IntentosFallidosRepetidos` con el usuario **tal como se escribió** (recortado a 64 caracteres, nunca la contraseña), la máquina y el número de intentos, y el conteo vuelve a cero. Entrar bien también lo reinicia. El mensaje de error es el mismo si el usuario no existe, está inactivo o la contraseña es incorrecta. En otra máquina, un Operador o Auditor no entra y un Administrador entra solo para reautorizar (`SoloReautorizacion`). La recuperación crea un Administrador nuevo (sin contraseña temporal) y entra con él |
+| `GestionUsuarios` | `Listar`, `Crear`, `CambiarNivel`, `RestablecerContrasena`, `CambiarEstado`, `ReautorizarEstaMaquina` | `Listar` requiere `VerUsuarios` (Auditor y Administrador); lo demás, `AdministrarUsuarios`. Nombres únicos. **El Administrador no se modifica a sí mismo**, así siempre queda al menos uno activo. Reautorizar cierra la sesión para volver a entrar |
+| `GestionContrasena` | `CambiarPropia(actual, nueva, confirmación)` | Verifica la actual; la nueva debe cumplir la política y ser distinta |
+
+Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (las fábricas están en `Resultado.Con` y `Resultado.Fallido<T>`), `DiagnosticoArranque` y `ResultadoInicioSesion`.
+
 ---
 
 ## 4. Infraestructura (`src/IncidentesTrafico.Infraestructura`)
@@ -202,9 +242,96 @@ Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` 
 | `EscritorSalidaIncidencias` | Hoja `Incidencias`, tabla `tblIncidencias`, 3 columnas |
 | `EscritorArchivoControl` | Hojas `Resumen` (Concepto, Valor), `Errores` y `Advertencias` (Origen, Fila, Columna, Valor, Motivo) |
 
-### 4.3 Sistema — `Sistema/ServiciosSistema.cs`
+### 4.3 Sistema — `Sistema/`
 
-`RelojSistema` (hora local) y `SistemaArchivosLocal` (`File.Exists`).
+| Clase | Responsabilidad |
+|---|---|
+| `RelojSistema` | Hora local |
+| `SistemaArchivosLocal` | `File.Exists` |
+| `EquipoLocal` | Nombre de la máquina |
+| `ConfiguracionArchivo` | Lee y escribe `config.json` junto al ejecutable (`RutaArchivoUsuarios`, `CarpetaAuditoria`). Si falta o está dañado, devuelve `null` y la app abre el asistente |
+
+### 4.4 Archivo de usuarios — `Seguridad/`
+
+`Cripto` reúne las primitivas, todas de `System.Security.Cryptography` (sin librerías externas):
+
+| Uso | Algoritmo |
+|---|---|
+| Contraseñas | PBKDF2-SHA256, sal de 16 bytes, **600 000 iteraciones** (configurable solo para pruebas). Deriva 64 bytes: 32 se guardan como verificador y 32 son la clave que envuelve las claves personales (no se guarda) |
+| Envolver datos | AES-256-GCM (nonce de 12 bytes, etiqueta de 16): detecta cualquier alteración |
+| Entregar claves a un usuario | Híbrido: clave AES aleatoria envuelta con RSA-OAEP-SHA256 de 3072 bits |
+| Firma del archivo | RSA-PSS-SHA256 de 3072 bits (clave de firma del Administrador) |
+| Firma de cada credencial | ECDSA P-256 (clave personal del usuario) |
+| Huella | SHA-256 de la clave pública, en hexadecimal y grupos de 4 |
+
+**Formato de `usuarios.sec`** (`FormatoArchivoUsuarios.cs`):
+
+```
+ExteriorDto { formato: "IncidentesTrafico.Usuarios", version: 1, contenido: AES-GCM(clave fija) }
+  └─ ArchivoDto
+       ├─ estructura:   { datos: base64(EstructuraDto), firma: RSA-PSS del Administrador }
+       │     EstructuraDto: revision, modificado, modificadoPor, maquinaAutorizada,
+       │                    clavePublicaFirma, clavePublicaAuditoria,
+       │                    recuperacion { sal, iteraciones, sobre(AES-GCM: firma + auditoría) },
+       │                    usuarios[] { id, nombre, nivel, activo, creado, creadoPor,
+       │                                 publicaCifrado (RSA), publicaVerificacion (ECDSA),
+       │                                 sobreAuditoria?, sobreFirma? (híbridos para ese usuario) }
+       └─ credenciales: { "<id>": { datos: base64(CredencialDto), firma: ECDSA del propio usuario } }
+             CredencialDto: sal, iteraciones, verificador, privadasPersonales (AES-GCM con la clave
+                            derivada de la contraseña; datos asociados = id), debeCambiarContrasena, fecha
+```
+
+Lo firmado se guarda como el **texto base64 de los bytes exactos** que se firmaron, así la verificación no depende de cómo se serialice el JSON.
+
+Por qué cada usuario tiene **dos claves personales** (RSA y ECDSA):
+
+- **Cambiar la contraseña propia no necesita al Administrador.** Solo se reenvuelven las claves personales y el usuario firma su nueva credencial con su clave ECDSA. Nadie puede reemplazar la credencial de otro, porque no tiene su clave privada.
+- **Cambiar el nivel no necesita la contraseña del usuario.** El Administrador cifra las claves de nivel para la clave pública RSA del usuario.
+
+Verificaciones de `Cargar()`:
+
+1. Abre el contenido con la clave de ofuscación. Si fue alterado, AES-GCM falla y el archivo se declara dañado.
+2. Verifica la firma RSA-PSS de la estructura. Si alguien la editó (por ejemplo, para agregarse como admin), falla.
+3. Compara la huella de la clave de firma con la **anclada** en esta máquina. La primera vez la ancla; si después cambia, rechaza el archivo.
+4. Verifica la firma ECDSA de cada credencial con la clave pública de su usuario. Si falla, solo esa cuenta queda con `CredencialIntegra = false` y no puede entrar.
+
+| Operación | Cómo |
+|---|---|
+| `Inicializar` | Genera las claves de firma y de auditoría y las claves personales del admin; envuelve firma y auditoría para el admin y para la clave de recuperación; firma, guarda y ancla la huella |
+| `Verificar` | Compara el verificador en tiempo constante (`FixedTimeEquals`), abre las claves personales y, con la RSA personal, las de su nivel |
+| `Aplicar` | Exige `PrivadaFirma`. Alta y restablecimiento generan claves personales nuevas (y por lo tanto invalidan la contraseña anterior); el cambio de nivel reenvuelve o quita los sobres; incrementa `revision` y vuelve a firmar |
+| `CambiarContrasenaPropia` | Nueva sal y verificador, reenvuelve las claves personales, `debeCambiarContrasena = false` y firma con la ECDSA del usuario. La estructura no cambia |
+| Clave de recuperación | 20 bytes aleatorios en Base32, en 8 grupos de 4 (`ABCD-EFGH-…`). Al leerla se ignoran guiones, espacios y mayúsculas |
+| Concurrencia | Cada operación vuelve a leer el archivo y compara su SHA-256 con `ArchivoUsuarios.Version`; si difiere, lanza `ConflictoArchivoUsuariosException`. La escritura es atómica (temporal + `File.Move`) |
+
+> La clave de ofuscación es fija y está en el ejecutable: **solo evita que el archivo se lea a simple vista**. La protección real son los hashes, las firmas y las claves envueltas.
+
+### 4.5 Estado local — `Seguridad/EstadoLocal.cs`
+
+Carpeta `%LOCALAPPDATA%\IncidentesTrafico`, que se puede escribir sin permisos de administrador:
+
+| Archivo | Contenido |
+|---|---|
+| `ancla-clave-firma.txt` | Huella de la clave de firma vista por primera vez en esta máquina |
+| `intentos.json` | Conteo de fallos seguidos por usuario (`RegistroIntentosLocal`, protegido con un `Lock` entre hilos) |
+| `auditoria-pendiente.jsonl` | Eventos ya cifrados que no se pudieron escribir en SharePoint; se agregan al log en el siguiente evento |
+
+Los intentos se guardan en la máquina porque un Operador no puede firmar el archivo central. Con una sola máquina autorizada, el registro local basta.
+
+### 4.6 Log de auditoría — `Auditoria/RegistroAuditoriaArchivo.cs`
+
+Primera parte de la fase 2: hoy escribe el log; leerlo en pantalla queda para después.
+
+| Aspecto | Detalle |
+|---|---|
+| Ubicación | Un solo archivo `auditoria.alog` (D-24), en `CarpetaAuditoria` de `config.json` o, si no está configurada, **junto a `usuarios.sec`** en SharePoint |
+| Formato | Una línea JSON por evento: `{ secuencia, hashAnterior, evento }`. `hashAnterior` es el SHA-256 de la línea previa, vacío en la primera |
+| Cifrado | Cada evento (`EventoDto`: fecha UTC y local, zona horaria, acción, usuario, máquina, cuenta de Windows, detalle) se cifra en un `SobreHibrido` para la **clave pública de auditoría**, verificada con la firma y la huella de `usuarios.sec`. Cualquiera puede escribir; solo el Auditor y el Administrador pueden leer |
+| Sin conexión | Si la carpeta no está disponible (`IOException` o `UnauthorizedAccessException`), el sobre cifrado va a `auditoria-pendiente.jsonl` en el estado local. En el siguiente evento se agregan primero los pendientes y luego el nuevo, en orden y encadenados |
+| Concurrencia | `Lock` entre hilos y una sola instancia de la app. Se lee la última línea para continuar secuencia y cadena |
+| Lectura | `LectorAuditoria.Leer(ruta, privadaAuditoria)` descifra y marca `CadenaValida = false` si falta una secuencia, cambió una línea o no se puede descifrar. Lo usan las pruebas y lo usará la pantalla de Auditoría |
+
+> Si `usuarios.sec` no es confiable, no hay clave verificada para cifrar y el evento no se registra. En ese caso la aplicación tampoco deja iniciar sesión.
 
 ---
 
@@ -212,23 +339,51 @@ Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` 
 
 ### 5.1 Presentación (`src/IncidentesTrafico.Presentacion`)
 
-| Tipo | Estado |
+**Navegación** (`Navegacion/Navegacion.cs`):
+
+| Tipo | Responsabilidad |
 |---|---|
-| `ShellVistaModelo` | Título, máquina, versión y `VistaModeloActual` (observable, para la navegación) |
-| `InicioVistaModelo` | Pantalla provisional con un mensaje |
-| `IServicioDialogos` | Abrir archivos, elegir carpeta, confirmar e informar. Interfaz lista; todavía no la usa ningún VistaModelo |
+| `Navegador` | Guarda la pantalla actual y avisa con `Cambio`; el Shell lo observa |
+| `IFabricaVistaModelos` | Crea VistaModelos con sus dependencias (la UI la implementa con el contenedor) |
+| `FlujoSesion` | Decide la pantalla siguiente: `IrAlInicio` (según `Diagnosticar`), `TrasIniciarSesion` (reautorizar → cambio obligatorio → principal), `MostrarClaveRecuperacion`, `MostrarRecuperacionDeAcceso` y `CerrarSesion` |
+
+**VistaModelos** (`VistaModelos/`). Los formularios heredan de `FormularioVistaModelo`, que tiene `Errores`, `HayErrores` y `Mensaje`. **Toda contraseña se vacía en el VistaModelo después de usarse.**
+
+| VistaModelo | Pantalla |
+|---|---|
+| `ShellVistaModelo` | Ventana: pantalla actual, usuario y nivel, máquina y versión |
+| `PrimerUsoVistaModelo` | Asistente inicial (carpeta solo si falta `config.json`, usuario, nombre y contraseña) |
+| `ClaveRecuperacionVistaModelo` | Muestra la clave; `Continuar` se habilita solo al marcar "Ya la guardé" |
+| `ArchivoInvalidoVistaModelo` | Mensaje del archivo no confiable y `Reintentar` |
+| `InicioSesionVistaModelo` | Usuario, contraseña, máquina y enlace a recuperación |
+| `RecuperacionAccesoVistaModelo` | Clave de recuperación y datos del Administrador nuevo |
+| `CambioContrasenaVistaModelo` | Obligatorio tras una contraseña temporal (`HacerObligatorio`) u opcional desde el menú |
+| `ReautorizarMaquinaVistaModelo` | Autorizar esta máquina o cancelar (cierra sesión) |
+| `PrincipalVistaModelo` | Menú según el nivel: Inicio, Usuarios (Auditor y Administrador) y Mi contraseña; botón Cerrar sesión |
+| `UsuariosVistaModelo` | Lista (`FilaUsuario`, sin contraseñas). Con `PuedeAdministrar`: alta, cambio de nivel, restablecimiento y desactivación (con confirmación) |
+| `InicioVistaModelo` | Pantalla provisional dentro de la sesión |
+
+`IServicioDialogos` abre archivos, elige carpetas, confirma e informa.
 
 ### 5.2 UI (`src/IncidentesTrafico.UI`)
 
 | Archivo | Responsabilidad |
 |---|---|
-| `App.xaml` | `DataTemplate` por tipo de VistaModelo (`InicioVistaModelo` → `InicioVista`) |
-| `App.xaml.cs` | **Instancia única** con el mutex `Local\IncidentesTrafico.InstanciaUnica`; registro de servicios (DI); abre `MainWindow` con `ShellVistaModelo` |
-| `MainWindow.xaml` | Barra de estado (máquina y versión) y un `ContentControl` enlazado a `VistaModeloActual` |
-| `Vistas/InicioVista.xaml` | Vista de inicio |
-| `Servicios/ServicioDialogosWpf` | Implementación con `OpenFileDialog`, `OpenFolderDialog` y `MessageBox` |
+| `App.xaml` | Une `Recursos/Estilos.xaml` y los diccionarios de vistas |
+| `App.xaml.cs` | **Instancia única** con el mutex `Local\IncidentesTrafico.InstanciaUnica`; registro de servicios (DI); `FlujoSesion.IrAlInicio()`; al salir cierra la sesión, lo que borra las claves de memoria |
+| `MainWindow.xaml` | Barra de estado (usuario, máquina y versión) y un `ContentControl` enlazado a `VistaModeloActual` |
+| `Vistas/AccesoVistas.xaml` | `DataTemplate` de primer uso, clave de recuperación, archivo inválido, inicio de sesión, recuperación, cambio de contraseña y reautorización |
+| `Vistas/PrincipalVistas.xaml` | `DataTemplate` de principal, inicio y usuarios |
+| `Recursos/Estilos.xaml` | Estilos comunes y el convertidor `VisibleSi` |
+| `Recursos/AyudaContrasena` | Propiedad adjunta que enlaza `PasswordBox` con el VistaModelo. **Su valor por defecto es `null`**: con `""`, el primer enlace no disparaba el cambio y lo escrito nunca llegaba al VistaModelo |
+| `Servicios/ServicioDialogosWpf` | `OpenFileDialog`, `OpenFolderDialog` y `MessageBox` |
+| `Servicios/FabricaVistaModelos` | `IFabricaVistaModelos` sobre el contenedor |
 
-Registro de dependencias (`App.ConfigurarServicios`): lectores, escritores, reloj, sistema de archivos y diálogos como *singleton*; casos de uso e `InicioVistaModelo` como *transient*; `ShellVistaModelo` como *singleton*.
+Registro de dependencias (`App.ConfigurarServicios`):
+
+- **Singleton:** infraestructura, `ContextoSesion`, `Navegador`, `FlujoSesion` y `ShellVistaModelo`.
+- **Transient:** casos de uso y VistaModelos de pantalla.
+- `RepositorioUsuariosArchivo` usa las 600 000 iteraciones por defecto.
 
 ---
 
@@ -236,10 +391,10 @@ Registro de dependencias (`App.ConfigurarServicios`): lectores, escritores, relo
 
 | Proyecto | Qué cubre |
 |---|---|
-| `Dominio.Pruebas` | `TurnoPruebas` (turnos, intervalos, nombres de salida), `ConversionPruebas` (fechas, redondeos, duraciones, números, sanitizado), `ProcesadorViajesPruebas`, `ProcesadorIncidenciasPruebas` (normalización, duplicados sin tipo, orden duplicados → falsas alarmas, etiqueta exacta, redondeo con y sin turno, exclusión fuera de turno, orden, cuadre) |
-| `Aplicacion.Pruebas` | Casos de uso con dobles: camino exitoso y nombres, intervalo que no es turno, turno sin terminar, salida existente y reemplazo, archivo ilegible, Gorila de otro turno, alarmas parcialmente fuera del turno |
-| `Infraestructura.Pruebas` | `EscritoresSalidaPruebas` (encabezados, tipos, formatos, tabla, salida vacía, reemplazo sin temporales) y `Aceptacion/` |
-| `Presentacion.Pruebas` | `ShellVistaModelo`: datos iniciales y notificación de cambio de módulo |
+| `Dominio.Pruebas` | `TurnoPruebas` (turnos, intervalos, nombres de salida), `ConversionPruebas` (fechas, redondeos, duraciones, números, sanitizado), `ProcesadorViajesPruebas`, `ProcesadorIncidenciasPruebas` (normalización, duplicados sin tipo, orden duplicados → falsas alarmas, etiqueta exacta, redondeo con y sin turno, exclusión fuera de turno, orden, cuadre), `SeguridadPruebas` (matriz de permisos, claves por nivel, políticas, límite de intentos) |
+| `Aplicacion.Pruebas` | Procesos por turno con dobles (camino exitoso, intervalo que no es turno, turno sin terminar, salida existente, archivo ilegible, Gorila de otro turno). `Seguridad/`, con un repositorio en memoria (`Dobles.cs`): inicio de sesión (mensaje único, inactivo, registro al quinto fallo con el usuario escrito, sin bloqueo, conteo que reinicia, usuario inexistente, máquina no autorizada, contraseña temporal, recuperación), usuarios (Auditor solo lista, Operador sin lista, alta, nombres únicos, política, no modificarse a sí mismo), contraseña propia y configuración inicial |
+| `Infraestructura.Pruebas` | `EscritoresSalidaPruebas`, `Seguridad/RepositorioUsuariosArchivoPruebas` con **criptografía real** (1 000 iteraciones): archivo ilegible a simple vista, claves por nivel, cambio de contraseña sin clave de firma, subir y bajar de nivel, restablecer, desactivar, autorizar máquina, archivo alterado, archivo reemplazado por otro firmado con otra clave, credencial copiada de otra cuenta, estructura editada, conflicto de versión, recuperación. `Seguridad/RegistroAuditoriaArchivoPruebas` (eventos cifrados y encadenados, línea borrada detectada, cola local cuando no hay acceso), `Seguridad/EstadoLocalPruebas` y `Aceptacion/` |
+| `Presentacion.Pruebas` | `ShellVistaModeloPruebas`, `FlujoAccesoPruebas` (asistente → clave → inicio de sesión, errores del asistente, menú por nivel, credenciales incorrectas, cambio obligatorio, reautorización, cerrar sesión) y `UsuariosVistaModeloPruebas`. Reutiliza `Dobles.cs` de Aplicación mediante un `<Compile Include … Link>` |
 
 ### 6.1 Pruebas de aceptación — `tests/IncidentesTrafico.Infraestructura.Pruebas/Aceptacion/`
 
@@ -250,7 +405,20 @@ Registro de dependencias (`App.ConfigurarServicios`): lectores, escritores, relo
 | `AceptacionIncidenciasPruebas.Por_turnos_…` | Dividido en 94 turnos: 115,354 filas, 7,860 duplicados, ningún registro fuera de su turno, e idéntico a la salida salvo en los minutos 06:59/07:00, 14:59/15:00 y 22:59/23:00 |
 
 - `ArchivosDeEjemplo` busca la carpeta `Ejemplos` hacia arriba desde la carpeta de las pruebas, o en la variable `INCIDENTES_EJEMPLOS`. La reconoce porque contiene `Salida Viajes.xlsx`.
-- `[FactConEjemplos]` marca la prueba como **omitida** si no encuentra la carpeta. `Ejemplos/` está fuera de git porque contiene datos reales.
+- `[FactConEjemplosViajes]` y `[FactConEjemplosIncidencias]` marcan la prueba como **omitida** si faltan sus archivos. Cada grupo se revisa por separado, así que faltar `Ejemplos/Inicidencias` no rompe las pruebas de Viajes. `Ejemplos/` está fuera de git porque contiene datos reales.
+
+### 6.2 Prueba manual de punta a punta
+
+El flujo de seguridad se probó con el `.exe` publicado y la criptografía real (600 000 iteraciones), manejando la ventana con UI Automation:
+
+1. Asistente inicial y clave de recuperación.
+2. Contraseña incorrecta rechazada.
+3. Inicio de sesión del Administrador (≈0.2 s).
+4. Alta de un Operador (≈0.4 s).
+5. Cambio obligatorio de la contraseña temporal.
+6. El Operador entra y no ve el módulo de Usuarios.
+
+Crear el archivo tarda ≈1 s y `usuarios.sec` pesa ≈50 KB con dos usuarios.
 - `DatosIncidencias` (*class fixture*) lee Lertek, Gorila y la salida una sola vez para las dos pruebas.
 
 ---
@@ -313,6 +481,12 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | Gorila solo carga 4 columnas | Los datos sensibles no entran al dominio ni a los archivos de control |
 | Comparaciones de texto `OrdinalIgnoreCase` + `TrimEnd` | Imitan la intercalación de SQL Server del proceso original |
 | Ordenamiento estable (`OrderBy` + `ThenBy`) | Con la misma unidad y hora, se conserva el orden Lertek → Gorila |
+| Cada usuario tiene claves personales RSA y ECDSA (no estaba en el plan) | Permite cambiar la contraseña propia sin la clave de firma, y cambiar de nivel sin conocer la contraseña del usuario (§4.4) |
+| Intentos fallidos guardados en la máquina, no en el archivo central | Un Operador no puede firmar el archivo central |
+| Se quitó la columna "Último acceso" de la pantalla de Usuarios (docs/01 §5.5) | Registrarlo exigiría que cualquier usuario escriba en el archivo firmado. Saldrá del log de auditoría (fase 2) |
+| El Administrador no puede modificarse a sí mismo | Garantiza que siempre quede al menos un Administrador activo |
+| Recuperar el acceso crea un Administrador nuevo | No toca las cuentas existentes y queda con autor `(clave de recuperación)` |
+| Las operaciones criptográficas corren en el hilo de la interfaz | Duran menos de 1 s en el equipo de prueba; si en la máquina real se nota, se pasan a segundo plano |
 
 ---
 
@@ -320,10 +494,11 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 
 | Tema | Referencia |
 |---|---|
-| Seguridad: `usuarios.sec`, login, niveles, máquina autorizada, asistente inicial | Plan §6, fase 1 |
-| Auditoría cifrada y pantalla del Auditor | Plan §7, fase 2 |
+| Auditoría cifrada y pantalla del Auditor. Incluye **registrar los eventos de seguridad** (`InicioSesion`, `UsuarioCreado`, `NivelCambiado`, `ContrasenaRestablecida`, `UsuarioDesactivado`, `ContrasenaCambiada`, `MaquinaNoAutorizada`, `MaquinaReautorizada`, `UsuariosConsultados`), que hoy no se registran (ya se registra `IntentosFallidosRepetidos`). Falta también leer el log en pantalla y verificar su integridad para el Auditor | Plan §7, fase 2 |
+| Cierre de sesión por inactividad (15 min) | Plan §5.2 |
 | Índice de turnos procesados (advertir si se repite un turno) | docs/03 §8.3 |
-| `config.json` con rutas (usuarios, log, carpetas) | Plan §2 |
+| `CarpetaAuditoria` en `config.json` (el campo existe, todavía sin uso) | Plan §7.2 |
+| Bloqueo `.lock` para dos administradores que editen a la vez | R-17. Hoy se detecta el conflicto por versión y se pide repetir |
 | Pantallas: asistente de proceso, auditoría y usuarios | Plan §5, fase 5 |
 | Lector `.csv` | D-03, D-31 |
 | Log técnico (Serilog) | Plan §2 |
@@ -335,3 +510,5 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | Fecha | Cambio |
 |---|---|
 | 2026-11-22 | Primera versión: base de la solución y motor de Viajes e Incidencias |
+| 2026-11-22 | Fase 1 de seguridad: dominio (§2.6), casos de uso (§3.3), archivo de usuarios y criptografía (§4.4), estado local (§4.5), navegación y pantallas de acceso y usuarios (§5), pruebas (§6) y decisiones (§9). Las pruebas de aceptación se omiten por grupo si faltan sus archivos |
+| 2026-11-22 | Sin bloqueo por intentos fallidos: al quinto fallo seguido se registra `IntentosFallidosRepetidos` con el usuario escrito (§2.6, §3.3). Primer escritor del log de auditoría cifrado y encadenado, con cola local (§4.6) |

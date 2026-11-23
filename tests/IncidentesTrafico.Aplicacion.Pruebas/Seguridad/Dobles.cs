@@ -1,0 +1,148 @@
+using IncidentesTrafico.Aplicacion.Auditoria;
+using IncidentesTrafico.Aplicacion.Puertos;
+using IncidentesTrafico.Aplicacion.Seguridad;
+using IncidentesTrafico.Dominio.Seguridad;
+
+namespace IncidentesTrafico.Aplicacion.Pruebas.Seguridad;
+
+/// <summary>Repositorio en memoria: reproduce el contrato sin criptografía (esa se prueba en Infraestructura).</summary>
+internal sealed class RepositorioFalso : IRepositorioUsuarios
+{
+    public const string ClaveRecuperacionValida = "ABCD-EFGH";
+
+    private readonly Dictionary<Guid, (CuentaUsuario Cuenta, string Contrasena)> _datos = [];
+
+    public string Maquina { get; set; } = "PC-OPER-03";
+
+    public bool Inicializado { get; private set; }
+
+    public List<CambioUsuarios> Cambios { get; } = [];
+
+    public Usuario Agregar(string nombre, NivelAcceso nivel, string contrasena, bool activo = true, bool debeCambiar = false)
+    {
+        var usuario = new Usuario(Guid.NewGuid(), nombre, nombre.ToUpperInvariant(), nivel, activo, DateTime.Today, "prueba");
+        _datos[usuario.Id] = (new CuentaUsuario(usuario, debeCambiar, true), contrasena);
+        Inicializado = true;
+        return usuario;
+    }
+
+    public bool Existe() => Inicializado;
+
+    public ArchivoUsuarios Cargar() => Inicializado
+        ? new ArchivoUsuarios(_datos.Values.Select(d => d.Cuenta).ToList(), Maquina, "huella", "v1")
+        : throw new ArchivoUsuariosInvalidoException("No existe el archivo.");
+
+    public LlavesUsuario? Verificar(ArchivoUsuarios archivo, Guid idUsuario, string contrasena) =>
+        _datos.TryGetValue(idUsuario, out var d) && d.Contrasena == contrasena
+            ? new LlavesUsuario(idUsuario, [1], [1],
+                Permisos.RecibeClaveDeAuditoria(d.Cuenta.Usuario.Nivel) ? [1] : null,
+                Permisos.RecibeClaveDeFirma(d.Cuenta.Usuario.Nivel) ? [1] : null)
+            : null;
+
+    public ClaveRecuperacion Inicializar(Usuario administrador, string contrasena, string maquina)
+    {
+        _datos[administrador.Id] = (new CuentaUsuario(administrador, false, true), contrasena);
+        Maquina = maquina;
+        Inicializado = true;
+        return new ClaveRecuperacion(ClaveRecuperacionValida);
+    }
+
+    public LlavesUsuario? DesbloquearConRecuperacion(ArchivoUsuarios archivo, string claveRecuperacion) =>
+        claveRecuperacion == ClaveRecuperacionValida ? new LlavesUsuario(Guid.Empty, null, null, [1], [1]) : null;
+
+    public void CambiarContrasenaPropia(ArchivoUsuarios archivo, LlavesUsuario llaves, string nuevaContrasena)
+    {
+        var d = _datos[llaves.IdUsuario];
+        _datos[llaves.IdUsuario] = (d.Cuenta with { DebeCambiarContrasena = false }, nuevaContrasena);
+    }
+
+    public void Aplicar(ArchivoUsuarios archivo, LlavesUsuario llavesAdministrador, CambioUsuarios cambio)
+    {
+        if (llavesAdministrador.PrivadaFirma is null)
+        {
+            throw new InvalidOperationException("Sin clave de firma.");
+        }
+
+        Cambios.Add(cambio);
+        switch (cambio)
+        {
+            case CrearUsuario c:
+                _datos[c.Usuario.Id] = (new CuentaUsuario(c.Usuario, c.DebeCambiarContrasena, true), c.ContrasenaTemporal);
+                break;
+            case CambiarNivel n:
+                Modificar(n.IdUsuario, u => u with { Nivel = n.Nivel });
+                break;
+            case CambiarEstado e:
+                Modificar(e.IdUsuario, u => u with { Activo = e.Activo });
+                break;
+            case RestablecerContrasena r:
+                var d = _datos[r.IdUsuario];
+                _datos[r.IdUsuario] = (d.Cuenta with { DebeCambiarContrasena = true }, r.ContrasenaTemporal);
+                break;
+            case AutorizarMaquina m:
+                Maquina = m.Maquina;
+                break;
+        }
+    }
+
+    private void Modificar(Guid id, Func<Usuario, Usuario> cambio)
+    {
+        var d = _datos[id];
+        _datos[id] = (d.Cuenta with { Usuario = cambio(d.Cuenta.Usuario) }, d.Contrasena);
+    }
+}
+
+internal sealed class AuditoriaEnMemoria : IRegistroAuditoria
+{
+    public List<EventoAuditoria> Eventos { get; } = [];
+
+    public void Registrar(EventoAuditoria evento) => Eventos.Add(evento);
+}
+
+internal sealed class IntentosEnMemoria : IRegistroIntentos
+{
+    private readonly Dictionary<string, IntentosInicioSesion> _intentos = [];
+
+    public IntentosInicioSesion Obtener(string nombreUsuario) =>
+        _intentos.GetValueOrDefault(nombreUsuario) ?? IntentosInicioSesion.Ninguno;
+
+    public void Guardar(string nombreUsuario, IntentosInicioSesion intentos) => _intentos[nombreUsuario] = intentos;
+}
+
+internal sealed class EntornoFalso : IEquipo, IReloj, IConfiguracion
+{
+    public string NombreMaquina { get; set; } = "PC-OPER-03";
+
+    public DateTime Ahora { get; set; } = new(2026, 11, 22, 10, 0, 0);
+
+    public ConfiguracionAplicacion? Configuracion { get; set; } = new(@"C:\SharePoint\usuarios.sec", null);
+
+    public ConfiguracionAplicacion? Cargar() => Configuracion;
+
+    public void Guardar(ConfiguracionAplicacion configuracion) => Configuracion = configuracion;
+}
+
+/// <summary>Arma los casos de uso con los mismos dobles.</summary>
+internal sealed class Escenario
+{
+    public RepositorioFalso Repositorio { get; } = new();
+
+    public IntentosEnMemoria Intentos { get; } = new();
+
+    public AuditoriaEnMemoria Auditoria { get; } = new();
+
+    public EntornoFalso Entorno { get; } = new();
+
+    public ContextoSesion Contexto { get; } = new();
+
+    public InicioSesion InicioSesion => new(Repositorio, Intentos, Auditoria, Entorno, Entorno, Contexto);
+
+    public GestionUsuarios Usuarios => new(Repositorio, Contexto, Entorno, Entorno);
+
+    public GestionContrasena Contrasena => new(Repositorio, Contexto);
+
+    public ConfiguracionInicial ConfiguracionInicial => new(Entorno, Repositorio, Entorno, Entorno);
+
+    public void EntrarComo(string nombre, string contrasena) =>
+        Assert.True(InicioSesion.Iniciar(nombre, contrasena).Exitoso);
+}

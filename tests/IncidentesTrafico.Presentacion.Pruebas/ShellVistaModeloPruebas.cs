@@ -1,3 +1,5 @@
+using IncidentesTrafico.Aplicacion.Seguridad;
+using IncidentesTrafico.Presentacion.Navegacion;
 using IncidentesTrafico.Presentacion.VistaModelos;
 
 namespace IncidentesTrafico.Presentacion.Pruebas;
@@ -5,26 +7,28 @@ namespace IncidentesTrafico.Presentacion.Pruebas;
 public class ShellVistaModeloPruebas
 {
     [Fact]
-    public void Muestra_version_maquina_y_modulo_inicial()
+    public void Muestra_version_maquina_y_sin_sesion()
     {
-        var inicio = new InicioVistaModelo();
-
-        var shell = new ShellVistaModelo(inicio, "PC-OPER-03", "0.1.0");
+        var shell = new ShellVistaModelo(new Navegador(), new ContextoSesion(), "PC-OPER-03", "0.1.0");
 
         Assert.Equal("IncidentesTrafico v0.1.0", shell.Titulo);
         Assert.Equal("PC-OPER-03", shell.Maquina);
-        Assert.Same(inicio, shell.VistaModeloActual);
+        Assert.Equal("Sin sesión", shell.UsuarioActual);
+        Assert.Null(shell.VistaModeloActual);
     }
 
     [Fact]
-    public void Cambiar_de_modulo_notifica_a_la_vista()
+    public void Sigue_la_pantalla_que_indica_el_navegador()
     {
-        var shell = new ShellVistaModelo(new InicioVistaModelo(), "PC", "0.1.0");
+        var navegador = new Navegador();
+        var shell = new ShellVistaModelo(navegador, new ContextoSesion(), "PC", "0.1.0");
         var notificadas = new List<string?>();
         shell.PropertyChanged += (_, e) => notificadas.Add(e.PropertyName);
+        var inicio = new InicioVistaModelo();
 
-        shell.VistaModeloActual = new InicioVistaModelo();
+        navegador.Mostrar(inicio);
 
+        Assert.Same(inicio, shell.VistaModeloActual);
         Assert.Contains(nameof(ShellVistaModelo.VistaModeloActual), notificadas);
     }
 }

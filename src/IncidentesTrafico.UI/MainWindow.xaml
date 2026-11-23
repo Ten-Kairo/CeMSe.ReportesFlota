@@ -6,14 +6,16 @@
         xmlns:vm="clr-namespace:IncidentesTrafico.Presentacion.VistaModelos;assembly=IncidentesTrafico.Presentacion"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:ShellVistaModelo}"
-        Title="{Binding Titulo}" Height="600" Width="960" MinHeight="480" MinWidth="720"
+        Title="{Binding Titulo}" Height="640" Width="1040" MinHeight="520" MinWidth="760"
         WindowStartupLocation="CenterScreen">
   <DockPanel>
     <StatusBar DockPanel.Dock="Bottom">
+      <StatusBarItem Content="{Binding UsuarioActual}" ContentStringFormat="Usuario: {0}" />
+      <Separator />
       <StatusBarItem Content="{Binding Maquina}" ContentStringFormat="Máquina: {0}" />
       <Separator />
       <StatusBarItem Content="{Binding Version}" ContentStringFormat="Versión {0}" />
     </StatusBar>
-    <ContentControl Content="{Binding VistaModeloActual}" Margin="24" />
+    <ContentControl Content="{Binding VistaModeloActual}" Margin="24" Focusable="False" />
   </DockPanel>
 </Window>

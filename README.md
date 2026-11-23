@@ -16,17 +16,17 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 |---|---|
 | 0. Base de la solución y publicación portable | ✔ Hecha |
 | Motor de reglas de Viajes e Incidencias (sin pantallas) | ✔ Hecho, verificado contra los Excel de ejemplo |
-| 1. Seguridad (usuarios, login, niveles, máquina autorizada) | Pendiente |
+| 1. Seguridad (usuarios, login, niveles, máquina autorizada) | ✔ Hecha, con pantallas de acceso, usuarios y contraseña |
 | 2. Auditoría cifrada | Pendiente |
-| Interfaz de proceso, auditoría y usuarios | Pendiente (hoy solo hay una ventana de inicio) |
+| Interfaz de proceso y de auditoría | Pendiente |
 
 ## Estructura
 
 ```
 src/
-  IncidentesTrafico.Dominio/          Reglas de negocio (turnos, conversiones, Viajes, Incidencias). C# puro.
-  IncidentesTrafico.Aplicacion/       Casos de uso por turno e interfaces (puertos).
-  IncidentesTrafico.Infraestructura/  Lectura y escritura de Excel (ClosedXML), reloj, archivos.
+  IncidentesTrafico.Dominio/          Reglas de negocio (turnos, conversiones, Viajes, Incidencias, niveles y políticas). C# puro.
+  IncidentesTrafico.Aplicacion/       Casos de uso por turno, inicio de sesión y usuarios; interfaces (puertos).
+  IncidentesTrafico.Infraestructura/  Excel (ClosedXML), archivo de usuarios cifrado y firmado, config.json, reloj, archivos.
   IncidentesTrafico.Presentacion/     VistaModelos (CommunityToolkit.Mvvm), sin referencia a WPF.
   IncidentesTrafico.UI/               WPF: vistas y arranque. Genera IncidentesTrafico.exe.
 tests/                                Pruebas xUnit por proyecto.

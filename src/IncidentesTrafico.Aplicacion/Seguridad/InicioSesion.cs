@@ -1,0 +1,147 @@
+using IncidentesTrafico.Aplicacion.Auditoria;
+using IncidentesTrafico.Aplicacion.Puertos;
+using IncidentesTrafico.Dominio.Seguridad;
+
+namespace IncidentesTrafico.Aplicacion.Seguridad;
+
+public sealed record SolicitudRecuperacion(
+    string ClaveRecuperacion,
+    string NombreUsuario,
+    string NombreCompleto,
+    string Contrasena,
+    string Confirmacion);
+
+/// <summary>
+/// Inicio de sesión, registro de intentos fallidos repetidos y máquina autorizada (D-26, D-32, docs/01 §6.4).
+/// No hay bloqueo: al quinto fallo seguido se registra en la auditoría con qué usuario intentaron entrar.
+/// </summary>
+public sealed class InicioSesion(
+    IRepositorioUsuarios repositorio,
+    IRegistroIntentos intentos,
+    IRegistroAuditoria auditoria,
+    IEquipo equipo,
+    IReloj reloj,
+    ContextoSesion contexto)
+{
+    public const string MensajeCredencialesIncorrectas = "Usuario o contraseña incorrectos.";
+    private const string AutorRecuperacion = "(clave de recuperación)";
+    private const int LargoMaximoUsuarioRegistrado = 64;
+
+    public ResultadoInicioSesion Iniciar(string nombreUsuario, string contrasena)
+    {
+        var nombre = PoliticaNombreUsuario.Normalizar(nombreUsuario);
+        if (nombre.Length == 0 || string.IsNullOrEmpty(contrasena))
+        {
+            return ResultadoInicioSesion.Fallido("Escribe tu usuario y tu contraseña.");
+        }
+
+        ArchivoUsuarios archivo;
+        try
+        {
+            archivo = repositorio.Cargar();
+        }
+        catch (ArchivoUsuariosInvalidoException ex)
+        {
+            return ResultadoInicioSesion.Fallido(ex.Message);
+        }
+
+        var cuenta = archivo.BuscarPorNombre(nombre);
+        var llaves = cuenta is { Usuario.Activo: true, CredencialIntegra: true }
+            ? repositorio.Verificar(archivo, cuenta.Usuario.Id, contrasena)
+            : null;
+        if (cuenta is null || llaves is null)
+        {
+            RegistrarFallo(nombre, nombreUsuario);
+            return ResultadoInicioSesion.Fallido(MensajeCredencialesIncorrectas);
+        }
+
+        intentos.Guardar(nombre, IntentosInicioSesion.Ninguno);
+        return AbrirSesion(archivo, cuenta, llaves);
+    }
+
+    /// <summary>
+    /// Con la clave de recuperación se crea un Administrador nuevo y se entra con él (D-27).
+    /// Sirve cuando nadie recuerda una contraseña de Administrador.
+    /// </summary>
+    public ResultadoInicioSesion IniciarConRecuperacion(SolicitudRecuperacion solicitud)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+        var errores = ValidacionesUsuario.ValidarAlta(
+            solicitud.NombreUsuario, solicitud.NombreCompleto, solicitud.Contrasena, solicitud.Confirmacion);
+        if (errores.Count > 0)
+        {
+            return ResultadoInicioSesion.Fallido(string.Join(Environment.NewLine, errores));
+        }
+
+        try
+        {
+            var archivo = repositorio.Cargar();
+            if (archivo.BuscarPorNombre(solicitud.NombreUsuario) is not null)
+            {
+                return ResultadoInicioSesion.Fallido("Ya existe un usuario con ese nombre.");
+            }
+
+            using var llavesRecuperadas = repositorio.DesbloquearConRecuperacion(archivo, solicitud.ClaveRecuperacion);
+            if (llavesRecuperadas is null)
+            {
+                return ResultadoInicioSesion.Fallido("La clave de recuperación no es correcta.");
+            }
+
+            var administrador = new Usuario(
+                Guid.NewGuid(), PoliticaNombreUsuario.Normalizar(solicitud.NombreUsuario), solicitud.NombreCompleto.Trim(),
+                NivelAcceso.Administrador, Activo: true, reloj.Ahora, AutorRecuperacion);
+            repositorio.Aplicar(archivo, llavesRecuperadas,
+                new CrearUsuario(AutorRecuperacion, administrador, solicitud.Contrasena, DebeCambiarContrasena: false));
+        }
+        catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException)
+        {
+            return ResultadoInicioSesion.Fallido(ex.Message);
+        }
+
+        return Iniciar(solicitud.NombreUsuario, solicitud.Contrasena);
+    }
+
+    /// <summary>
+    /// Cuenta el fallo; al quinto seguido registra el evento con el usuario tal como se escribió
+    /// (sin la contraseña) y vuelve a empezar el conteo.
+    /// </summary>
+    private void RegistrarFallo(string nombreNormalizado, string nombreEscrito)
+    {
+        var registro = intentos.Obtener(nombreNormalizado).RegistrarFallo();
+        if (!registro.AlcanzoElLimite)
+        {
+            intentos.Guardar(nombreNormalizado, registro);
+            return;
+        }
+
+        var escrito = nombreEscrito.Trim();
+        auditoria.Registrar(new EventoAuditoria(
+            reloj.Ahora,
+            AccionesAuditoria.IntentosFallidosRepetidos,
+            escrito.Length > LargoMaximoUsuarioRegistrado ? escrito[..LargoMaximoUsuarioRegistrado] : escrito,
+            equipo.NombreMaquina,
+            new Dictionary<string, string>
+            {
+                ["intentos"] = registro.Fallidos.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["motivo"] = "Contraseña incorrecta, usuario inexistente o desactivado",
+            }));
+        intentos.Guardar(nombreNormalizado, IntentosInicioSesion.Ninguno);
+    }
+
+    private ResultadoInicioSesion AbrirSesion(ArchivoUsuarios archivo, CuentaUsuario cuenta, LlavesUsuario llaves)
+    {
+        var maquinaAutorizada = string.Equals(
+            archivo.MaquinaAutorizada, equipo.NombreMaquina, StringComparison.OrdinalIgnoreCase);
+        var esAdministrador = cuenta.Usuario.Nivel == NivelAcceso.Administrador;
+        if (!maquinaAutorizada && !esAdministrador)
+        {
+            llaves.Dispose();
+            return ResultadoInicioSesion.Fallido(
+                $"Esta máquina ({equipo.NombreMaquina}) no está autorizada para usar la aplicación. " +
+                "Solo un Administrador puede autorizarla.");
+        }
+
+        contexto.Iniciar(new Sesion(cuenta.Usuario, llaves, soloReautorizacion: !maquinaAutorizada));
+        return new ResultadoInicioSesion(true, null, cuenta.DebeCambiarContrasena, !maquinaAutorizada);
+    }
+}

@@ -1,0 +1,264 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using IncidentesTrafico.Aplicacion.Pruebas.Seguridad;
+using IncidentesTrafico.Dominio.Seguridad;
+using IncidentesTrafico.Presentacion.Navegacion;
+using IncidentesTrafico.Presentacion.Servicios;
+using IncidentesTrafico.Presentacion.VistaModelos;
+
+namespace IncidentesTrafico.Presentacion.Pruebas;
+
+/// <summary>Arma Presentación sobre los dobles de seguridad, igual que la UI con el contenedor.</summary>
+internal sealed class Aplicacion : IFabricaVistaModelos
+{
+    public Aplicacion()
+    {
+        Flujo = new FlujoSesion(Navegador, this, Escenario.ConfiguracionInicial, Escenario.Contexto);
+    }
+
+    public Escenario Escenario { get; } = new();
+
+    public Navegador Navegador { get; } = new();
+
+    public FlujoSesion Flujo { get; }
+
+    public DialogosFalsos Dialogos { get; } = new();
+
+    public ObservableObject? Pantalla => Navegador.Actual;
+
+    public T Crear<T>()
+        where T : ObservableObject
+    {
+        object vistaModelo = typeof(T).Name switch
+        {
+            nameof(PrimerUsoVistaModelo) => new PrimerUsoVistaModelo(Escenario.ConfiguracionInicial, Dialogos, Flujo),
+            nameof(InicioSesionVistaModelo) => new InicioSesionVistaModelo(Escenario.InicioSesion, Flujo, Escenario.Entorno),
+            nameof(RecuperacionAccesoVistaModelo) => new RecuperacionAccesoVistaModelo(Escenario.InicioSesion, Flujo),
+            nameof(CambioContrasenaVistaModelo) => new CambioContrasenaVistaModelo(Escenario.Contrasena, Flujo),
+            nameof(ReautorizarMaquinaVistaModelo) => new ReautorizarMaquinaVistaModelo(Escenario.Usuarios, Flujo, Escenario.Entorno),
+            nameof(PrincipalVistaModelo) => new PrincipalVistaModelo(Escenario.Contexto, Flujo, this),
+            nameof(UsuariosVistaModelo) => new UsuariosVistaModelo(Escenario.Usuarios, Escenario.Contexto, Dialogos),
+            nameof(InicioVistaModelo) => new InicioVistaModelo(),
+            _ => throw new NotSupportedException(typeof(T).Name),
+        };
+        return (T)vistaModelo;
+    }
+}
+
+internal sealed class DialogosFalsos : IServicioDialogos
+{
+    public string? Carpeta { get; set; } = @"C:\SharePoint\App";
+
+    public bool RespuestaConfirmar { get; set; } = true;
+
+    public IReadOnlyList<string> SeleccionarArchivos(string titulo, string filtro) => [];
+
+    public string? SeleccionarCarpeta(string titulo) => Carpeta;
+
+    public bool Confirmar(string titulo, string mensaje) => RespuestaConfirmar;
+
+    public void Informar(string titulo, string mensaje)
+    {
+    }
+}
+
+public class FlujoAccesoPruebas
+{
+    private const string Clave = "Correcta-12345";
+
+    [Fact]
+    public void Sin_configuracion_arranca_en_el_asistente_y_termina_en_el_inicio_de_sesion()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Entorno.Configuracion = null;
+        app.Flujo.IrAlInicio();
+
+        var asistente = Assert.IsType<PrimerUsoVistaModelo>(app.Pantalla);
+        Assert.True(asistente.RequiereCarpeta);
+        asistente.ElegirCarpetaCommand.Execute(null);
+        asistente.NombreUsuario = "admin";
+        asistente.NombreCompleto = "Administrador";
+        asistente.Contrasena = asistente.Confirmacion = "Admin-2026-xyz";
+        asistente.CrearCommand.Execute(null);
+
+        var clave = Assert.IsType<ClaveRecuperacionVistaModelo>(app.Pantalla);
+        Assert.Equal(RepositorioFalso.ClaveRecuperacionValida, clave.Clave);
+        Assert.False(clave.ContinuarCommand.CanExecute(null)); // no se avanza sin confirmar que se guardó
+        clave.ConfirmoQueLaGuarde = true;
+        clave.ContinuarCommand.Execute(null);
+
+        Assert.IsType<InicioSesionVistaModelo>(app.Pantalla);
+    }
+
+    [Fact]
+    public void El_asistente_muestra_los_errores_y_borra_las_contrasenas()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Entorno.Configuracion = null;
+        app.Flujo.IrAlInicio();
+        var asistente = (PrimerUsoVistaModelo)app.Pantalla!;
+        asistente.Contrasena = asistente.Confirmacion = "corta";
+
+        asistente.CrearCommand.Execute(null);
+
+        Assert.True(asistente.HayErrores);
+        Assert.Empty(asistente.Contrasena);
+        Assert.IsType<PrimerUsoVistaModelo>(app.Pantalla);
+    }
+
+    [Fact]
+    public void Entrar_lleva_a_la_pantalla_principal_con_el_menu_del_nivel()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("auditor", NivelAcceso.Auditor, Clave);
+        app.Flujo.IrAlInicio();
+
+        var login = Assert.IsType<InicioSesionVistaModelo>(app.Pantalla);
+        login.NombreUsuario = "auditor";
+        login.Contrasena = Clave;
+        login.EntrarCommand.Execute(null);
+
+        var principal = Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
+        Assert.Equal(["Inicio", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
+        Assert.Empty(login.Contrasena);
+    }
+
+    [Fact]
+    public void El_operador_no_tiene_el_modulo_de_usuarios()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, Clave);
+        app.Escenario.EntrarComo("jperez", Clave);
+
+        app.Flujo.IrAPrincipal();
+
+        var principal = Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
+        Assert.DoesNotContain(principal.Modulos, m => m.Titulo == "Usuarios");
+    }
+
+    [Fact]
+    public void Credenciales_incorrectas_se_quedan_en_el_inicio_de_sesion_con_el_error()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, Clave);
+        app.Flujo.IrAlInicio();
+        var login = (InicioSesionVistaModelo)app.Pantalla!;
+        login.NombreUsuario = "jperez";
+        login.Contrasena = "mal";
+
+        login.EntrarCommand.Execute(null);
+
+        Assert.Same(login, app.Pantalla);
+        Assert.True(login.HayErrores);
+    }
+
+    [Fact]
+    public void Contrasena_temporal_obliga_a_cambiarla_antes_de_entrar()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, "Temporal-12345", debeCambiar: true);
+        app.Flujo.IrAlInicio();
+        var login = (InicioSesionVistaModelo)app.Pantalla!;
+        login.NombreUsuario = "jperez";
+        login.Contrasena = "Temporal-12345";
+        login.EntrarCommand.Execute(null);
+
+        var cambio = Assert.IsType<CambioContrasenaVistaModelo>(app.Pantalla);
+        Assert.True(cambio.EsObligatorio);
+        cambio.Actual = "Temporal-12345";
+        cambio.Nueva = cambio.Confirmacion = "MiNueva-123456";
+        cambio.GuardarCommand.Execute(null);
+
+        Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
+    }
+
+    [Fact]
+    public void Administrador_en_otra_maquina_va_a_reautorizar_y_luego_vuelve_al_inicio_de_sesion()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.Entorno.NombreMaquina = "PC-NUEVA";
+        app.Flujo.IrAlInicio();
+        var login = (InicioSesionVistaModelo)app.Pantalla!;
+        login.NombreUsuario = "admin";
+        login.Contrasena = Clave;
+        login.EntrarCommand.Execute(null);
+
+        var reautorizar = Assert.IsType<ReautorizarMaquinaVistaModelo>(app.Pantalla);
+        reautorizar.AutorizarCommand.Execute(null);
+
+        Assert.Equal("PC-NUEVA", app.Escenario.Repositorio.Maquina);
+        Assert.IsType<InicioSesionVistaModelo>(app.Pantalla);
+    }
+
+    [Fact]
+    public void Cerrar_sesion_borra_la_sesion_y_vuelve_al_inicio()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, Clave);
+        app.Escenario.EntrarComo("jperez", Clave);
+        app.Flujo.IrAPrincipal();
+
+        ((PrincipalVistaModelo)app.Pantalla!).CerrarSesionCommand.Execute(null);
+
+        Assert.Null(app.Escenario.Contexto.Actual);
+        Assert.IsType<InicioSesionVistaModelo>(app.Pantalla);
+    }
+}
+
+public class UsuariosVistaModeloPruebas
+{
+    private const string Clave = "Correcta-12345";
+
+    [Fact]
+    public void El_auditor_ve_la_lista_sin_acciones()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("auditor", NivelAcceso.Auditor, Clave);
+        app.Escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, Clave, debeCambiar: true);
+        app.Escenario.EntrarComo("auditor", Clave);
+
+        var usuarios = app.Crear<UsuariosVistaModelo>();
+        usuarios.Seleccionado = usuarios.Filas.First(f => f.NombreUsuario == "jperez");
+
+        Assert.False(usuarios.PuedeAdministrar);
+        Assert.Equal(2, usuarios.Filas.Count);
+        Assert.Equal("Activo (contraseña temporal)", usuarios.Seleccionado.Estado);
+        Assert.False(usuarios.CambiarEstadoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void El_administrador_crea_un_usuario_y_la_lista_se_actualiza()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.EntrarComo("admin", Clave);
+        var usuarios = app.Crear<UsuariosVistaModelo>();
+
+        usuarios.NuevoNombreUsuario = "jperez";
+        usuarios.NuevoNombreCompleto = "Juan Pérez";
+        usuarios.NuevoNivel = NivelAcceso.Operador;
+        usuarios.NuevaContrasena = usuarios.NuevaConfirmacion = "Temporal-12345";
+        usuarios.CrearCommand.Execute(null);
+
+        Assert.False(usuarios.HayErrores);
+        Assert.Contains(usuarios.Filas, f => f.NombreUsuario == "jperez");
+        Assert.Contains("creado", usuarios.Mensaje, StringComparison.Ordinal);
+        Assert.Empty(usuarios.NuevaContrasena);
+    }
+
+    [Fact]
+    public void Desactivar_pide_confirmacion()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, Clave);
+        app.Escenario.EntrarComo("admin", Clave);
+        var usuarios = app.Crear<UsuariosVistaModelo>();
+        usuarios.Seleccionado = usuarios.Filas.First(f => f.NombreUsuario == "jperez");
+        app.Dialogos.RespuestaConfirmar = false;
+
+        usuarios.CambiarEstadoCommand.Execute(null);
+
+        Assert.Empty(app.Escenario.Repositorio.Cambios);
+    }
+}
