@@ -1,0 +1,27 @@
+using System.Windows;
+using IncidentesTrafico.Presentacion.Servicios;
+using Microsoft.Win32;
+
+namespace IncidentesTrafico.UI.Servicios;
+
+/// <summary>Implementación WPF de los diálogos. Los archivos se abren y guardan en las carpetas sincronizadas por OneDrive.</summary>
+public sealed class ServicioDialogosWpf : IServicioDialogos
+{
+    public IReadOnlyList<string> SeleccionarArchivos(string titulo, string filtro)
+    {
+        var dialogo = new OpenFileDialog { Title = titulo, Filter = filtro, Multiselect = true };
+        return dialogo.ShowDialog() == true ? dialogo.FileNames : [];
+    }
+
+    public string? SeleccionarCarpeta(string titulo)
+    {
+        var dialogo = new OpenFolderDialog { Title = titulo };
+        return dialogo.ShowDialog() == true ? dialogo.FolderName : null;
+    }
+
+    public bool Confirmar(string titulo, string mensaje) =>
+        MessageBox.Show(mensaje, titulo, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+    public void Informar(string titulo, string mensaje) =>
+        MessageBox.Show(mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Information);
+}
