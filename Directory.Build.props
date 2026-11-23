@@ -1,0 +1,18 @@
+<Project>
+  <!-- Configuración común a todos los proyectos de la solución -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Company>IncidentesTrafico</Company>
+    <Product>IncidentesTrafico</Product>
+    <Version>0.1.0</Version>
+    <NeutralLanguage>es-MX</NeutralLanguage>
+  </PropertyGroup>
+
+  <!-- En Release los símbolos van dentro de cada ensamblado: la distribución queda en un solo .exe -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+</Project>

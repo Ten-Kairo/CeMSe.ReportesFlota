@@ -4,6 +4,7 @@ desktop.ini
 .DS_Store
 
 # Editores
+.vs/
 .vscode/
 .idea/
 *.swp
@@ -12,6 +13,12 @@ desktop.ini
 .env
 .env.*
 !.env.example
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
 
 # Dependencias y builds
 node_modules/
