@@ -1,0 +1,30 @@
+# Sistema operativo
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Editores
+.vscode/
+.idea/
+*.swp
+
+# Entornos y secretos
+.env
+.env.*
+!.env.example
+
+# Dependencias y builds
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+
+# Logs
+*.log
+
+# Archivos de ejemplo con datos operativos reales (no versionar)
+Ejemplos/
+
