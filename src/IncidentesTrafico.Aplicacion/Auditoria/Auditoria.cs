@@ -20,6 +20,7 @@ public static class AccionesAuditoria
 
     // Eventos de seguridad (docs/01 §7.1). Nunca llevan contraseñas.
     public const string InicioSesion = "InicioSesion";
+    public const string CierreSesion = "CierreSesion";
     public const string MaquinaNoAutorizada = "MaquinaNoAutorizada";
     public const string MaquinaReautorizada = "MaquinaReautorizada";
     public const string AccesoConClaveRecuperacion = "AccesoConClaveRecuperacion";

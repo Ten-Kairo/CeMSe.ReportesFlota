@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IncidentesTrafico.Aplicacion.Auditoria;
 using IncidentesTrafico.Aplicacion.Procesos;
+using IncidentesTrafico.Presentacion.Navegacion;
 using IncidentesTrafico.Presentacion.Servicios;
 
 namespace IncidentesTrafico.Presentacion.VistaModelos;
@@ -11,7 +12,8 @@ namespace IncidentesTrafico.Presentacion.VistaModelos;
 /// Base de las pantallas de proceso por turno: archivos de entrada, carpeta de salida (local, de red o
 /// sincronizada de SharePoint), ejecución en segundo plano, resultado y registro del trabajo en la auditoría.
 /// </summary>
-public abstract partial class ProcesoTurnoVistaModelo(IServicioDialogos dialogos, RegistroTrabajo registro)
+public abstract partial class ProcesoTurnoVistaModelo(
+    IServicioDialogos dialogos, RegistroTrabajo registro, ControlInactividad inactividad)
     : FormularioVistaModelo
 {
     protected const string FiltroExcel = "Libros de Excel (*.xlsx)|*.xlsx";
@@ -83,6 +85,7 @@ public abstract partial class ProcesoTurnoVistaModelo(IServicioDialogos dialogos
         }
 
         Procesando = true;
+        using var ocupado = inactividad.Ocupado(); // un archivo grande no debe cerrar la sesión a mitad del proceso
         try
         {
             var resultado = await Task.Run(Ejecutar).ConfigureAwait(true);
@@ -124,8 +127,8 @@ public abstract partial class ProcesoTurnoVistaModelo(IServicioDialogos dialogos
 
 /// <summary>Viajes: un reporte por turno (docs/03-proceso-viajes.md §8).</summary>
 public sealed partial class ProcesoViajesVistaModelo(
-    ProcesarTurnoViajes proceso, IServicioDialogos dialogos, RegistroTrabajo registro)
-    : ProcesoTurnoVistaModelo(dialogos, registro)
+    ProcesarTurnoViajes proceso, IServicioDialogos dialogos, RegistroTrabajo registro, ControlInactividad inactividad)
+    : ProcesoTurnoVistaModelo(dialogos, registro, inactividad)
 {
     [ObservableProperty]
     private string _rutaReporte = string.Empty;
@@ -162,8 +165,8 @@ public sealed partial class ProcesoViajesVistaModelo(
 
 /// <summary>Incidencias: Lertek y Gorila del mismo turno (docs/04-proceso-incidencias.md §7).</summary>
 public sealed partial class ProcesoIncidenciasVistaModelo(
-    ProcesarTurnoIncidencias proceso, IServicioDialogos dialogos, RegistroTrabajo registro)
-    : ProcesoTurnoVistaModelo(dialogos, registro)
+    ProcesarTurnoIncidencias proceso, IServicioDialogos dialogos, RegistroTrabajo registro, ControlInactividad inactividad)
+    : ProcesoTurnoVistaModelo(dialogos, registro, inactividad)
 {
     [ObservableProperty]
     private string _rutaLertek = string.Empty;

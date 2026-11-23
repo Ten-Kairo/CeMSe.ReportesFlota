@@ -182,6 +182,8 @@ internal sealed class Escenario
 
     public GestionContrasena Contrasena => new(Repositorio, Contexto, Auditoria, Entorno, Entorno);
 
+    public SalidaSesion Salida => new(Contexto, Auditoria, Entorno, Entorno);
+
     /// <summary>Acciones registradas, en orden.</summary>
     public IEnumerable<string> Acciones => Auditoria.Eventos.Select(e => e.Accion);
 

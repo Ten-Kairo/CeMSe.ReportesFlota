@@ -12,8 +12,12 @@ internal sealed class Aplicacion : IFabricaVistaModelos
 {
     public Aplicacion()
     {
-        Flujo = new FlujoSesion(Navegador, this, Escenario.ConfiguracionInicial, Escenario.Contexto);
+        Inactividad = new ControlInactividad(Escenario.Entorno);
+        Flujo = new FlujoSesion(Navegador, this, Escenario.ConfiguracionInicial, Escenario.Contexto,
+            Escenario.Salida, Inactividad);
     }
+
+    public ControlInactividad Inactividad { get; }
 
     public Escenario Escenario { get; } = new();
 

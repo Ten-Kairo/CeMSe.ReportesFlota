@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
 using IncidentesTrafico.Aplicacion.Auditoria;
 using IncidentesTrafico.Aplicacion.Procesos;
 using IncidentesTrafico.Aplicacion.Puertos;
@@ -25,6 +27,7 @@ public partial class App : Application
 
     private Mutex? _instanciaUnica;
     private ServiceProvider? _servicios;
+    private DispatcherTimer? _temporizadorInactividad;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -40,13 +43,30 @@ public partial class App : Application
         base.OnStartup(e);
         _servicios = ConfigurarServicios();
         var ventana = new MainWindow { DataContext = _servicios.GetRequiredService<ShellVistaModelo>() };
-        _servicios.GetRequiredService<FlujoSesion>().IrAlInicio();
+        var flujo = _servicios.GetRequiredService<FlujoSesion>();
+        flujo.IrAlInicio();
+        VigilarInactividad(flujo, _servicios.GetRequiredService<ControlInactividad>());
         ventana.Show();
+    }
+
+    /// <summary>Cada tecla o clic cuenta como actividad; cada 30 s se revisa si la sesión venció (docs/01 §5.2).</summary>
+    private void VigilarInactividad(FlujoSesion flujo, ControlInactividad control)
+    {
+        InputManager.Current.PreProcessInput += (_, e) =>
+        {
+            if (e.StagingItem.Input is KeyboardEventArgs or MouseButtonEventArgs or MouseWheelEventArgs)
+            {
+                control.RegistrarActividad();
+            }
+        };
+        _temporizadorInactividad = new DispatcherTimer(TimeSpan.FromSeconds(30), DispatcherPriority.Background,
+            (_, _) => flujo.RevisarInactividad(), Dispatcher);
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _servicios?.GetService<ContextoSesion>()?.Cerrar(); // borra de memoria las claves desbloqueadas
+        _temporizadorInactividad?.Stop();
+        _servicios?.GetService<FlujoSesion>()?.AlSalir(); // registra el cierre y borra de memoria las claves desbloqueadas
         _servicios?.Dispose();
         _instanciaUnica?.Dispose();
         base.OnExit(e);
@@ -83,6 +103,7 @@ public partial class App : Application
         servicios.AddTransient<InicioSesion>();
         servicios.AddTransient<GestionUsuarios>();
         servicios.AddTransient<GestionContrasena>();
+        servicios.AddTransient<SalidaSesion>();
         servicios.AddTransient<ProcesarTurnoViajes>();
         servicios.AddTransient<ProcesarTurnoIncidencias>();
         servicios.AddTransient<RegistroTrabajo>();
@@ -92,6 +113,7 @@ public partial class App : Application
         servicios.AddSingleton<Navegador>();
         servicios.AddSingleton<IFabricaVistaModelos, FabricaVistaModelos>();
         servicios.AddSingleton<FlujoSesion>();
+        servicios.AddSingleton<ControlInactividad>();
         servicios.AddTransient<PrimerUsoVistaModelo>();
         servicios.AddTransient<InicioSesionVistaModelo>();
         servicios.AddTransient<RecuperacionAccesoVistaModelo>();

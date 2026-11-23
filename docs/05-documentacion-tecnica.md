@@ -221,6 +221,7 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 | Acción | Dónde | Usuario | Detalle |
 |---|---|---|---|
 | `InicioSesion` | `InicioSesion` en máquina autorizada | Quien entra | `Nivel` |
+| `CierreSesion` | `SalidaSesion.Cerrar(MotivoCierre)` | Quien sale | `Motivo`: "Cerrada por el usuario", "Inactividad" o "Se cerró la aplicación" |
 | `MaquinaNoAutorizada` | `InicioSesion` desde otra máquina | Quien intenta | `MaquinaAutorizada`; `Resultado` ("Acceso rechazado" o, para el Administrador, "Solo puede reautorizar la máquina") |
 | `IntentosFallidosRepetidos` | `InicioSesion`, al 5.º fallo seguido | Lo que se escribió | `intentos`, `motivo` |
 | `AccesoConClaveRecuperacion` | `IniciarConRecuperacion` | Administrador nuevo | `NuevoAdministrador` (le sigue `InicioSesion`) |
@@ -372,7 +373,8 @@ Escribe el log y lo lee para la pantalla de Auditoría (`LectorAuditoriaArchivo`
 |---|---|
 | `Navegador` | Guarda la pantalla actual y avisa con `Cambio`; el Shell lo observa |
 | `IFabricaVistaModelos` | Crea VistaModelos con sus dependencias (la UI la implementa con el contenedor) |
-| `FlujoSesion` | Decide la pantalla siguiente: `IrAlInicio` (según `Diagnosticar`), `TrasIniciarSesion` (reautorizar → cambio obligatorio → principal), `MostrarClaveRecuperacion`, `MostrarRecuperacionDeAcceso` y `CerrarSesion` |
+| `FlujoSesion` | Decide la pantalla siguiente: `IrAlInicio` (según `Diagnosticar`), `TrasIniciarSesion` (reautorizar → cambio obligatorio → principal), `MostrarClaveRecuperacion`, `MostrarRecuperacionDeAcceso` y `CerrarSesion`. `RevisarInactividad` cierra la sesión vencida y muestra el inicio de sesión con `MensajeInactividad`; `AlSalir` registra el cierre al salir de la app. Todos los cierres pasan por `SalidaSesion` |
+| `ControlInactividad` | Límite de **15 minutos** (docs/01 §5.2). `RegistrarActividad()` (cada tecla o clic), `Ocupado()` (mientras un proceso corre, la sesión no vence; al terminar cuenta como actividad) y `Vencio()` |
 
 **VistaModelos** (`VistaModelos/`). Los formularios heredan de `FormularioVistaModelo`, que tiene `Errores`, `HayErrores` y `Mensaje`. **Toda contraseña se vacía en el VistaModelo después de usarse.**
 
@@ -404,7 +406,8 @@ El menú muestra "Viajes" e "Incidencias" a todo nivel con `Permiso.ProcesarArch
 | Archivo | Responsabilidad |
 |---|---|
 | `App.xaml` | Une `Recursos/Estilos.xaml` y los diccionarios de vistas |
-| `App.xaml.cs` | **Instancia única** con el mutex `Local\IncidentesTrafico.InstanciaUnica`; registro de servicios (DI); `FlujoSesion.IrAlInicio()`; al salir cierra la sesión, lo que borra las claves de memoria |
+| `App.xaml.cs` | **Instancia única** con el mutex `Local\IncidentesTrafico.InstanciaUnica`; registro de servicios (DI); `FlujoSesion.IrAlInicio()`. **Inactividad**: `InputManager.PreProcessInput` avisa a `ControlInactividad` con cada tecla, clic o rueda del ratón, y un `DispatcherTimer` de 30 s llama a `FlujoSesion.RevisarInactividad()`. Al salir, `FlujoSesion.AlSalir()` registra el cierre y borra las claves de memoria |
+| `Vistas/AccesoVistas.xaml` (inicio de sesión) | Muestra `Mensaje` arriba del formulario, por ejemplo el aviso de cierre por inactividad |
 | `MainWindow.xaml` | Barra de estado (usuario, máquina y versión) y un `ContentControl` enlazado a `VistaModeloActual` |
 | `Vistas/AccesoVistas.xaml` | `DataTemplate` de primer uso, clave de recuperación, archivo inválido, inicio de sesión, recuperación, cambio de contraseña y reautorización |
 | `Vistas/PrincipalVistas.xaml` | `DataTemplate` de principal, inicio y usuarios |
@@ -530,8 +533,6 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 |---|---|
 | Una reinstalación también borrando `%LOCALAPPDATA%\IncidentesTrafico` no deja aviso (se mitiga con permisos y versiones en SharePoint) | §4.6 |
 | **Retención de la auditoría (no prioritario; próximas fases de entrega).** Exportar y depurar los eventos de más de 6 meses (D-10), solo Administrador (`Permiso.DepurarAuditoria`, ya definido). A considerar al diseñarlo: borrar líneas rompe la cadena de hashes, así que la depuración debe dejar un evento de corte (por ejemplo `AuditoriaDepurada`, con la última secuencia y el hash eliminados) para que la pantalla siga mostrando la cadena como íntegra; la exportación debe quedar cifrada igual que el log | Plan §7, fase 2 |
-| Registrar el cierre de sesión (`CierreSesion`), hoy no se registra | Plan §7.1 |
-| Cierre de sesión por inactividad (15 min) | Plan §5.2 |
 | Índice de turnos procesados (advertir si se repite un turno) | docs/03 §8.3 |
 | `CarpetaAuditoria` en `config.json` (el campo existe, todavía sin uso) | Plan §7.2 |
 | Bloqueo `.lock` para dos administradores que editen a la vez | R-17. Hoy se detecta el conflicto por versión y se pide repetir |
@@ -555,3 +556,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-22 | Pantalla de Auditoría: `ConsultaAuditoria` con `ILectorAuditoria` (§3.2), `LectorAuditoriaArchivo` y lectura tolerante a líneas alteradas (§4.6), `AuditoriaVistaModelo` (§5.1) y evento `AuditoriaConsultada` |
 | 2026-11-22 | Eventos de seguridad: inicio de sesión, máquina no autorizada o reautorizada, acceso con clave de recuperación, consulta de usuarios, alta, cambio de nivel, restablecimiento, desactivación y reactivación, y cambio de contraseña propia (§3.3, §10). `GestionUsuarios` y `GestionContrasena` reciben `IRegistroAuditoria` |
 | 2026-11-22 | §10: la retención de la auditoría (exportar y depurar más de 6 meses) queda como pendiente no prioritario para próximas fases, con notas de diseño; el cierre de sesión, como pendiente aparte |
+| 2026-11-22 | Cierre de sesión registrado (`SalidaSesion`, `CierreSesion` con motivo) y cierre automático por 15 minutos de inactividad (`ControlInactividad`, `FlujoSesion.RevisarInactividad`), sin vencer durante un proceso (§3.3, §5.1, §5.2, §10) |

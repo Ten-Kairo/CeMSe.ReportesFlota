@@ -30,8 +30,16 @@ public sealed class Navegador
 /// reautorización de la máquina o la pantalla principal (docs/01 §5.1, §6.3, §6.4).
 /// </summary>
 public sealed class FlujoSesion(
-    Navegador navegador, IFabricaVistaModelos fabrica, ConfiguracionInicial configuracionInicial, ContextoSesion contexto)
+    Navegador navegador,
+    IFabricaVistaModelos fabrica,
+    ConfiguracionInicial configuracionInicial,
+    ContextoSesion contexto,
+    SalidaSesion salida,
+    ControlInactividad inactividad)
 {
+    public const string MensajeInactividad =
+        "La sesión se cerró por inactividad (15 minutos). Vuelve a iniciar sesión.";
+
     public void IrAlInicio()
     {
         var diagnostico = configuracionInicial.Diagnosticar();
@@ -50,6 +58,7 @@ public sealed class FlujoSesion(
     public void TrasIniciarSesion(ResultadoInicioSesion resultado)
     {
         ArgumentNullException.ThrowIfNull(resultado);
+        inactividad.RegistrarActividad();
         if (resultado.SoloReautorizacion)
         {
             navegador.Mostrar(fabrica.Crear<ReautorizarMaquinaVistaModelo>());
@@ -75,7 +84,26 @@ public sealed class FlujoSesion(
 
     public void CerrarSesion()
     {
-        contexto.Cerrar();
+        salida.Cerrar(MotivoCierre.Usuario);
         IrAlInicio();
     }
+
+    /// <summary>La UI la llama periódicamente: si la sesión venció, la cierra y vuelve al inicio de sesión con el aviso.</summary>
+    public void RevisarInactividad()
+    {
+        if (contexto.Actual is null || !inactividad.Vencio())
+        {
+            return;
+        }
+
+        salida.Cerrar(MotivoCierre.Inactividad);
+        IrAlInicio();
+        if (navegador.Actual is InicioSesionVistaModelo inicio)
+        {
+            inicio.Mensaje = MensajeInactividad;
+        }
+    }
+
+    /// <summary>Al cerrar la aplicación con la sesión abierta.</summary>
+    public void AlSalir() => salida.Cerrar(MotivoCierre.SalidaDeLaAplicacion);
 }

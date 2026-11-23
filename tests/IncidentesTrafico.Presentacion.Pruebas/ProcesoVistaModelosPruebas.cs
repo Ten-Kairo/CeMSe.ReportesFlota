@@ -6,6 +6,7 @@ using IncidentesTrafico.Aplicacion.Puertos;
 using IncidentesTrafico.Dominio.Incidencias;
 using IncidentesTrafico.Dominio.Seguridad;
 using IncidentesTrafico.Dominio.Viajes;
+using IncidentesTrafico.Presentacion.Navegacion;
 using IncidentesTrafico.Presentacion.VistaModelos;
 
 namespace IncidentesTrafico.Presentacion.Pruebas;
@@ -85,7 +86,7 @@ public class ProcesoVistaModelosPruebas
         var dobles = new Dobles(TurnoNoche, []);
         var vm = new ProcesoIncidenciasVistaModelo(
             new ProcesarTurnoIncidencias(dobles, dobles, dobles.Salida, dobles.Control, dobles, dobles),
-            dobles.Dialogos, Registro(escenario));
+            dobles.Dialogos, Registro(escenario), new ControlInactividad(escenario.Entorno));
         dobles.Dialogos.Archivos.Enqueue("lertek.xlsx");
         vm.ElegirLertekCommand.Execute(null);
         vm.ElegirCarpetaSalidaCommand.Execute(null);
@@ -101,7 +102,7 @@ public class ProcesoVistaModelosPruebas
         var escenario = EscenarioConOperador();
         var dobles = new Dobles(TurnoNoche, existentes ?? []);
         var vm = new ProcesoViajesVistaModelo(
-            new ProcesarTurnoViajes(dobles, dobles.Salida, dobles.Control, dobles, dobles), dobles.Dialogos, Registro(escenario));
+            new ProcesarTurnoViajes(dobles, dobles.Salida, dobles.Control, dobles, dobles), dobles.Dialogos, Registro(escenario), new ControlInactividad(escenario.Entorno));
         return (vm, escenario, dobles);
     }
 
