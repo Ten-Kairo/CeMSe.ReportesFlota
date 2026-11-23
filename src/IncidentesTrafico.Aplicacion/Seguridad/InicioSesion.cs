@@ -27,6 +27,8 @@ public sealed class InicioSesion(
     private const string AutorRecuperacion = "(clave de recuperación)";
     private const int LargoMaximoUsuarioRegistrado = 64;
 
+    private readonly RegistradorEventos _eventos = new(auditoria, equipo, reloj);
+
     public ResultadoInicioSesion Iniciar(string nombreUsuario, string contrasena)
     {
         var nombre = PoliticaNombreUsuario.Normalizar(nombreUsuario);
@@ -92,6 +94,8 @@ public sealed class InicioSesion(
                 NivelAcceso.Administrador, Activo: true, reloj.Ahora, AutorRecuperacion);
             repositorio.Aplicar(archivo, llavesRecuperadas,
                 new CrearUsuario(AutorRecuperacion, administrador, solicitud.Contrasena, DebeCambiarContrasena: false));
+            _eventos.Registrar(AccionesAuditoria.AccesoConClaveRecuperacion, administrador.NombreUsuario,
+                ("NuevoAdministrador", administrador.NombreUsuario));
         }
         catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException or EscrituraFallidaException)
         {
@@ -133,6 +137,18 @@ public sealed class InicioSesion(
         var maquinaAutorizada = string.Equals(
             archivo.MaquinaAutorizada, equipo.NombreMaquina, StringComparison.OrdinalIgnoreCase);
         var esAdministrador = cuenta.Usuario.Nivel == NivelAcceso.Administrador;
+        var usuario = cuenta.Usuario.NombreUsuario;
+        if (!maquinaAutorizada)
+        {
+            _eventos.Registrar(AccionesAuditoria.MaquinaNoAutorizada, usuario,
+                ("MaquinaAutorizada", archivo.MaquinaAutorizada),
+                ("Resultado", esAdministrador ? "Solo puede reautorizar la máquina" : "Acceso rechazado"));
+        }
+        else
+        {
+            _eventos.Registrar(AccionesAuditoria.InicioSesion, usuario, ("Nivel", Permisos.Nombre(cuenta.Usuario.Nivel)));
+        }
+
         if (!maquinaAutorizada && !esAdministrador)
         {
             llaves.Dispose();

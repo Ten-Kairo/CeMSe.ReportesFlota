@@ -216,6 +216,23 @@ Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` 
 
 Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (las fábricas están en `Resultado.Con` y `Resultado.Fallido<T>`), `DiagnosticoArranque` y `ResultadoInicioSesion`.
 
+**Eventos de seguridad** (`AccionesAuditoria`; se arman con `RegistradorEventos`, que agrega fecha y máquina). Solo se registra lo que se hizo con éxito, nunca contraseñas:
+
+| Acción | Dónde | Usuario | Detalle |
+|---|---|---|---|
+| `InicioSesion` | `InicioSesion` en máquina autorizada | Quien entra | `Nivel` |
+| `MaquinaNoAutorizada` | `InicioSesion` desde otra máquina | Quien intenta | `MaquinaAutorizada`; `Resultado` ("Acceso rechazado" o, para el Administrador, "Solo puede reautorizar la máquina") |
+| `IntentosFallidosRepetidos` | `InicioSesion`, al 5.º fallo seguido | Lo que se escribió | `intentos`, `motivo` |
+| `AccesoConClaveRecuperacion` | `IniciarConRecuperacion` | Administrador nuevo | `NuevoAdministrador` (le sigue `InicioSesion`) |
+| `UsuariosConsultados` | `GestionUsuarios.Listar` | Quien consulta | — |
+| `UsuarioCreado` | `Crear` | Administrador | `UsuarioAfectado`, `Nivel` |
+| `NivelCambiado` | `CambiarNivel` | Administrador | `UsuarioAfectado`, `NivelAnterior`, `NivelNuevo` |
+| `ContrasenaRestablecida` | `RestablecerContrasena` | Administrador | `UsuarioAfectado` |
+| `UsuarioDesactivado` / `UsuarioReactivado` | `CambiarEstado` | Administrador | `UsuarioAfectado` |
+| `MaquinaReautorizada` | `ReautorizarEstaMaquina` | Administrador | `MaquinaAnterior`, `MaquinaNueva` |
+| `ContrasenaCambiada` | `GestionContrasena.CambiarPropia` | El propio usuario | — |
+| `ReinstalacionUsuarios`, `TurnoProcesado`, `AuditoriaConsultada` | Ver §3.2 y arriba | | |
+
 ---
 
 ## 4. Infraestructura (`src/IncidentesTrafico.Infraestructura`)
@@ -512,7 +529,7 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | Tema | Referencia |
 |---|---|
 | Una reinstalación también borrando `%LOCALAPPDATA%\IncidentesTrafico` no deja aviso (se mitiga con permisos y versiones en SharePoint) | §4.6 |
-| **Registrar los eventos de seguridad** (`InicioSesion`, `UsuarioCreado`, `NivelCambiado`, `ContrasenaRestablecida`, `UsuarioDesactivado`, `ContrasenaCambiada`, `MaquinaNoAutorizada`, `MaquinaReautorizada`, `UsuariosConsultados`), que hoy no se registran. Ya se registran `IntentosFallidosRepetidos`, `ReinstalacionUsuarios`, `TurnoProcesado` y `AuditoriaConsultada`, y la pantalla del Auditor ya lee y verifica el log. Falta exportar o depurar eventos de más de 6 meses (D-10) | Plan §7, fase 2 |
+| Auditoría: exportar o depurar eventos de más de 6 meses (D-10). El cierre de sesión todavía no se registra | Plan §7, fase 2 |
 | Cierre de sesión por inactividad (15 min) | Plan §5.2 |
 | Índice de turnos procesados (advertir si se repite un turno) | docs/03 §8.3 |
 | `CarpetaAuditoria` en `config.json` (el campo existe, todavía sin uso) | Plan §7.2 |
@@ -535,3 +552,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-22 | Ejemplos reorganizados en `Ejemplos/Viajes/` y `Ejemplos/Incidencias/` (antes `Inicidencias`); `ArchivosDeEjemplo` usa las rutas nuevas (§6.1) |
 | 2026-11-22 | Pantallas de proceso de Viajes e Incidencias (§5.1) y evento `TurnoProcesado` con `RegistroTrabajo` (§3.2). Subcarpeta de ejemplos renombrada a `Origenes Incidencias` (§6.1) |
 | 2026-11-22 | Pantalla de Auditoría: `ConsultaAuditoria` con `ILectorAuditoria` (§3.2), `LectorAuditoriaArchivo` y lectura tolerante a líneas alteradas (§4.6), `AuditoriaVistaModelo` (§5.1) y evento `AuditoriaConsultada` |
+| 2026-11-22 | Eventos de seguridad: inicio de sesión, máquina no autorizada o reautorizada, acceso con clave de recuperación, consulta de usuarios, alta, cambio de nivel, restablecimiento, desactivación y reactivación, y cambio de contraseña propia (§3.3, §10). `GestionUsuarios` y `GestionContrasena` reciben `IRegistroAuditoria` |

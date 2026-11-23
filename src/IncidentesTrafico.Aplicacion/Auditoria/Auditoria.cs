@@ -17,6 +17,27 @@ public static class AccionesAuditoria
 
     /// <summary>Un Auditor o Administrador abrió la pantalla de auditoría.</summary>
     public const string AuditoriaConsultada = "AuditoriaConsultada";
+
+    // Eventos de seguridad (docs/01 §7.1). Nunca llevan contraseñas.
+    public const string InicioSesion = "InicioSesion";
+    public const string MaquinaNoAutorizada = "MaquinaNoAutorizada";
+    public const string MaquinaReautorizada = "MaquinaReautorizada";
+    public const string AccesoConClaveRecuperacion = "AccesoConClaveRecuperacion";
+    public const string UsuariosConsultados = "UsuariosConsultados";
+    public const string UsuarioCreado = "UsuarioCreado";
+    public const string NivelCambiado = "NivelCambiado";
+    public const string ContrasenaRestablecida = "ContrasenaRestablecida";
+    public const string UsuarioDesactivado = "UsuarioDesactivado";
+    public const string UsuarioReactivado = "UsuarioReactivado";
+    public const string ContrasenaCambiada = "ContrasenaCambiada";
+}
+
+/// <summary>Arma y registra eventos con la fecha y la máquina actuales.</summary>
+public sealed class RegistradorEventos(IRegistroAuditoria auditoria, Seguridad.IEquipo equipo, Puertos.IReloj reloj)
+{
+    public void Registrar(string accion, string? usuario, params (string Clave, string Valor)[] detalle) =>
+        auditoria.Registrar(new EventoAuditoria(
+            reloj.Ahora, accion, usuario, equipo.NombreMaquina, detalle.ToDictionary(d => d.Clave, d => d.Valor)));
 }
 
 /// <summary>

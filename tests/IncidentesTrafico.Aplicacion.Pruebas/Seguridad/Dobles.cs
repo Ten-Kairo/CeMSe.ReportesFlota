@@ -178,14 +178,22 @@ internal sealed class Escenario
 
     public InicioSesion InicioSesion => new(Repositorio, Intentos, Auditoria, Entorno, Entorno, Contexto);
 
-    public GestionUsuarios Usuarios => new(Repositorio, Contexto, Entorno, Entorno);
+    public GestionUsuarios Usuarios => new(Repositorio, Contexto, Entorno, Entorno, Auditoria);
 
-    public GestionContrasena Contrasena => new(Repositorio, Contexto);
+    public GestionContrasena Contrasena => new(Repositorio, Contexto, Auditoria, Entorno, Entorno);
+
+    /// <summary>Acciones registradas, en orden.</summary>
+    public IEnumerable<string> Acciones => Auditoria.Eventos.Select(e => e.Accion);
 
     public ConfiguracionInicial ConfiguracionInicial => new(Entorno, Repositorio, Entorno, Entorno, Entorno, Auditoria);
 
     public ConsultaAuditoria ConsultaAuditoria(ILectorAuditoria lector) => new(lector, Contexto, Auditoria, Entorno, Entorno);
 
-    public void EntrarComo(string nombre, string contrasena) =>
+    /// <summary>Entra y descarta el evento de inicio de sesión, para que cada prueba vea solo lo que hace después.</summary>
+    public void EntrarComo(string nombre, string contrasena)
+    {
+        var eventos = Auditoria.Eventos.Count;
         Assert.True(InicioSesion.Iniciar(nombre, contrasena).Exitoso);
+        Auditoria.Eventos.RemoveRange(eventos, Auditoria.Eventos.Count - eventos);
+    }
 }

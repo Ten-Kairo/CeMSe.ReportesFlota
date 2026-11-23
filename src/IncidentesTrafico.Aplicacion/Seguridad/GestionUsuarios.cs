@@ -1,3 +1,4 @@
+using IncidentesTrafico.Aplicacion.Auditoria;
 using IncidentesTrafico.Aplicacion.Puertos;
 using IncidentesTrafico.Dominio.Seguridad;
 
@@ -10,9 +11,12 @@ public sealed record SolicitudNuevoUsuario(
 /// Módulo de Usuarios: el Auditor solo ve la lista; el Administrador crea y modifica (docs/01 §5.5, §6.1).
 /// Nadie ve contraseñas: la lista solo trae datos de la cuenta.
 /// </summary>
-public sealed class GestionUsuarios(IRepositorioUsuarios repositorio, ContextoSesion contexto, IEquipo equipo, IReloj reloj)
+public sealed class GestionUsuarios(
+    IRepositorioUsuarios repositorio, ContextoSesion contexto, IEquipo equipo, IReloj reloj, IRegistroAuditoria auditoria)
 {
     private const string SinPermiso = "No tienes permiso para esta acción.";
+
+    private readonly RegistradorEventos _eventos = new(auditoria, equipo, reloj);
 
     public ResultadoOperacion<IReadOnlyList<CuentaUsuario>> Listar()
     {
@@ -26,6 +30,7 @@ public sealed class GestionUsuarios(IRepositorioUsuarios repositorio, ContextoSe
             var cuentas = repositorio.Cargar().Cuentas
                 .OrderBy(c => c.Usuario.NombreUsuario, StringComparer.Ordinal)
                 .ToList();
+            _eventos.Registrar(AccionesAuditoria.UsuariosConsultados, contexto.Actual.Usuario.NombreUsuario);
             return Resultado.Con<IReadOnlyList<CuentaUsuario>>(cuentas);
         }
         catch (ArchivoUsuariosInvalidoException ex)
@@ -110,12 +115,44 @@ public sealed class GestionUsuarios(IRepositorioUsuarios repositorio, ContextoSe
                 return ResultadoOperacion.Fallido(errores);
             }
 
-            repositorio.Aplicar(archivo, sesion.Llaves, cambio(sesion.Usuario.NombreUsuario));
+            var aplicado = cambio(sesion.Usuario.NombreUsuario);
+            repositorio.Aplicar(archivo, sesion.Llaves, aplicado);
+            RegistrarCambio(archivo, sesion.Usuario.NombreUsuario, aplicado);
             return ResultadoOperacion.Correcto;
         }
         catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException or EscrituraFallidaException)
         {
             return ResultadoOperacion.Fallido(ex.Message);
+        }
+    }
+
+    /// <summary>Qué cambió y sobre quién (con el archivo leído antes del cambio). Nunca la contraseña.</summary>
+    private void RegistrarCambio(ArchivoUsuarios antes, string autor, CambioUsuarios cambio)
+    {
+        string Nombre(Guid id) => antes.BuscarPorId(id)?.Usuario.NombreUsuario ?? id.ToString();
+        string Nivel(Guid id) => antes.BuscarPorId(id) is { } c ? Permisos.Nombre(c.Usuario.Nivel) : "—";
+
+        switch (cambio)
+        {
+            case CrearUsuario c:
+                _eventos.Registrar(AccionesAuditoria.UsuarioCreado, autor,
+                    ("UsuarioAfectado", c.Usuario.NombreUsuario), ("Nivel", Permisos.Nombre(c.Usuario.Nivel)));
+                break;
+            case CambiarNivel n:
+                _eventos.Registrar(AccionesAuditoria.NivelCambiado, autor,
+                    ("UsuarioAfectado", Nombre(n.IdUsuario)), ("NivelAnterior", Nivel(n.IdUsuario)), ("NivelNuevo", Permisos.Nombre(n.Nivel)));
+                break;
+            case RestablecerContrasena r:
+                _eventos.Registrar(AccionesAuditoria.ContrasenaRestablecida, autor, ("UsuarioAfectado", Nombre(r.IdUsuario)));
+                break;
+            case CambiarEstado e:
+                _eventos.Registrar(e.Activo ? AccionesAuditoria.UsuarioReactivado : AccionesAuditoria.UsuarioDesactivado, autor,
+                    ("UsuarioAfectado", Nombre(e.IdUsuario)));
+                break;
+            case AutorizarMaquina m:
+                _eventos.Registrar(AccionesAuditoria.MaquinaReautorizada, autor,
+                    ("MaquinaAnterior", antes.MaquinaAutorizada), ("MaquinaNueva", m.Maquina));
+                break;
         }
     }
 
@@ -134,8 +171,11 @@ public sealed class GestionUsuarios(IRepositorioUsuarios repositorio, ContextoSe
 }
 
 /// <summary>Cambio de la contraseña propia: disponible para todos los niveles.</summary>
-public sealed class GestionContrasena(IRepositorioUsuarios repositorio, ContextoSesion contexto)
+public sealed class GestionContrasena(
+    IRepositorioUsuarios repositorio, ContextoSesion contexto, IRegistroAuditoria auditoria, IEquipo equipo, IReloj reloj)
 {
+    private readonly RegistradorEventos _eventos = new(auditoria, equipo, reloj);
+
     public ResultadoOperacion CambiarPropia(string actual, string nueva, string confirmacion)
     {
         if (contexto.Actual is not { } sesion)
@@ -164,6 +204,7 @@ public sealed class GestionContrasena(IRepositorioUsuarios repositorio, Contexto
             }
 
             repositorio.CambiarContrasenaPropia(archivo, llaves, nueva);
+            _eventos.Registrar(AccionesAuditoria.ContrasenaCambiada, sesion.Usuario.NombreUsuario);
             return ResultadoOperacion.Correcto;
         }
         catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException or EscrituraFallidaException)
