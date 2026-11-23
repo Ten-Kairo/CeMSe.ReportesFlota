@@ -1,3 +1,4 @@
+using IncidentesTrafico.Aplicacion.Auditoria;
 using IncidentesTrafico.Aplicacion.Puertos;
 using IncidentesTrafico.Dominio.Seguridad;
 
@@ -8,7 +9,8 @@ public sealed record SolicitudPrimerAdministrador(
     string NombreUsuario,
     string NombreCompleto,
     string Contrasena,
-    string Confirmacion);
+    string Confirmacion,
+    bool ConfirmaReinstalacion = false);
 
 /// <summary>Arranque y asistente de primer uso (D-28, docs/01 §6.3).</summary>
 public sealed class ConfiguracionInicial(
@@ -16,21 +18,30 @@ public sealed class ConfiguracionInicial(
     IRepositorioUsuarios repositorio,
     IEquipo equipo,
     IReloj reloj,
-    ISistemaArchivos sistemaArchivos)
+    ISistemaArchivos sistemaArchivos,
+    IRegistroAuditoria auditoria)
 {
     public const string NombreArchivoUsuarios = "usuarios.sec";
     private const string AutorInicial = "(configuración inicial)";
 
+    /// <summary>Solo se pide la carpeta si todavía no existe config.json.</summary>
+    public bool FaltaConfiguracion => configuracion.Cargar() is null;
+
+    /// <summary>Esta máquina ya tuvo un archivo de usuarios: crear uno nuevo es una reinstalación.</summary>
+    public InstalacionPrevia? InstalacionPrevia => repositorio.InstalacionPrevia();
+
     public DiagnosticoArranque Diagnosticar()
     {
-        if (configuracion.Cargar() is null)
+        var sinConfiguracion = configuracion.Cargar() is null;
+        if (sinConfiguracion || !repositorio.Existe())
         {
-            return new DiagnosticoArranque(EstadoArranque.SinConfiguracion, null);
-        }
+            if (repositorio.InstalacionPrevia() is { } previa)
+            {
+                return new DiagnosticoArranque(EstadoArranque.FaltaArchivoUsuarios, DescribirFaltante(previa, sinConfiguracion));
+            }
 
-        if (!repositorio.Existe())
-        {
-            return new DiagnosticoArranque(EstadoArranque.SinArchivoUsuarios, null);
+            return new DiagnosticoArranque(
+                sinConfiguracion ? EstadoArranque.SinConfiguracion : EstadoArranque.SinArchivoUsuarios, null);
         }
 
         try
@@ -50,6 +61,12 @@ public sealed class ConfiguracionInicial(
 
         var errores = ValidacionesUsuario.ValidarAlta(
             solicitud.NombreUsuario, solicitud.NombreCompleto, solicitud.Contrasena, solicitud.Confirmacion);
+        var previa = repositorio.InstalacionPrevia();
+        if (previa is not null && !solicitud.ConfirmaReinstalacion)
+        {
+            errores.Add("Esta máquina ya tuvo un archivo de usuarios. Restáuralo o confirma que quieres reinstalar desde cero.");
+        }
+
         var configuracionActual = configuracion.Cargar();
         if (configuracionActual is null)
         {
@@ -89,14 +106,39 @@ public sealed class ConfiguracionInicial(
             reloj.Ahora,
             AutorInicial);
 
+        if (previa is not null)
+        {
+            // Antes de crear el archivo nuevo: así el aviso va al log anterior, con la clave de auditoría anterior.
+            auditoria.Registrar(new EventoAuditoria(
+                reloj.Ahora,
+                AccionesAuditoria.ReinstalacionUsuarios,
+                administrador.NombreUsuario,
+                equipo.NombreMaquina,
+                new Dictionary<string, string>
+                {
+                    ["ArchivoAnterior"] = previa.RutaArchivoUsuarios ?? "(desconocido)",
+                    ["ArchivoNuevo"] = configuracion.Cargar()?.RutaArchivoUsuarios ?? "(desconocido)",
+                }));
+        }
+
         try
         {
-            return Resultado.Con(repositorio.Inicializar(administrador, solicitud.Contrasena, equipo.NombreMaquina));
+            return Resultado.Con(repositorio.Inicializar(
+                administrador, solicitud.Contrasena, equipo.NombreMaquina, reemplazaInstalacionPrevia: previa is not null));
         }
         catch (Exception ex) when (ex is EscrituraFallidaException or ArchivoUsuariosInvalidoException)
         {
             return Resultado.Fallido<ClaveRecuperacion>(ex.Message);
         }
+    }
+
+    private static string DescribirFaltante(InstalacionPrevia previa, bool sinConfiguracion)
+    {
+        var que = sinConfiguracion ? "Falta config.json junto al ejecutable" : "Falta el archivo de usuarios";
+        var donde = previa.RutaArchivoUsuarios is { } ruta ? $" La última ubicación conocida es:\n{ruta}" : string.Empty;
+        return $"{que}, pero esta máquina ya tuvo una instalación.{donde}\n\n" +
+               "Restáuralo desde la papelera o el historial de versiones de SharePoint y vuelve a intentar. " +
+               "Reinstalar desde cero crea otro Administrador y queda registrado en la auditoría anterior.";
     }
 }
 

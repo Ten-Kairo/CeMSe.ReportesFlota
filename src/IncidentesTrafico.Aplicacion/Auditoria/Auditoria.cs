@@ -5,6 +5,12 @@ public static class AccionesAuditoria
 {
     /// <summary>5 intentos fallidos seguidos con el mismo nombre de usuario (D-26).</summary>
     public const string IntentosFallidosRepetidos = "IntentosFallidosRepetidos";
+
+    /// <summary>
+    /// Se creó un archivo de usuarios nuevo en una máquina que ya tenía uno. Se escribe en el log anterior,
+    /// cifrado con la clave de auditoría anterior, para que el Auditor original lo vea.
+    /// </summary>
+    public const string ReinstalacionUsuarios = "ReinstalacionUsuarios";
 }
 
 /// <summary>

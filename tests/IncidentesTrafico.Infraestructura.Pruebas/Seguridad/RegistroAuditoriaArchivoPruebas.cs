@@ -86,6 +86,32 @@ public sealed class RegistroAuditoriaArchivoPruebas : IDisposable
         Assert.Equal(["primero", "segundo"], Leer().Select(e => e.Evento!.Usuario));
     }
 
+    [Fact]
+    public void Si_borran_usuarios_sec_la_reinstalacion_se_avisa_al_log_y_a_la_clave_anteriores()
+    {
+        byte[] privadaAnterior;
+        using (var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!)
+        {
+            privadaAnterior = [.. llaves.PrivadaAuditoria!];
+        }
+
+        File.Delete(Path.Combine(_carpeta, "usuarios.sec"));
+        var intruso = new Usuario(Guid.NewGuid(), "intruso", "Otro", NivelAcceso.Administrador, true, DateTime.Today, "x");
+
+        Assert.Equal(Path.Combine(_carpeta, "usuarios.sec"), _usuarios.InstalacionPrevia()!.RutaArchivoUsuarios);
+        Assert.Throws<ArchivoUsuariosInvalidoException>(() => _usuarios.Inicializar(intruso, "Intruso-2026-x", "PC-OPER-03"));
+
+        var registro = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado);
+        registro.Registrar(Evento("intruso") with { Accion = AccionesAuditoria.ReinstalacionUsuarios });
+        _usuarios.Inicializar(intruso, "Intruso-2026-x", "PC-OPER-03", reemplazaInstalacionPrevia: true);
+
+        var aviso = Assert.Single(LectorAuditoria.Leer(RutaLog, privadaAnterior));
+        Assert.Equal(AccionesAuditoria.ReinstalacionUsuarios, aviso.Evento!.Accion);
+        Assert.Equal("intruso", aviso.Evento.Usuario);
+        using var llavesIntruso = _usuarios.Verificar(_usuarios.Cargar(), intruso.Id, "Intruso-2026-x")!;
+        Assert.Null(LectorAuditoria.Leer(RutaLog, llavesIntruso.PrivadaAuditoria!).Single().Evento);
+    }
+
     private IReadOnlyList<LectorAuditoria.EventoLeido> Leer()
     {
         using var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!;

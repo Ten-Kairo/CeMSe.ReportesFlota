@@ -27,6 +27,38 @@ public sealed class EstadoLocal(string carpeta)
 
     public void GuardarAncla(string huella) => Escribir(ArchivoAncla, huella);
 
+    private const string ArchivoInstalacion = "instalacion-anclada.json";
+
+    /// <summary>
+    /// Lo necesario para avisar a la instalación anclada aunque falte usuarios.sec: dónde estaba,
+    /// la clave pública de auditoría y la ruta del log.
+    /// </summary>
+    internal InstalacionAnclada? LeerInstalacion()
+    {
+        var ruta = Path.Combine(Carpeta, ArchivoInstalacion);
+        if (!File.Exists(ruta))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<InstalacionAnclada>(File.ReadAllText(ruta));
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    internal void GuardarInstalacion(InstalacionAnclada instalacion)
+    {
+        if (LeerInstalacion() != instalacion)
+        {
+            Escribir(ArchivoInstalacion, JsonSerializer.Serialize(instalacion));
+        }
+    }
+
     internal Dictionary<string, IntentosInicioSesion> LeerIntentos()
     {
         var ruta = Path.Combine(Carpeta, ArchivoIntentos);
@@ -71,6 +103,8 @@ public sealed class EstadoLocal(string carpeta)
         File.WriteAllText(Path.Combine(Carpeta, archivo), contenido);
     }
 }
+
+internal sealed record InstalacionAnclada(string RutaArchivoUsuarios, string ClavePublicaAuditoria, string? RutaLog);
 
 /// <summary>
 /// Intentos fallidos por usuario en esta máquina (D-26). Quedan fuera del archivo central porque

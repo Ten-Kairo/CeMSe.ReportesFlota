@@ -25,8 +25,14 @@ public sealed partial class PrimerUsoVistaModelo(
     [ObservableProperty]
     private string _confirmacion = string.Empty;
 
+    [ObservableProperty]
+    private bool _confirmaReinstalacion;
+
     /// <summary>Solo se pide la carpeta si todavía no existe config.json.</summary>
-    public bool RequiereCarpeta { get; } = configuracionInicial.Diagnosticar().Estado == EstadoArranque.SinConfiguracion;
+    public bool RequiereCarpeta { get; } = configuracionInicial.FaltaConfiguracion;
+
+    /// <summary>Esta máquina ya tuvo un archivo de usuarios: se muestra el aviso y se pide confirmar.</summary>
+    public bool EsReinstalacion { get; } = configuracionInicial.InstalacionPrevia is not null;
 
     [RelayCommand]
     private void ElegirCarpeta()
@@ -42,7 +48,7 @@ public sealed partial class PrimerUsoVistaModelo(
     private void Crear()
     {
         var resultado = configuracionInicial.CrearPrimerAdministrador(new SolicitudPrimerAdministrador(
-            RequiereCarpeta ? Carpeta : null, NombreUsuario, NombreCompleto, Contrasena, Confirmacion));
+            RequiereCarpeta ? Carpeta : null, NombreUsuario, NombreCompleto, Contrasena, Confirmacion, ConfirmaReinstalacion));
         Contrasena = Confirmacion = string.Empty;
         if (Mostrar(resultado))
         {
@@ -64,6 +70,18 @@ public sealed partial class ClaveRecuperacionVistaModelo(ClaveRecuperacion clave
 
     [RelayCommand(CanExecute = nameof(PuedeContinuar))]
     private void Continuar() => flujo.IrAlInicio();
+}
+
+/// <summary>Falta usuarios.sec en una máquina que ya tuvo uno: restaurar, o reinstalar de forma deliberada.</summary>
+public sealed partial class ArchivoUsuariosFaltanteVistaModelo(string detalle, FlujoSesion flujo) : ObservableObject
+{
+    public string Detalle { get; } = detalle;
+
+    [RelayCommand]
+    private void Reintentar() => flujo.IrAlInicio();
+
+    [RelayCommand]
+    private void Reinstalar() => flujo.IrAReinstalacion();
 }
 
 public sealed partial class ArchivoInvalidoVistaModelo(string detalle, FlujoSesion flujo) : ObservableObject

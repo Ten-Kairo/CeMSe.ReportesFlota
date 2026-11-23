@@ -32,6 +32,12 @@ public enum EstadoArranque
     /// <summary>Hay configuración, pero no existe el archivo de usuarios: asistente inicial.</summary>
     SinArchivoUsuarios,
 
+    /// <summary>
+    /// Esta máquina ya tuvo un archivo de usuarios y ahora falta (o falta config.json). No se ofrece el primer uso:
+    /// hay que restaurarlo o reinstalar de forma deliberada, lo que queda en la auditoría anterior.
+    /// </summary>
+    FaltaArchivoUsuarios,
+
     /// <summary>El archivo existe pero no es confiable (firma inválida, dañado, otra clave de firma).</summary>
     ArchivoInvalido,
 

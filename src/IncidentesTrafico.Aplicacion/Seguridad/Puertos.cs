@@ -16,8 +16,18 @@ public interface IRepositorioUsuarios
     /// <summary>Verifica la contraseña y desbloquea las claves del usuario; null si la contraseña no coincide.</summary>
     LlavesUsuario? Verificar(ArchivoUsuarios archivo, Guid idUsuario, string contrasena);
 
-    /// <summary>Crea el archivo con el primer Administrador, genera las claves y la clave de recuperación.</summary>
-    ClaveRecuperacion Inicializar(Usuario administrador, string contrasena, string maquina);
+    /// <summary>
+    /// Instalación anterior conocida en esta máquina (huella anclada), o null si nunca hubo una.
+    /// Si existe, el primer uso no se ofrece en silencio: borrar usuarios.sec no basta para empezar de cero.
+    /// </summary>
+    InstalacionPrevia? InstalacionPrevia();
+
+    /// <summary>
+    /// Crea el archivo con el primer Administrador, genera las claves y la clave de recuperación.
+    /// Si hay <see cref="InstalacionPrevia"/> y <paramref name="reemplazaInstalacionPrevia"/> es falso, lanza
+    /// <see cref="ArchivoUsuariosInvalidoException"/>.
+    /// </summary>
+    ClaveRecuperacion Inicializar(Usuario administrador, string contrasena, string maquina, bool reemplazaInstalacionPrevia = false);
 
     /// <summary>Desbloquea las claves de firma y de auditoría con la clave de recuperación; null si no coincide.</summary>
     LlavesUsuario? DesbloquearConRecuperacion(ArchivoUsuarios archivo, string claveRecuperacion);
@@ -28,6 +38,9 @@ public interface IRepositorioUsuarios
     /// <summary>Aplica un cambio administrativo. Requiere <see cref="LlavesUsuario.PrivadaFirma"/>.</summary>
     void Aplicar(ArchivoUsuarios archivo, LlavesUsuario llavesAdministrador, CambioUsuarios cambio);
 }
+
+/// <param name="RutaArchivoUsuarios">Dónde estaba usuarios.sec la última vez que se verificó, si se conoce.</param>
+public sealed record InstalacionPrevia(string? RutaArchivoUsuarios);
 
 /// <summary>Intentos fallidos por usuario, guardados en la máquina (D-26).</summary>
 public interface IRegistroIntentos

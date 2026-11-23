@@ -29,6 +29,12 @@
         <TextBlock Text="Confirma la contraseña" Style="{StaticResource Etiqueta}" />
         <PasswordBox r:AyudaContrasena.Contrasena="{Binding Confirmacion}" />
 
+        <StackPanel Visibility="{Binding EsReinstalacion, Converter={StaticResource VisibleSi}}" Margin="0,16,0,0">
+          <TextBlock Style="{StaticResource Errores}"
+                     Text="Reinstalación: esta máquina ya tuvo un archivo de usuarios. El nuevo Administrador no tendrá acceso a la auditoría anterior, y la reinstalación quedará registrada en ella con tu usuario, la fecha y la máquina." />
+          <CheckBox Content="Entiendo y quiero reinstalar desde cero" IsChecked="{Binding ConfirmaReinstalacion}" />
+        </StackPanel>
+
         <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
                    Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
         <StackPanel Style="{StaticResource Botones}">
@@ -51,6 +57,18 @@
       <CheckBox Content="Ya imprimí y guardé la clave de recuperación" IsChecked="{Binding ConfirmoQueLaGuarde}" />
       <StackPanel Style="{StaticResource Botones}">
         <Button Content="Continuar" Command="{Binding ContinuarCommand}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- Falta el archivo de usuarios en una máquina que ya tuvo uno -->
+  <DataTemplate DataType="{x:Type vm:ArchivoUsuariosFaltanteVistaModelo}">
+    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+      <TextBlock Text="Falta el archivo de usuarios" Style="{StaticResource Titulo}" />
+      <TextBlock Text="{Binding Detalle}" Style="{StaticResource Explicacion}" />
+      <StackPanel Style="{StaticResource Botones}">
+        <Button Content="Reintentar" Command="{Binding ReintentarCommand}" IsDefault="True" />
+        <Button Content="Reinstalar desde cero…" Command="{Binding ReinstalarCommand}" Margin="8,0,0,0" />
       </StackPanel>
     </StackPanel>
   </DataTemplate>

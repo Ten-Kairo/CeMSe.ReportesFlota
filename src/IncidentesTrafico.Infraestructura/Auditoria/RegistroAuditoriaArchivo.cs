@@ -37,21 +37,17 @@ public sealed class RegistroAuditoriaArchivo(
     public void Registrar(EventoAuditoria evento)
     {
         ArgumentNullException.ThrowIfNull(evento);
-        string sobre;
-        try
-        {
-            sobre = Cifrar(evento);
-        }
-        catch (ArchivoUsuariosInvalidoException)
+        if (Destino() is not { } destino)
         {
             // Sin clave de auditoría verificada no se puede cifrar. Solo ocurre si el archivo de usuarios
-            // no es confiable, y en ese caso la aplicación no deja operar.
+            // no es confiable y esta máquina nunca tuvo uno; en ese caso la aplicación no deja operar.
             return;
         }
 
+        var (clavePublica, ruta) = destino;
+        var sobre = Cifrar(evento, clavePublica);
         lock (_bloqueo)
         {
-            var ruta = RutaLog();
             try
             {
                 if (ruta is null)
@@ -77,13 +73,36 @@ public sealed class RegistroAuditoriaArchivo(
         return carpeta is null ? null : Path.Combine(carpeta, NombreArchivo);
     }
 
-    private string Cifrar(EventoAuditoria evento)
+    /// <summary>
+    /// Con usuarios.sec: su clave de auditoría y su log. Si falta (por ejemplo, durante una reinstalación),
+    /// la clave y el log de la instalación anclada en esta máquina, para que el Auditor anterior lo vea.
+    /// </summary>
+    private (byte[] ClavePublica, string? Ruta)? Destino()
+    {
+        if (usuarios.Existe())
+        {
+            try
+            {
+                return (usuarios.ClavePublicaAuditoria(), RutaLog());
+            }
+            catch (ArchivoUsuariosInvalidoException)
+            {
+                return null;
+            }
+        }
+
+        return estadoLocal.LeerInstalacion() is { } anclada
+            ? (Cripto.DeB64(anclada.ClavePublicaAuditoria), anclada.RutaLog)
+            : null;
+    }
+
+    private static string Cifrar(EventoAuditoria evento, byte[] clavePublica)
     {
         var fecha = evento.Fecha;
         var dto = new EventoDto(
             fecha.ToUniversalTime(), fecha, TimeZoneInfo.Local.Id, evento.Accion, evento.Usuario, evento.Maquina,
             Environment.UserName, evento.Detalle);
-        var sobre = Cripto.CifrarPara(usuarios.ClavePublicaAuditoria(), Json.Bytes(dto));
+        var sobre = Cripto.CifrarPara(clavePublica, Json.Bytes(dto));
         return JsonSerializer.Serialize(sobre, Json.Opciones);
     }
 

@@ -106,6 +106,30 @@ public class FlujoAccesoPruebas
     }
 
     [Fact]
+    public void Si_falta_el_archivo_de_una_instalacion_previa_se_pide_restaurarlo_o_confirmar_la_reinstalacion()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Previa = new(@"C:\SharePoint\usuarios.sec");
+        app.Flujo.IrAlInicio();
+
+        var faltante = Assert.IsType<ArchivoUsuariosFaltanteVistaModelo>(app.Pantalla);
+        faltante.ReinstalarCommand.Execute(null);
+        var asistente = Assert.IsType<PrimerUsoVistaModelo>(app.Pantalla);
+        Assert.True(asistente.EsReinstalacion);
+        asistente.NombreUsuario = "admin2";
+        asistente.NombreCompleto = "Otro Administrador";
+        asistente.Contrasena = asistente.Confirmacion = "Admin-2026-xyz";
+
+        asistente.CrearCommand.Execute(null);
+        Assert.True(asistente.HayErrores);
+
+        asistente.Contrasena = asistente.Confirmacion = "Admin-2026-xyz";
+        asistente.ConfirmaReinstalacion = true;
+        asistente.CrearCommand.Execute(null);
+        Assert.IsType<ClaveRecuperacionVistaModelo>(app.Pantalla);
+    }
+
+    [Fact]
     public void Entrar_lleva_a_la_pantalla_principal_con_el_menu_del_nivel()
     {
         var app = new Aplicacion();

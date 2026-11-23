@@ -1,3 +1,4 @@
+using IncidentesTrafico.Aplicacion.Auditoria;
 using IncidentesTrafico.Aplicacion.Seguridad;
 using IncidentesTrafico.Dominio.Seguridad;
 
@@ -378,5 +379,73 @@ public class ConfiguracionInicialPruebas
             new SolicitudPrimerAdministrador(null, "otro", "Otro", "Otro-2026-xyz1", "Otro-2026-xyz1"));
 
         Assert.False(resultado.Exitoso);
+    }
+
+    private static readonly SolicitudPrimerAdministrador Intruso =
+        new(null, "intruso", "Otro Administrador", "Intruso-2026-x", "Intruso-2026-x");
+
+    private static Escenario InstaladoYBorrado()
+    {
+        var escenario = new Escenario();
+        Assert.True(escenario.ConfiguracionInicial.CrearPrimerAdministrador(
+            new SolicitudPrimerAdministrador(null, "admin", "Administrador", "Admin-2026-xyz", "Admin-2026-xyz")).Exitoso);
+        escenario.Repositorio.BorrarArchivo();
+        return escenario;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Si_borran_el_archivo_o_config_json_no_se_ofrece_el_primer_uso(bool tambienSinConfiguracion)
+    {
+        var escenario = InstaladoYBorrado();
+        if (tambienSinConfiguracion)
+        {
+            escenario.Entorno.Configuracion = null;
+        }
+
+        var diagnostico = escenario.ConfiguracionInicial.Diagnosticar();
+
+        Assert.Equal(EstadoArranque.FaltaArchivoUsuarios, diagnostico.Estado);
+        Assert.Contains(@"C:\SharePoint\usuarios.sec", diagnostico.Detalle, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Sin_confirmar_la_reinstalacion_no_se_crea_otro_administrador()
+    {
+        var escenario = InstaladoYBorrado();
+
+        var resultado = escenario.ConfiguracionInicial.CrearPrimerAdministrador(Intruso);
+
+        Assert.False(resultado.Exitoso);
+        Assert.Contains(resultado.Errores, e => e.Contains("reinstalar", StringComparison.Ordinal));
+        Assert.False(escenario.Repositorio.Existe());
+        Assert.Empty(escenario.Auditoria.Eventos);
+    }
+
+    [Fact]
+    public void La_reinstalacion_confirmada_queda_en_la_auditoria_antes_de_crear_el_archivo()
+    {
+        var escenario = InstaladoYBorrado();
+
+        var resultado = escenario.ConfiguracionInicial.CrearPrimerAdministrador(Intruso with { ConfirmaReinstalacion = true });
+
+        Assert.True(resultado.Exitoso);
+        Assert.True(escenario.Repositorio.ReemplazoInstalacionPrevia);
+        var evento = Assert.Single(escenario.Auditoria.Eventos);
+        Assert.Equal(AccionesAuditoria.ReinstalacionUsuarios, evento.Accion);
+        Assert.Equal("intruso", evento.Usuario);
+        Assert.Equal(@"C:\SharePoint\usuarios.sec", evento.Detalle["ArchivoAnterior"]);
+    }
+
+    [Fact]
+    public void La_primera_instalacion_no_pide_confirmar_ni_registra_reinstalacion()
+    {
+        var escenario = new Escenario();
+
+        Assert.True(escenario.ConfiguracionInicial.CrearPrimerAdministrador(
+            new SolicitudPrimerAdministrador(null, "admin", "Administrador", "Admin-2026-xyz", "Admin-2026-xyz")).Exitoso);
+        Assert.False(escenario.Repositorio.ReemplazoInstalacionPrevia);
+        Assert.Empty(escenario.Auditoria.Eventos);
     }
 }

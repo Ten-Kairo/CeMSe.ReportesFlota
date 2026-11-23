@@ -69,13 +69,22 @@ public sealed class RepositorioUsuariosArchivo(
         }
     }
 
-    public ClaveRecuperacion Inicializar(Usuario administrador, string contrasena, string maquina)
+    public InstalacionPrevia? InstalacionPrevia() =>
+        estadoLocal.LeerAncla() is null ? null : new InstalacionPrevia(estadoLocal.LeerInstalacion()?.RutaArchivoUsuarios);
+
+    public ClaveRecuperacion Inicializar(Usuario administrador, string contrasena, string maquina, bool reemplazaInstalacionPrevia = false)
     {
         ArgumentNullException.ThrowIfNull(administrador);
         var ruta = RutaObligatoria();
         if (File.Exists(ruta))
         {
             throw new ArchivoUsuariosInvalidoException("Ya existe un archivo de usuarios en esa ubicación.");
+        }
+
+        if (!reemplazaInstalacionPrevia && estadoLocal.LeerAncla() is not null)
+        {
+            throw new ArchivoUsuariosInvalidoException(
+                "Esta máquina ya tuvo un archivo de usuarios. Restáuralo o reinstala de forma deliberada.");
         }
 
         var firma = Cripto.NuevoRsa();
@@ -97,6 +106,7 @@ public sealed class RepositorioUsuariosArchivo(
 
         Guardar(ruta, versionEsperada: null, firma.Privada, estructura, new() { [usuario.Id.ToString()] = credencial });
         estadoLocal.GuardarAncla(Cripto.Huella(firma.Publica));
+        AnclarInstalacion(estructura.ClavePublicaAuditoria);
         CryptographicOperations.ZeroMemory(firma.Privada);
         CryptographicOperations.ZeroMemory(auditoria.Privada);
         return new ClaveRecuperacion(claveRecuperacion);
@@ -257,6 +267,7 @@ public sealed class RepositorioUsuariosArchivo(
             }
 
             ComprobarAncla(publicaFirma);
+            AnclarInstalacion(estructura.ClavePublicaAuditoria);
 
             var credenciales = new Dictionary<Guid, CredencialDto>();
             var integras = new Dictionary<Guid, bool>();
@@ -293,6 +304,19 @@ public sealed class RepositorioUsuariosArchivo(
 
         var credencial = Json.Leer<CredencialDto>(datos);
         return credencial.IdUsuario == usuario.Id ? credencial : null;
+    }
+
+    /// <summary>Recuerda dónde avisar si después falta usuarios.sec (ver <see cref="EstadoLocal.LeerInstalacion"/>).</summary>
+    private void AnclarInstalacion(string clavePublicaAuditoria)
+    {
+        if (RutaConfigurada() is not { } ruta)
+        {
+            return;
+        }
+
+        var carpetaLog = configuracion.Cargar()?.CarpetaAuditoria ?? CarpetaArchivoUsuarios();
+        var rutaLog = carpetaLog is null ? null : Path.Combine(carpetaLog, Auditoria.RegistroAuditoriaArchivo.NombreArchivo);
+        estadoLocal.GuardarInstalacion(new InstalacionAnclada(Path.GetFullPath(ruta), clavePublicaAuditoria, rutaLog));
     }
 
     /// <summary>La primera vez se ancla la huella; después, una clave de firma distinta es una alerta.</summary>

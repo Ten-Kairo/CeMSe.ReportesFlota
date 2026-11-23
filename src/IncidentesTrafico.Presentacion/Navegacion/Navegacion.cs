@@ -38,10 +38,14 @@ public sealed class FlujoSesion(
         navegador.Mostrar(diagnostico.Estado switch
         {
             EstadoArranque.SinConfiguracion or EstadoArranque.SinArchivoUsuarios => fabrica.Crear<PrimerUsoVistaModelo>(),
+            EstadoArranque.FaltaArchivoUsuarios => new ArchivoUsuariosFaltanteVistaModelo(diagnostico.Detalle ?? string.Empty, this),
             EstadoArranque.ArchivoInvalido => new ArchivoInvalidoVistaModelo(diagnostico.Detalle ?? string.Empty, this),
             _ => fabrica.Crear<InicioSesionVistaModelo>(),
         });
     }
+
+    /// <summary>Asistente de primer uso en modo reinstalación: exige confirmar y queda en la auditoría anterior.</summary>
+    public void IrAReinstalacion() => navegador.Mostrar(fabrica.Crear<PrimerUsoVistaModelo>());
 
     public void TrasIniciarSesion(ResultadoInicioSesion resultado)
     {

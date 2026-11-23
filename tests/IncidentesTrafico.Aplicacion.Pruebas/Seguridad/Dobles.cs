@@ -39,11 +39,32 @@ internal sealed class RepositorioFalso : IRepositorioUsuarios
                 Permisos.RecibeClaveDeFirma(d.Cuenta.Usuario.Nivel) ? [1] : null)
             : null;
 
-    public ClaveRecuperacion Inicializar(Usuario administrador, string contrasena, string maquina)
+    /// <summary>Simula la huella anclada en la máquina; queda puesta al inicializar, como en el real.</summary>
+    public InstalacionPrevia? Previa { get; set; }
+
+    public bool ReemplazoInstalacionPrevia { get; private set; }
+
+    /// <summary>Simula que alguien borró usuarios.sec (el ancla local sigue).</summary>
+    public void BorrarArchivo()
     {
+        _datos.Clear();
+        Inicializado = false;
+    }
+
+    public InstalacionPrevia? InstalacionPrevia() => Previa;
+
+    public ClaveRecuperacion Inicializar(Usuario administrador, string contrasena, string maquina, bool reemplazaInstalacionPrevia = false)
+    {
+        if (Previa is not null && !reemplazaInstalacionPrevia)
+        {
+            throw new ArchivoUsuariosInvalidoException("Esta máquina ya tuvo un archivo de usuarios.");
+        }
+
         _datos[administrador.Id] = (new CuentaUsuario(administrador, false, true), contrasena);
         Maquina = maquina;
         Inicializado = true;
+        ReemplazoInstalacionPrevia = reemplazaInstalacionPrevia;
+        Previa = new InstalacionPrevia(@"C:\SharePoint\usuarios.sec");
         return new ClaveRecuperacion(ClaveRecuperacionValida);
     }
 
@@ -147,7 +168,7 @@ internal sealed class Escenario
 
     public GestionContrasena Contrasena => new(Repositorio, Contexto);
 
-    public ConfiguracionInicial ConfiguracionInicial => new(Entorno, Repositorio, Entorno, Entorno, Entorno);
+    public ConfiguracionInicial ConfiguracionInicial => new(Entorno, Repositorio, Entorno, Entorno, Entorno, Auditoria);
 
     public void EntrarComo(string nombre, string contrasena) =>
         Assert.True(InicioSesion.Iniciar(nombre, contrasena).Exitoso);

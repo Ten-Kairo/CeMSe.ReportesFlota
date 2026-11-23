@@ -205,7 +205,7 @@ Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` 
 
 | Clase | Operaciones | Reglas |
 |---|---|---|
-| `ConfiguracionInicial` | `Diagnosticar()` → `SinConfiguracion`, `SinArchivoUsuarios`, `ArchivoInvalido` o `Listo`; `CrearPrimerAdministrador` | Pide la carpeta solo si no hay `config.json`; guarda `config.json` con `<carpeta>\usuarios.sec`; no reemplaza un archivo existente; autoriza la máquina actual |
+| `ConfiguracionInicial` | `Diagnosticar()` → `SinConfiguracion`, `SinArchivoUsuarios`, `FaltaArchivoUsuarios`, `ArchivoInvalido` o `Listo`; `CrearPrimerAdministrador` | Pide la carpeta solo si no hay `config.json`; guarda `config.json` con `<carpeta>\usuarios.sec`; no reemplaza un archivo existente; autoriza la máquina actual. **Si la máquina ya tuvo una instalación** (`InstalacionPrevia()`, por la huella anclada) y falta `usuarios.sec` o `config.json`, el estado es `FaltaArchivoUsuarios`: no se ofrece el primer uso. Crear otro Administrador exige `ConfirmaReinstalacion` y, **antes** de crear el archivo, registra `ReinstalacionUsuarios` (usuario nuevo, archivo anterior y nuevo) en el log anterior |
 | `InicioSesion` | `Iniciar(usuario, contraseña)`, `IniciarConRecuperacion(...)` | No bloquea. Cada fallo suma al conteo del nombre escrito; al quinto seguido registra `IntentosFallidosRepetidos` con el usuario **tal como se escribió** (recortado a 64 caracteres, nunca la contraseña), la máquina y el número de intentos, y el conteo vuelve a cero. Entrar bien también lo reinicia. El mensaje de error es el mismo si el usuario no existe, está inactivo o la contraseña es incorrecta. En otra máquina, un Operador o Auditor no entra y un Administrador entra solo para reautorizar (`SoloReautorizacion`). La recuperación crea un Administrador nuevo (sin contraseña temporal) y entra con él |
 | `GestionUsuarios` | `Listar`, `Crear`, `CambiarNivel`, `RestablecerContrasena`, `CambiarEstado`, `ReautorizarEstaMaquina` | `Listar` requiere `VerUsuarios` (Auditor y Administrador); lo demás, `AdministrarUsuarios`. Nombres únicos. **El Administrador no se modifica a sí mismo**, así siempre queda al menos uno activo. Reautorizar cierra la sesión para volver a entrar |
 | `GestionContrasena` | `CambiarPropia(actual, nueva, confirmación)` | Verifica la actual; la nueva debe cumplir la política y ser distinta |
@@ -314,7 +314,8 @@ Carpeta `%LOCALAPPDATA%\IncidentesTrafico`, que se puede escribir sin permisos d
 
 | Archivo | Contenido |
 |---|---|
-| `ancla-clave-firma.txt` | Huella de la clave de firma vista por primera vez en esta máquina |
+| `ancla-clave-firma.txt` | Huella de la clave de firma vista por primera vez en esta máquina. Si existe, hay `InstalacionPrevia` y `Inicializar` se niega salvo con `reemplazaInstalacionPrevia` |
+| `instalacion-anclada.json` | Ruta de `usuarios.sec`, clave pública de auditoría y ruta del log de la instalación verificada. Se actualiza al inicializar y al verificar el archivo; sirve para avisar de una reinstalación aunque falte `usuarios.sec` |
 | `intentos.json` | Conteo de fallos seguidos por usuario (`RegistroIntentosLocal`, protegido con un `Lock` entre hilos) |
 | `auditoria-pendiente.jsonl` | Eventos ya cifrados que no se pudieron escribir en SharePoint; se agregan al log en el siguiente evento |
 
@@ -334,6 +335,8 @@ Primera parte de la fase 2: hoy escribe el log; leerlo en pantalla queda para de
 | Lectura | `LectorAuditoria.Leer(ruta, privadaAuditoria)` descifra y marca `CadenaValida = false` si falta una secuencia, cambió una línea o no se puede descifrar. Lo usan las pruebas y lo usará la pantalla de Auditoría |
 
 > Si `usuarios.sec` no es confiable, no hay clave verificada para cifrar y el evento no se registra. En ese caso la aplicación tampoco deja iniciar sesión.
+>
+> Si `usuarios.sec` **no existe**, se usan la clave y el log de `instalacion-anclada.json`. Así el evento `ReinstalacionUsuarios` queda cifrado para el Auditor anterior: el nuevo Administrador no puede leerlo. Límite conocido: quien borre también `%LOCALAPPDATA%\IncidentesTrafico` evita el aviso; para eso, quitar permiso de borrado en la carpeta de SharePoint y conservar su historial de versiones.
 
 ---
 
@@ -354,7 +357,8 @@ Primera parte de la fase 2: hoy escribe el log; leerlo en pantalla queda para de
 | VistaModelo | Pantalla |
 |---|---|
 | `ShellVistaModelo` | Ventana: pantalla actual, usuario y nivel, máquina y versión |
-| `PrimerUsoVistaModelo` | Asistente inicial (carpeta solo si falta `config.json`, usuario, nombre y contraseña) |
+| `PrimerUsoVistaModelo` | Asistente inicial (carpeta solo si falta `config.json`, usuario, nombre y contraseña). Con `EsReinstalacion` muestra el aviso y la casilla `ConfirmaReinstalacion` |
+| `ArchivoUsuariosFaltanteVistaModelo` | Falta `usuarios.sec` de una instalación previa: `Reintentar` (tras restaurarlo) o `Reinstalar` (`FlujoSesion.IrAReinstalacion`) |
 | `ClaveRecuperacionVistaModelo` | Muestra la clave; `Continuar` se habilita solo al marcar "Ya la guardé" |
 | `ArchivoInvalidoVistaModelo` | Mensaje del archivo no confiable y `Reintentar` |
 | `InicioSesionVistaModelo` | Usuario, contraseña, máquina y enlace a recuperación |
@@ -496,6 +500,7 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 
 | Tema | Referencia |
 |---|---|
+| Una reinstalación también borrando `%LOCALAPPDATA%\IncidentesTrafico` no deja aviso (se mitiga con permisos y versiones en SharePoint) | §4.6 |
 | Auditoría cifrada y pantalla del Auditor. Incluye **registrar los eventos de seguridad** (`InicioSesion`, `UsuarioCreado`, `NivelCambiado`, `ContrasenaRestablecida`, `UsuarioDesactivado`, `ContrasenaCambiada`, `MaquinaNoAutorizada`, `MaquinaReautorizada`, `UsuariosConsultados`), que hoy no se registran (ya se registra `IntentosFallidosRepetidos`). Falta también leer el log en pantalla y verificar su integridad para el Auditor | Plan §7, fase 2 |
 | Cierre de sesión por inactividad (15 min) | Plan §5.2 |
 | Índice de turnos procesados (advertir si se repite un turno) | docs/03 §8.3 |
@@ -515,3 +520,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-22 | Fase 1 de seguridad: dominio (§2.6), casos de uso (§3.3), archivo de usuarios y criptografía (§4.4), estado local (§4.5), navegación y pantallas de acceso y usuarios (§5), pruebas (§6) y decisiones (§9). Las pruebas de aceptación se omiten por grupo si faltan sus archivos |
 | 2026-11-22 | Salidas en cualquier carpeta, incluida una de SharePoint sincronizada: `ProblemaParaEscribir`, `EscrituraSegura` y `EscrituraFallidaException` (§3.1, §3.2, §4.3) |
 | 2026-11-22 | Sin bloqueo por intentos fallidos: al quinto fallo seguido se registra `IntentosFallidosRepetidos` con el usuario escrito (§2.6, §3.3). Primer escritor del log de auditoría cifrado y encadenado, con cola local (§4.6) |
+| 2026-11-22 | Borrar `usuarios.sec` o `config.json` ya no abre el primer uso en una máquina con instalación previa: estado `FaltaArchivoUsuarios`, reinstalación confirmada y evento `ReinstalacionUsuarios` en el log anterior (§3.3, §4.5, §4.6, §5.1, §10) |
