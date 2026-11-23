@@ -1,0 +1,102 @@
+using ClosedXML.Excel;
+
+namespace IncidentesTrafico.Infraestructura.Pruebas.Aceptacion;
+
+/// <summary>
+/// Ubica la carpeta "Ejemplos" (fuera de git: tiene datos operativos reales).
+/// Se busca hacia arriba desde la carpeta de las pruebas, o en la variable INCIDENTES_EJEMPLOS.
+/// </summary>
+internal static class ArchivosDeEjemplo
+{
+    public static readonly string? Carpeta = Buscar();
+
+    public static string ViajesEntrada => Ruta("Nacional_Viajes _Grupo__2026-10-14_07-05.xlsx");
+
+    public static string ViajesSalida => Ruta("Salida Viajes.xlsx");
+
+    public static string Lertek =>
+        Ruta("Inicidencias", "Origines Incidencias", "Lertek Octubre - Conducción_Eficiente_(Grupo)_01-11-2026_16-35-19.xlsx");
+
+    public static string Gorila =>
+        Ruta("Inicidencias", "Origines Incidencias", "Gorila Octubre Lista de alarmas_01_11_2026 16_38_43.xlsx");
+
+    public static string IncidenciasSalida => Ruta("Inicidencias", "Salida Incidencias", "Salida incidencias.xlsx");
+
+    public static bool Disponibles => Carpeta is not null;
+
+    /// <summary>Lee una hoja como filas de valores tipados (desde la fila 2).</summary>
+    public static List<XLCellValue[]> LeerHoja(string ruta, string hoja, int columnas)
+    {
+        using var libro = new XLWorkbook(ruta);
+        var datos = libro.Worksheet(hoja);
+        var ultima = datos.LastRowUsed()!.RowNumber();
+        var filas = new List<XLCellValue[]>();
+        for (var r = 2; r <= ultima; r++)
+        {
+            var fila = Enumerable.Range(1, columnas).Select(c => datos.Cell(r, c).Value).ToArray();
+            if (!fila[0].IsBlank)
+            {
+                filas.Add(fila);
+            }
+        }
+
+        return filas;
+    }
+
+    public static DateTime ComoFecha(XLCellValue valor) => valor.Type switch
+    {
+        XLDataType.DateTime => valor.GetDateTime(),
+        XLDataType.Number => DateTime.FromOADate(valor.GetNumber()),
+        _ => throw new InvalidOperationException($"No es fecha: {valor}"),
+    };
+
+    public static TimeSpan ComoDuracion(XLCellValue valor)
+    {
+        var dias = valor.Type switch
+        {
+            XLDataType.TimeSpan => valor.GetTimeSpan().TotalDays,
+            XLDataType.DateTime => valor.GetDateTime().ToOADate(),
+            XLDataType.Number => valor.GetNumber(),
+            _ => throw new InvalidOperationException($"No es duración: {valor}"),
+        };
+        return TimeSpan.FromSeconds(Math.Round(dias * 86400));
+    }
+
+    /// <summary>Se exige un archivo conocido para no confundirla con otra carpeta llamada igual.</summary>
+    private static bool EsCarpetaDeDatos(string carpeta) => File.Exists(Path.Combine(carpeta, "Salida Viajes.xlsx"));
+
+    private static string Ruta(params string[] partes) =>
+        Path.Combine([Carpeta ?? string.Empty, .. partes]);
+
+    private static string? Buscar()
+    {
+        var variable = Environment.GetEnvironmentVariable("INCIDENTES_EJEMPLOS");
+        if (!string.IsNullOrWhiteSpace(variable) && EsCarpetaDeDatos(variable))
+        {
+            return variable;
+        }
+
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidata = Path.Combine(dir.FullName, "Ejemplos");
+            if (EsCarpetaDeDatos(candidata))
+            {
+                return candidata;
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>Prueba que solo corre si está la carpeta Ejemplos; en otra máquina se marca como omitida.</summary>
+public sealed class FactConEjemplosAttribute : FactAttribute
+{
+    public FactConEjemplosAttribute()
+    {
+        if (!ArchivosDeEjemplo.Disponibles)
+        {
+            Skip = "No está la carpeta Ejemplos (datos reales fuera de git).";
+        }
+    }
+}
