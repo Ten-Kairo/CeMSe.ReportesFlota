@@ -14,6 +14,9 @@ public class SeguridadPruebas
     [InlineData(NivelAcceso.Auditor, Permiso.ReautorizarMaquina, false)]
     [InlineData(NivelAcceso.Administrador, Permiso.AdministrarUsuarios, true)]
     [InlineData(NivelAcceso.Administrador, Permiso.DepurarAuditoria, true)]
+    [InlineData(NivelAcceso.Administrador, Permiso.VerArchivosDelPrograma, true)]
+    [InlineData(NivelAcceso.Auditor, Permiso.VerArchivosDelPrograma, false)]
+    [InlineData(NivelAcceso.Operador, Permiso.VerArchivosDelPrograma, false)]
     public void Matriz_de_permisos(NivelAcceso nivel, Permiso permiso, bool esperado) =>
         Assert.Equal(esperado, Permisos.Tiene(nivel, permiso));
 

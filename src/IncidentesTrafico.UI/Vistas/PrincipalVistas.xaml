@@ -100,6 +100,41 @@
     </ScrollViewer>
   </DataTemplate>
 
+  <!-- Archivos del programa (solo Administrador) -->
+  <DataTemplate DataType="{x:Type vm:ArchivosProgramaVistaModelo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+        <TextBlock Text="Archivos del programa" Style="{StaticResource Titulo}" />
+        <TextBlock Style="{StaticResource Explicacion}"
+                   Text="Carpetas donde la aplicación guarda sus archivos. No modifiques ni borres nada a mano: usuarios.sec y la auditoría están firmados y encadenados, y cualquier cambio se detecta como alteración." />
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <ItemsControl ItemsSource="{Binding Ubicaciones}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border BorderBrush="#DDD" BorderThickness="0,0,0,1" Padding="0,8">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Abrir carpeta" Command="{Binding AbrirCommand}"
+                          VerticalAlignment="Center" Margin="12,0,0,0" />
+                  <StackPanel>
+                    <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Contenido}" TextWrapping="Wrap" Foreground="#555" />
+                    <TextBox Text="{Binding Ruta, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                             FontFamily="Consolas" Background="Transparent" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Estado}" Foreground="#B00020" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Style="{StaticResource Botones}">
+          <Button Content="Actualizar" Command="{Binding RecargarCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
   <!-- Auditoría: solo lectura -->
   <DataTemplate DataType="{x:Type vm:AuditoriaVistaModelo}">
     <DockPanel>
@@ -188,6 +223,7 @@
 
           <GroupBox Header="Usuario seleccionado" Padding="8" Margin="0,12,0,0">
             <StackPanel>
+              <TextBlock Text="{Binding TextoSeleccion}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,4" />
               <TextBlock Text="Nuevo nivel" Style="{StaticResource Etiqueta}" />
               <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Cambiar" Command="{Binding CambiarNivelCommand}" Margin="8,0,0,0" MinWidth="0" />
@@ -199,7 +235,7 @@
               <PasswordBox r:AyudaContrasena.Contrasena="{Binding ConfirmacionTemporal}" />
               <Button Content="Restablecer contraseña" Command="{Binding RestablecerContrasenaCommand}"
                       Margin="0,8,0,0" HorizontalAlignment="Left" />
-              <Button Content="Desactivar / reactivar" Command="{Binding CambiarEstadoCommand}"
+              <Button Content="{Binding TextoBotonEstado}" Command="{Binding CambiarEstadoCommand}"
                       Margin="0,12,0,0" HorizontalAlignment="Left" />
             </StackPanel>
           </GroupBox>
@@ -207,8 +243,14 @@
       </ScrollViewer>
 
       <DockPanel>
-        <Button DockPanel.Dock="Top" Content="Recargar" Command="{Binding RecargarCommand}"
-                HorizontalAlignment="Left" Margin="0,0,0,8" />
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Content="Recargar" Command="{Binding RecargarCommand}" Margin="8,0,0,0" />
+          <CheckBox DockPanel.Dock="Right" Content="Mostrar inactivos" IsChecked="{Binding MostrarInactivos}"
+                    VerticalAlignment="Center" Margin="12,0,0,0" />
+          <TextBlock DockPanel.Dock="Left" Text="Buscar:" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <TextBox Text="{Binding Filtro, UpdateSourceTrigger=PropertyChanged}" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Resumen}" Foreground="#555" Margin="0,0,0,8" />
         <DataGrid ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionado}" IsReadOnly="True"
                   AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal">
           <DataGrid.Columns>

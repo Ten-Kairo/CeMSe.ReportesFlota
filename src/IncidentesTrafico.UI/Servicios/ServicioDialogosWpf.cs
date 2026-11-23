@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using IncidentesTrafico.Presentacion.Servicios;
 using Microsoft.Win32;
@@ -24,4 +25,7 @@ public sealed class ServicioDialogosWpf : IServicioDialogos
 
     public void Informar(string titulo, string mensaje) =>
         MessageBox.Show(mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Information);
+
+    public void AbrirCarpeta(string ruta) =>
+        Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { ruta }, UseShellExecute = false })?.Dispose();
 }

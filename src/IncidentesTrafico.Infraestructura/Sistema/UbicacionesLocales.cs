@@ -1,0 +1,32 @@
+using IncidentesTrafico.Aplicacion.Seguridad;
+using IncidentesTrafico.Infraestructura.Auditoria;
+using IncidentesTrafico.Infraestructura.Seguridad;
+
+namespace IncidentesTrafico.Infraestructura.Sistema;
+
+/// <summary>
+/// Las cuatro carpetas que usa la aplicación. No usa %APPDATA% (Roaming): su estado local está en
+/// %LOCALAPPDATA%\IncidentesTrafico, que no viaja con el perfil.
+/// </summary>
+public sealed class UbicacionesLocales(
+    RepositorioUsuariosArchivo usuarios, RegistroAuditoriaArchivo auditoria, EstadoLocal estadoLocal) : IUbicacionesArchivos
+{
+    public IReadOnlyList<UbicacionArchivos> Listar()
+    {
+        var carpetaLog = auditoria.RutaLog() is { } log ? Path.GetDirectoryName(log) : null;
+        return
+        [
+            Ubicacion("Programa", "El ejecutable y config.json (ubicación de usuarios.sec y de la auditoría).",
+                Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory),
+            Ubicacion("Archivo de usuarios", "usuarios.sec y el índice de turnos procesados (turnos-procesados.jsonl). Carpeta compartida.",
+                usuarios.CarpetaArchivoUsuarios()),
+            Ubicacion("Auditoría", $"{RegistroAuditoriaArchivo.NombreArchivo}: el log cifrado.", carpetaLog),
+            Ubicacion("Datos locales (%LOCALAPPDATA%)",
+                "Solo de esta máquina: huella anclada, instalación anclada, intentos fallidos, eventos de auditoría pendientes y preferencias.",
+                estadoLocal.Carpeta),
+        ];
+    }
+
+    private static UbicacionArchivos Ubicacion(string nombre, string contenido, string? ruta) =>
+        new(nombre, contenido, ruta, ruta is not null && Directory.Exists(ruta));
+}

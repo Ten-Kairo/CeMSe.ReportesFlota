@@ -133,7 +133,7 @@ El parámetro `turno` cambia dos cosas:
 | Tipo | Responsabilidad |
 |---|---|
 | `NivelAcceso` | `Operador`, `Auditor`, `Administrador` |
-| `Permiso` + `Permisos.Tiene(nivel, permiso)` | **Única** matriz de permisos (docs/01 §6.1). El Auditor ve logs y la lista de usuarios; solo el Administrador administra usuarios, reautoriza la máquina y depura logs |
+| `Permiso` + `Permisos.Tiene(nivel, permiso)` | **Única** matriz de permisos (docs/01 §6.1). El Auditor ve logs y la lista de usuarios; solo el Administrador administra usuarios, reautoriza la máquina, depura logs y ve los archivos del programa (`VerArchivosDelPrograma`) |
 | `Permisos.RecibeClaveDeAuditoria` / `RecibeClaveDeFirma` | Qué claves se envuelven para cada nivel: Auditor y Administrador reciben la de auditoría; solo el Administrador la de firma |
 | `Usuario` | Datos de la cuenta, **sin** contraseña ni hash |
 | `PoliticaContrasena` | De 10 a 128 caracteres y distinta del nombre de usuario (D-26) |
@@ -219,6 +219,7 @@ Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` 
 | `InicioSesion` | `Iniciar(usuario, contraseña)`, `IniciarConRecuperacion(...)` | No bloquea. Cada fallo suma al conteo del nombre escrito; al quinto seguido registra `IntentosFallidosRepetidos` con el usuario **tal como se escribió** (recortado a 64 caracteres, nunca la contraseña), la máquina y el número de intentos, y el conteo vuelve a cero. Entrar bien también lo reinicia. El mensaje de error es el mismo si el usuario no existe, está inactivo o la contraseña es incorrecta. En otra máquina, un Operador o Auditor no entra y un Administrador entra solo para reautorizar (`SoloReautorizacion`). La recuperación crea un Administrador nuevo (sin contraseña temporal) y entra con él |
 | `GestionUsuarios` | `Listar`, `Crear`, `CambiarNivel`, `RestablecerContrasena`, `CambiarEstado`, `ReautorizarEstaMaquina` | `Listar` requiere `VerUsuarios` (Auditor y Administrador); lo demás, `AdministrarUsuarios`. Nombres únicos. **El Administrador no se modifica a sí mismo**, así siempre queda al menos uno activo. Reautorizar cierra la sesión para volver a entrar |
 | `GestionContrasena` | `CambiarPropia(actual, nueva, confirmación)` | Verifica la actual; la nueva debe cumplir la política y ser distinta |
+| `ConsultaUbicaciones` | `Listar()` → `UbicacionArchivos` (nombre, contenido, ruta, si existe) con el puerto `IUbicacionesArchivos` | Requiere `VerArchivosDelPrograma` (solo Administrador) |
 
 Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (las fábricas están en `Resultado.Con` y `Resultado.Fallido<T>`), `DiagnosticoArranque` y `ResultadoInicioSesion`.
 
@@ -283,6 +284,7 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 | `IndiceTurnosArchivo` | `IIndiceTurnos` en `turnos-procesados.jsonl`, **junto a `usuarios.sec`** (carpeta compartida). Una línea JSON por turno, sin cifrar (solo metadatos). Agrega al final con reintentos; al leer, ignora las líneas dañadas |
 | `HuellaArchivosSha256` | `IHuellaArchivos`: SHA-256 del contenido de cada archivo y luego del conjunto, en orden. No depende del nombre del archivo |
 | `PreferenciasLocales` | `IPreferencias` en `preferencias.json` del estado local (§4.5) |
+| `UbicacionesLocales` | `IUbicacionesArchivos`: carpeta del ejecutable (y `config.json`), de `usuarios.sec` e índice, del log de auditoría y del estado local `%LOCALAPPDATA%\IncidentesTrafico`. La app no usa `%APPDATA%` (Roaming) |
 
 ### 4.4 Archivo de usuarios — `Seguridad/`
 
@@ -400,7 +402,8 @@ Escribe el log y lo lee para la pantalla de Auditoría (`LectorAuditoriaArchivo`
 | `CambioContrasenaVistaModelo` | Obligatorio tras una contraseña temporal (`HacerObligatorio`) u opcional desde el menú |
 | `ReautorizarMaquinaVistaModelo` | Autorizar esta máquina o cancelar (cierra sesión) |
 | `PrincipalVistaModelo` | Menú según el nivel: Inicio, Usuarios (Auditor y Administrador) y Mi contraseña; botón Cerrar sesión |
-| `UsuariosVistaModelo` | Lista (`FilaUsuario`, sin contraseñas). Con `PuedeAdministrar`: alta, cambio de nivel, restablecimiento y desactivación (con confirmación) |
+| `UsuariosVistaModelo` | Lista (`FilaUsuario`, sin contraseñas) con resumen de activos e inactivos, búsqueda por usuario o nombre y casilla "Mostrar inactivos". Con `PuedeAdministrar`: alta, cambio de nivel (parte del nivel actual del seleccionado), restablecimiento y desactivación o reactivación con confirmación; el botón dice "Desactivar" o "Reactivar" según `FilaUsuario.Activo`. Tras un cambio conserva la selección |
+| `ArchivosProgramaVistaModelo` | Menú "Archivos del programa" (solo Administrador). Una `FilaUbicacion` por carpeta con "Abrir carpeta" (`IServicioDialogos.AbrirCarpeta`, que abre el Explorador). Si la carpeta no existe o no está configurada, el botón se deshabilita y se explica |
 | `InicioVistaModelo` | Pantalla de inicio dentro de la sesión (indica elegir un proceso en el menú) |
 | `ProcesoTurnoVistaModelo` (base) | Carpeta de salida, `ReemplazarExistente`, `ProcesarCommand` asíncrono (`Task.Run`, `Procesando` deshabilita el botón), errores bloqueantes con el turno, resultado con rutas y `Avisos`. Si falta algo, lo explica sin llamar al caso de uso. La carpeta de salida empieza con la última usada en ese proceso (`IPreferencias`), que se guarda tras cada éxito. Si el resultado `RequiereConfirmacion`, pregunta con `IServicioDialogos.Confirmar` y, si se acepta, repite con `ConfirmarRepetido`. Tras un éxito llama a `RegistroTrabajo`. `IOException` o `UnauthorizedAccessException` (por ejemplo, un archivo abierto en Excel) se muestran como error |
 | `ProcesoViajesVistaModelo` | Menú "Viajes": elige el reporte del turno y ejecuta `ProcesarTurnoViajes` |
@@ -545,7 +548,7 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | **Retención de la auditoría (no prioritario; próximas fases de entrega).** Exportar y depurar los eventos de más de 6 meses (D-10), solo Administrador (`Permiso.DepurarAuditoria`, ya definido). A considerar al diseñarlo: borrar líneas rompe la cadena de hashes, así que la depuración debe dejar un evento de corte (por ejemplo `AuditoriaDepurada`, con la última secuencia y el hash eliminados) para que la pantalla siga mostrando la cadena como íntegra; la exportación debe quedar cifrada igual que el log | Plan §7, fase 2 |
 | `CarpetaAuditoria` en `config.json` (el campo existe, todavía sin uso) | Plan §7.2 |
 | Bloqueo `.lock` para dos administradores que editen a la vez | R-17. Hoy se detecta el conflicto por versión y se pide repetir |
-| Pantallas: pulido de usuarios. Ya existen las de proceso de Viajes e Incidencias y la de Auditoría | Plan §5, fase 5 |
+| Columna "Último acceso" en Usuarios (docs/01 §5.5, sale del log de auditoría). No se hizo todavía: descifrar todo el log en cada recarga sería lento con meses de eventos; conviene resolverla junto con la retención | Plan §5.5 |
 | Lector `.csv` | D-03, D-31 |
 | Log técnico (Serilog) | Plan §2 |
 
@@ -567,3 +570,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-22 | §10: la retención de la auditoría (exportar y depurar más de 6 meses) queda como pendiente no prioritario para próximas fases, con notas de diseño; el cierre de sesión, como pendiente aparte |
 | 2026-11-22 | Cierre de sesión registrado (`SalidaSesion`, `CierreSesion` con motivo) y cierre automático por 15 minutos de inactividad (`ControlInactividad`, `FlujoSesion.RevisarInactividad`), sin vencer durante un proceso (§3.3, §5.1, §5.2, §10) |
 | 2026-11-23 | Índice de turnos procesados (`HistorialTurnos`, `IndiceTurnosArchivo`, `HuellaArchivosSha256`): aviso y confirmación antes de repetir un turno o un reporte, auditado como `Repetido`. La pantalla de proceso recuerda la última carpeta de salida (`PreferenciasLocales`) (§3.2, §4.3, §4.5, §5.1, §10) |
+| 2026-11-23 | Usuarios: búsqueda, "Mostrar inactivos", resumen, texto de la selección y botón "Desactivar"/"Reactivar" según el estado real (antes un usuario activo con contraseña temporal se trataba como inactivo). Nueva pantalla "Archivos del programa" (solo Administrador, `Permiso.VerArchivosDelPrograma`) para abrir cada carpeta (§2.6, §3.3, §4.3, §5.1, §10) |

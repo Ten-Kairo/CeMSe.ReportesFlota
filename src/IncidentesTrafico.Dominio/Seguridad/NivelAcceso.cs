@@ -17,6 +17,9 @@ public enum Permiso
     AdministrarUsuarios,
     ReautorizarMaquina,
     DepurarAuditoria,
+
+    /// <summary>Ver y abrir las carpetas de la aplicación (programa, usuarios, auditoría, datos locales).</summary>
+    VerArchivosDelPrograma,
 }
 
 /// <summary>Matriz de permisos por nivel. Única fuente de verdad: la UI y los casos de uso la consultan.</summary>
@@ -26,7 +29,7 @@ public static class Permisos
     {
         Permiso.ProcesarArchivos or Permiso.CambiarContrasenaPropia => true,
         Permiso.LeerAuditoria or Permiso.VerUsuarios => nivel >= NivelAcceso.Auditor,
-        Permiso.AdministrarUsuarios or Permiso.ReautorizarMaquina or Permiso.DepurarAuditoria =>
+        Permiso.AdministrarUsuarios or Permiso.ReautorizarMaquina or Permiso.DepurarAuditoria or Permiso.VerArchivosDelPrograma =>
             nivel == NivelAcceso.Administrador,
         _ => false,
     };

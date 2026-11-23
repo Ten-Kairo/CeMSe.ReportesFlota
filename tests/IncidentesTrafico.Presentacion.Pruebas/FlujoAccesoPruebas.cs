@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using IncidentesTrafico.Aplicacion.Pruebas.Seguridad;
+using IncidentesTrafico.Aplicacion.Seguridad;
 using IncidentesTrafico.Dominio.Seguridad;
 using IncidentesTrafico.Presentacion.Navegacion;
 using IncidentesTrafico.Presentacion.Servicios;
@@ -67,6 +68,10 @@ internal sealed class DialogosFalsos : IServicioDialogos
     public void Informar(string titulo, string mensaje)
     {
     }
+
+    public string? CarpetaAbierta { get; private set; }
+
+    public void AbrirCarpeta(string ruta) => CarpetaAbierta = ruta;
 }
 
 public class FlujoAccesoPruebas
@@ -150,6 +155,7 @@ public class FlujoAccesoPruebas
         login.EntrarCommand.Execute(null);
 
         var principal = Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
+        // El Auditor no ve "Archivos del programa" (solo Administrador).
         Assert.Equal(["Inicio", "Viajes", "Incidencias", "Auditoría", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
         Assert.Empty(login.Contrasena);
     }
@@ -292,5 +298,105 @@ public class UsuariosVistaModeloPruebas
         usuarios.CambiarEstadoCommand.Execute(null);
 
         Assert.Empty(app.Escenario.Repositorio.Cambios);
+    }
+
+    [Fact]
+    public void Un_usuario_activo_con_contrasena_temporal_se_desactiva_no_se_reactiva()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, Clave, debeCambiar: true);
+        app.Escenario.EntrarComo("admin", Clave);
+        var usuarios = app.Crear<UsuariosVistaModelo>();
+
+        usuarios.Seleccionado = usuarios.Filas.First(f => f.NombreUsuario == "jperez");
+        Assert.Equal("Desactivar", usuarios.TextoBotonEstado);
+        usuarios.CambiarEstadoCommand.Execute(null);
+
+        var cambio = Assert.IsType<CambiarEstado>(Assert.Single(app.Escenario.Repositorio.Cambios));
+        Assert.False(cambio.Activo);
+        Assert.Equal("Reactivar", usuarios.TextoBotonEstado); // la selección se conserva tras recargar
+        Assert.Equal("Inactivo", usuarios.Seleccionado!.Estado);
+    }
+
+    [Fact]
+    public void Busca_por_nombre_oculta_inactivos_y_parte_del_nivel_actual()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.Repositorio.Agregar("jperez", NivelAcceso.Auditor, Clave);
+        app.Escenario.Repositorio.Agregar("mlopez", NivelAcceso.Operador, Clave, activo: false);
+        app.Escenario.EntrarComo("admin", Clave);
+        var usuarios = app.Crear<UsuariosVistaModelo>();
+
+        Assert.Equal("3 usuario(s): 2 activo(s), 1 inactivo(s).", usuarios.Resumen);
+        usuarios.Filtro = "JPER";
+        Assert.Equal(["jperez"], usuarios.Filas.Select(f => f.NombreUsuario));
+
+        usuarios.Filtro = string.Empty;
+        usuarios.MostrarInactivos = false;
+        Assert.DoesNotContain(usuarios.Filas, f => f.NombreUsuario == "mlopez");
+
+        usuarios.Seleccionado = usuarios.Filas.First(f => f.NombreUsuario == "jperez");
+        Assert.Equal(NivelAcceso.Auditor, usuarios.NivelParaSeleccionado);
+        Assert.Contains("jperez", usuarios.TextoSeleccion, StringComparison.Ordinal);
+    }
+}
+
+public class ArchivosProgramaVistaModeloPruebas
+{
+    private const string Clave = "Correcta-12345";
+
+    private sealed class UbicacionesFalsas : IUbicacionesArchivos
+    {
+        public IReadOnlyList<UbicacionArchivos> Listar() =>
+        [
+            new("Programa", "exe", @"C:\Programas\IncidentesTrafico", true),
+            new("Auditoría", "log", @"C:\OneDrive\Trafico", false),
+            new("Archivo de usuarios", "usuarios.sec", null, false),
+        ];
+    }
+
+    [Fact]
+    public void El_administrador_abre_las_carpetas_disponibles()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.EntrarComo("admin", Clave);
+        var vm = new ArchivosProgramaVistaModelo(new ConsultaUbicaciones(new UbicacionesFalsas(), app.Escenario.Contexto), app.Dialogos);
+
+        Assert.Equal(3, vm.Ubicaciones.Count);
+        vm.Ubicaciones[0].AbrirCommand.Execute(null);
+        Assert.Equal(@"C:\Programas\IncidentesTrafico", app.Dialogos.CarpetaAbierta);
+        Assert.False(vm.Ubicaciones[1].AbrirCommand.CanExecute(null));
+        Assert.Contains("No disponible", vm.Ubicaciones[1].Estado, StringComparison.Ordinal);
+        Assert.Equal("Sin configurar", vm.Ubicaciones[2].Estado);
+    }
+
+    [Fact]
+    public void El_menu_del_administrador_incluye_archivos_del_programa()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.EntrarComo("admin", Clave);
+
+        var principal = new PrincipalVistaModelo(app.Escenario.Contexto, app.Flujo, app);
+
+        Assert.Contains(principal.Modulos, m => m.Titulo == "Archivos del programa");
+    }
+
+    [Theory]
+    [InlineData(NivelAcceso.Auditor)]
+    [InlineData(NivelAcceso.Operador)]
+    public void Solo_el_administrador_ve_los_archivos_del_programa(NivelAcceso nivel)
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("otro", nivel, Clave);
+        app.Escenario.EntrarComo("otro", Clave);
+
+        var vm = new ArchivosProgramaVistaModelo(new ConsultaUbicaciones(new UbicacionesFalsas(), app.Escenario.Contexto), app.Dialogos);
+
+        Assert.Empty(vm.Ubicaciones);
+        Assert.True(vm.HayErrores);
     }
 }

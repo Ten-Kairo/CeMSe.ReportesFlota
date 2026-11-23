@@ -10,7 +10,7 @@ namespace IncidentesTrafico.Presentacion.VistaModelos;
 /// <summary>Fila de la lista de usuarios. Nunca incluye contraseñas.</summary>
 public sealed record FilaUsuario(
     Guid Id, string NombreUsuario, string NombreCompleto, NivelAcceso Nivel, string NivelTexto, string Estado, string CreadoPor,
-    string Creado);
+    string Creado, bool Activo);
 
 /// <summary>Módulo Usuarios: el Auditor solo ve la lista; el Administrador crea y modifica (docs/01 §5.5).</summary>
 public sealed partial class UsuariosVistaModelo : FormularioVistaModelo
@@ -33,9 +33,40 @@ public sealed partial class UsuariosVistaModelo : FormularioVistaModelo
 
     public ObservableCollection<FilaUsuario> Filas { get; } = [];
 
+    private IReadOnlyList<FilaUsuario> _todas = [];
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CambiarNivelCommand), nameof(RestablecerContrasenaCommand), nameof(CambiarEstadoCommand))]
+    [NotifyPropertyChangedFor(nameof(TextoSeleccion), nameof(TextoBotonEstado))]
     private FilaUsuario? _seleccionado;
+
+    /// <summary>Búsqueda por usuario o nombre completo.</summary>
+    [ObservableProperty]
+    private string _filtro = string.Empty;
+
+    [ObservableProperty]
+    private bool _mostrarInactivos = true;
+
+    [ObservableProperty]
+    private string _resumen = string.Empty;
+
+    public string TextoSeleccion => Seleccionado is { } fila
+        ? $"{fila.NombreUsuario} — {fila.NombreCompleto} ({fila.NivelTexto}, {fila.Estado})"
+        : "Selecciona un usuario de la lista.";
+
+    public string TextoBotonEstado => Seleccionado is { Activo: false } ? "Reactivar" : "Desactivar";
+
+    partial void OnSeleccionadoChanged(FilaUsuario? value)
+    {
+        if (value is not null)
+        {
+            NivelParaSeleccionado = value.Nivel; // se parte del nivel actual
+        }
+    }
+
+    partial void OnFiltroChanged(string value) => Aplicar();
+
+    partial void OnMostrarInactivosChanged(bool value) => Aplicar();
 
     // Alta
     [ObservableProperty]
@@ -72,13 +103,31 @@ public sealed partial class UsuariosVistaModelo : FormularioVistaModelo
             return;
         }
 
-        Filas.Clear();
-        foreach (var cuenta in resultado.Valor!)
+        var seleccionado = Seleccionado?.Id;
+        _todas = resultado.Valor!.Select(cuenta =>
         {
             var u = cuenta.Usuario;
-            Filas.Add(new FilaUsuario(
+            return new FilaUsuario(
                 u.Id, u.NombreUsuario, u.NombreCompleto, u.Nivel, Permisos.Nombre(u.Nivel),
-                Estado(cuenta), u.CreadoPor, u.FechaCreacion.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)));
+                Estado(cuenta), u.CreadoPor, u.FechaCreacion.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
+                u.Activo);
+        }).ToList();
+        var activos = _todas.Count(f => f.Activo);
+        Resumen = $"{_todas.Count} usuario(s): {activos} activo(s), {_todas.Count - activos} inactivo(s).";
+        Aplicar();
+        Seleccionado = Filas.FirstOrDefault(f => f.Id == seleccionado); // conserva la selección tras un cambio
+    }
+
+    private void Aplicar()
+    {
+        var texto = Filtro.Trim();
+        Filas.Clear();
+        foreach (var fila in _todas.Where(f => MostrarInactivos || f.Activo)
+                     .Where(f => texto.Length == 0 ||
+                                 f.NombreUsuario.Contains(texto, StringComparison.CurrentCultureIgnoreCase) ||
+                                 f.NombreCompleto.Contains(texto, StringComparison.CurrentCultureIgnoreCase)))
+        {
+            Filas.Add(fila);
         }
     }
 
@@ -115,7 +164,7 @@ public sealed partial class UsuariosVistaModelo : FormularioVistaModelo
     private void CambiarEstado()
     {
         var fila = Seleccionado!;
-        var activar = fila.Estado != "Activo";
+        var activar = !fila.Activo;
         var accion = activar ? "reactivar" : "desactivar";
         if (!_dialogos.Confirmar("Usuarios", $"¿Seguro que quieres {accion} a \"{fila.NombreUsuario}\"?"))
         {

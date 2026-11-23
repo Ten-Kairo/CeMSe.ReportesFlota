@@ -13,4 +13,7 @@ public interface IServicioDialogos
     bool Confirmar(string titulo, string mensaje);
 
     void Informar(string titulo, string mensaje);
+
+    /// <summary>Abre la carpeta en el Explorador de Windows.</summary>
+    void AbrirCarpeta(string ruta);
 }

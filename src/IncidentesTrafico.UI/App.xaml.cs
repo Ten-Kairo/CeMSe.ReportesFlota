@@ -99,6 +99,7 @@ public partial class App : Application
         servicios.AddSingleton<IIndiceTurnos, IndiceTurnosArchivo>();
         servicios.AddSingleton<IHuellaArchivos, HuellaArchivosSha256>();
         servicios.AddSingleton<IPreferencias, PreferenciasLocales>();
+        servicios.AddSingleton<IUbicacionesArchivos, UbicacionesLocales>();
 
         // Aplicación
         servicios.AddSingleton<ContextoSesion>();
@@ -112,6 +113,7 @@ public partial class App : Application
         servicios.AddTransient<RegistroTrabajo>();
         servicios.AddTransient<HistorialTurnos>();
         servicios.AddTransient<ConsultaAuditoria>();
+        servicios.AddTransient<ConsultaUbicaciones>();
 
         // Presentación
         servicios.AddSingleton<Navegador>();
@@ -129,6 +131,7 @@ public partial class App : Application
         servicios.AddTransient<ProcesoViajesVistaModelo>();
         servicios.AddTransient<ProcesoIncidenciasVistaModelo>();
         servicios.AddTransient<AuditoriaVistaModelo>();
+        servicios.AddTransient<ArchivosProgramaVistaModelo>();
         servicios.AddSingleton(p => new ShellVistaModelo(
             p.GetRequiredService<Navegador>(), p.GetRequiredService<ContextoSesion>(),
             Environment.MachineName, VersionAplicacion()));

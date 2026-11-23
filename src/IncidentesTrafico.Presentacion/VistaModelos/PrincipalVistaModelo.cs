@@ -39,6 +39,11 @@ public sealed partial class PrincipalVistaModelo : ObservableObject
             Modulos.Add(new ModuloMenu("Usuarios", fabrica.Crear<UsuariosVistaModelo>));
         }
 
+        if (sesion.Puede(Permiso.VerArchivosDelPrograma))
+        {
+            Modulos.Add(new ModuloMenu("Archivos del programa", fabrica.Crear<ArchivosProgramaVistaModelo>));
+        }
+
         Modulos.Add(new ModuloMenu("Mi contraseña", fabrica.Crear<CambioContrasenaVistaModelo>));
         ModuloSeleccionado = Modulos[0];
     }
