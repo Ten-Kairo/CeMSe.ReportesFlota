@@ -1,6 +1,6 @@
 # Proceso "Incidencias de conducción": análisis
 
-> Estado: **v0.4** (2026-11-22). Prueba de aceptación por turnos (§6.1); I-D12 resuelta: redondeo limitado al fin de turno (I-03). Confirmadas I-D01, I-D02, I-D03 y I-D05, el redondeo al minuto (I-03) y el manejo de datos sensibles. Análisis de los archivos en `Ejemplos/Inicidencias/`:
+> Estado: **v0.4** (2026-11-22). Prueba de aceptación por turnos (§6.1); I-D12 resuelta: redondeo limitado al fin de turno (I-03). Confirmadas I-D01, I-D02, I-D03 y I-D05, el redondeo al minuto (I-03) y el manejo de datos sensibles. Análisis de los archivos en `Ejemplos/Incidencias/`:
 > - Origen 1: `Lertek Octubre - Conducción_Eficiente_(Grupo)_01-11-2026_16-35-19.xlsx`
 > - Origen 2: `Gorila Octubre Lista de alarmas_01_11_2026 16_38_43.xlsx`
 > - Proceso actual: `Proceso SQL Incidencias de conducción.sql`
@@ -185,7 +185,7 @@ El archivo de control mostrará el cuadre por paso, igual que los `PRINT` del sc
 
 ## 6. Prueba de aceptación
 
-Los cuatro archivos de `Ejemplos/Inicidencias/` son la **prueba de referencia**: procesar los dos orígenes debe dar exactamente las 115,354 filas de la salida, comparadas como conjunto de (Unidad, Incidencia, Fecha y hora), porque el orden de la salida actual es arbitrario.
+Los cuatro archivos de `Ejemplos/Incidencias/` son la **prueba de referencia**: procesar los dos orígenes debe dar exactamente las 115,354 filas de la salida, comparadas como conjunto de (Unidad, Incidencia, Fecha y hora), porque el orden de la salida actual es arbitrario.
 
 ### 6.1 Prueba por turnos
 

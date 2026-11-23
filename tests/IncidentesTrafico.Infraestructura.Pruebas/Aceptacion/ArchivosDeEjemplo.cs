@@ -10,17 +10,17 @@ internal static class ArchivosDeEjemplo
 {
     public static readonly string? Carpeta = Buscar();
 
-    public static string ViajesEntrada => Ruta("Nacional_Viajes _Grupo__2026-10-14_07-05.xlsx");
+    public static string ViajesEntrada => Ruta("Viajes", "Nacional_Viajes _Grupo__2026-10-14_07-05.xlsx");
 
-    public static string ViajesSalida => Ruta("Salida Viajes.xlsx");
+    public static string ViajesSalida => Ruta("Viajes", "Salida Viajes.xlsx");
 
     public static string Lertek =>
-        Ruta("Inicidencias", "Origines Incidencias", "Lertek Octubre - Conducción_Eficiente_(Grupo)_01-11-2026_16-35-19.xlsx");
+        Ruta("Incidencias", "Origines Incidencias", "Lertek Octubre - Conducción_Eficiente_(Grupo)_01-11-2026_16-35-19.xlsx");
 
     public static string Gorila =>
-        Ruta("Inicidencias", "Origines Incidencias", "Gorila Octubre Lista de alarmas_01_11_2026 16_38_43.xlsx");
+        Ruta("Incidencias", "Origines Incidencias", "Gorila Octubre Lista de alarmas_01_11_2026 16_38_43.xlsx");
 
-    public static string IncidenciasSalida => Ruta("Inicidencias", "Salida Incidencias", "Salida incidencias.xlsx");
+    public static string IncidenciasSalida => Ruta("Incidencias", "Salida Incidencias", "Salida incidencias.xlsx");
 
     public static bool ViajesDisponibles => Carpeta is not null && File.Exists(ViajesEntrada) && File.Exists(ViajesSalida);
 
@@ -65,8 +65,10 @@ internal static class ArchivosDeEjemplo
         return TimeSpan.FromSeconds(Math.Round(dias * 86400));
     }
 
-    /// <summary>Se exige un archivo conocido para no confundirla con otra carpeta llamada igual.</summary>
-    private static bool EsCarpetaDeDatos(string carpeta) => File.Exists(Path.Combine(carpeta, "Salida Viajes.xlsx"));
+    /// <summary>Se exige un archivo conocido (de cualquiera de los procesos) para no confundirla con otra carpeta llamada igual.</summary>
+    private static bool EsCarpetaDeDatos(string carpeta) =>
+        File.Exists(Path.Combine(carpeta, "Viajes", "Salida Viajes.xlsx")) ||
+        File.Exists(Path.Combine(carpeta, "Incidencias", "Salida Incidencias", "Salida incidencias.xlsx"));
 
     private static string Ruta(params string[] partes) =>
         Path.Combine([Carpeta ?? string.Empty, .. partes]);
@@ -99,7 +101,7 @@ public sealed class FactConEjemplosViajesAttribute : FactAttribute
     {
         if (!ArchivosDeEjemplo.ViajesDisponibles)
         {
-            Skip = "No están los Excel de ejemplo de Viajes (datos reales fuera de git).";
+            Skip = "No están los Excel de ejemplo de Viajes en Ejemplos/Viajes (datos reales fuera de git).";
         }
     }
 }
@@ -111,7 +113,7 @@ public sealed class FactConEjemplosIncidenciasAttribute : FactAttribute
     {
         if (!ArchivosDeEjemplo.IncidenciasDisponibles)
         {
-            Skip = "No están los Excel de ejemplo de Incidencias en Ejemplos/Inicidencias (datos reales fuera de git).";
+            Skip = "No están los Excel de ejemplo de Incidencias en Ejemplos/Incidencias (datos reales fuera de git).";
         }
     }
 }

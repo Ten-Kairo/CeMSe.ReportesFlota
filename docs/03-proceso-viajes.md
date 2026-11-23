@@ -1,6 +1,6 @@
 # Proceso "Viajes": análisis de entrada y salida
 
-> Estado: **v0.4** (2026-11-22). Procesamiento por turno separado (§8); encabezados de salida con los nombres originales (V-07). Análisis de los archivos en `Ejemplos/`:
+> Estado: **v0.4** (2026-11-22). Procesamiento por turno separado (§8); encabezados de salida con los nombres originales (V-07). Análisis de los archivos en `Ejemplos/Viajes/`:
 > - Entrada: `Nacional_Viajes _Grupo__2026-10-14_07-05.xlsx`
 > - Salida esperada: `Salida Viajes.xlsx`
 >
@@ -138,7 +138,7 @@ Con este análisis, el diseño del motor de reglas cambia en tres puntos:
 
 ## 7. Pruebas de aceptación
 
-Los dos archivos de `Ejemplos/` sirven como **prueba automática de referencia**: procesar la entrada debe dar exactamente las 1,641 filas de la salida, con los mismos valores. Las únicas diferencias admitidas son el orden (O-01), los formatos acordados en V-D08 y V-D09 y los encabezados, que serán los originales (V-07).
+Los dos archivos de `Ejemplos/Viajes/` sirven como **prueba automática de referencia**: procesar la entrada debe dar exactamente las 1,641 filas de la salida, con los mismos valores. Las únicas diferencias admitidas son el orden (O-01), los formatos acordados en V-D08 y V-D09 y los encabezados, que serán los originales (V-07).
 
 ---
 
@@ -156,7 +156,7 @@ El reporte de Viajes se genera **tres veces al día**, uno por turno. **Cada tur
 
 **Fecha operativa** (D-T01): es la fecha en que **empieza** el turno. El turno de noche del 13/10 23:00 al 14/10 06:59:59 es del **13/10**.
 
-El ejemplo de `Ejemplos/` es un **turno 3**: va de `13/10/2026 23:00:00` a `14/10/2026 06:59:59` y se generó el `14/10/2026 07:05`.
+El ejemplo de `Ejemplos/Viajes/` es un **turno 3**: va de `13/10/2026 23:00:00` a `14/10/2026 06:59:59` y se generó el `14/10/2026 07:05`.
 
 ### 8.2 Flujo de una ejecución
 

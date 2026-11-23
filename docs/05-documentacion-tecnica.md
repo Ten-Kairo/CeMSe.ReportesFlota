@@ -410,8 +410,8 @@ Registro de dependencias (`App.ConfigurarServicios`):
 | `AceptacionIncidenciasPruebas.Periodo_libre_…` | Sin turno, igual al SQL: 115,354 filas, 7,860 duplicados, 397 falsas alarmas y los conteos de cada paso |
 | `AceptacionIncidenciasPruebas.Por_turnos_…` | Dividido en 94 turnos: 115,354 filas, 7,860 duplicados, ningún registro fuera de su turno, e idéntico a la salida salvo en los minutos 06:59/07:00, 14:59/15:00 y 22:59/23:00 |
 
-- `ArchivosDeEjemplo` busca la carpeta `Ejemplos` hacia arriba desde la carpeta de las pruebas, o en la variable `INCIDENTES_EJEMPLOS`. La reconoce porque contiene `Salida Viajes.xlsx`.
-- `[FactConEjemplosViajes]` y `[FactConEjemplosIncidencias]` marcan la prueba como **omitida** si faltan sus archivos. Cada grupo se revisa por separado, así que faltar `Ejemplos/Inicidencias` no rompe las pruebas de Viajes. `Ejemplos/` está fuera de git porque contiene datos reales.
+- `ArchivosDeEjemplo` busca la carpeta `Ejemplos` hacia arriba desde la carpeta de las pruebas, o en la variable `INCIDENTES_EJEMPLOS`. La reconoce porque contiene `Viajes/Salida Viajes.xlsx` o `Incidencias/Salida Incidencias/Salida incidencias.xlsx`. Estructura: `Ejemplos/Viajes/` (entrada y salida de Viajes) y `Ejemplos/Incidencias/` (`Origines Incidencias/`, `Proceso SQL/`, `Salida Incidencias/`).
+- `[FactConEjemplosViajes]` y `[FactConEjemplosIncidencias]` marcan la prueba como **omitida** si faltan sus archivos. Cada grupo se revisa por separado, así que faltar `Ejemplos/Incidencias` no rompe las pruebas de Viajes. `Ejemplos/` está fuera de git porque contiene datos reales.
 
 ### 6.2 Prueba manual de punta a punta
 
@@ -521,3 +521,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-22 | Salidas en cualquier carpeta, incluida una de SharePoint sincronizada: `ProblemaParaEscribir`, `EscrituraSegura` y `EscrituraFallidaException` (§3.1, §3.2, §4.3) |
 | 2026-11-22 | Sin bloqueo por intentos fallidos: al quinto fallo seguido se registra `IntentosFallidosRepetidos` con el usuario escrito (§2.6, §3.3). Primer escritor del log de auditoría cifrado y encadenado, con cola local (§4.6) |
 | 2026-11-22 | Borrar `usuarios.sec` o `config.json` ya no abre el primer uso en una máquina con instalación previa: estado `FaltaArchivoUsuarios`, reinstalación confirmada y evento `ReinstalacionUsuarios` en el log anterior (§3.3, §4.5, §4.6, §5.1, §10) |
+| 2026-11-22 | Ejemplos reorganizados en `Ejemplos/Viajes/` y `Ejemplos/Incidencias/` (antes `Inicidencias`); `ArchivosDeEjemplo` usa las rutas nuevas (§6.1) |
