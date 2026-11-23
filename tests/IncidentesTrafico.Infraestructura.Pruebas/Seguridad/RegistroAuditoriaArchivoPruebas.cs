@@ -143,6 +143,27 @@ public sealed class RegistroAuditoriaArchivoPruebas : IDisposable
     }
 
     [Fact]
+    public void Mover_el_log_a_otra_carpeta_conserva_la_cadena_completa()
+    {
+        var registro = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado);
+        registro.Registrar(Evento("antes"));
+        var nueva = Directory.CreateDirectory(Path.Combine(_carpeta, "Auditoria SharePoint")).FullName;
+
+        Assert.Equal(_carpeta, registro.CarpetaActual());
+        Assert.False(registro.ExisteEn(nueva));
+        registro.MoverA(nueva);
+        _configuracion.Guardar(_configuracion.Cargar()! with { CarpetaAuditoria = nueva });
+        registro.Registrar(Evento("despues"));
+
+        Assert.False(File.Exists(RutaLog));
+        using var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!;
+        var lectura = new LectorAuditoriaArchivo(registro, _estado).Leer(llaves.PrivadaAuditoria!);
+        Assert.Equal(Path.Combine(nueva, RegistroAuditoriaArchivo.NombreArchivo), lectura.Ruta);
+        Assert.Equal(["antes", "despues"], lectura.Eventos.Select(e => e.Usuario));
+        Assert.Equal(0, lectura.ConProblemas);
+    }
+
+    [Fact]
     public void Sin_log_todavia_la_lectura_esta_vacia()
     {
         var registro = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado);

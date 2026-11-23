@@ -31,6 +31,9 @@ public static class AccionesAuditoria
     public const string UsuarioDesactivado = "UsuarioDesactivado";
     public const string UsuarioReactivado = "UsuarioReactivado";
     public const string ContrasenaCambiada = "ContrasenaCambiada";
+
+    /// <summary>El Administrador movió el log de auditoría a otra carpeta.</summary>
+    public const string CarpetaAuditoriaCambiada = "CarpetaAuditoriaCambiada";
 }
 
 /// <summary>Arma y registra eventos con la fecha y la máquina actuales.</summary>

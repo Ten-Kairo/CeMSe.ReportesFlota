@@ -35,13 +35,40 @@ public sealed partial class FilaUbicacion(UbicacionArchivos ubicacion, IServicio
 public sealed partial class ArchivosProgramaVistaModelo : FormularioVistaModelo
 {
     private readonly ConsultaUbicaciones _consulta;
+    private readonly CambioCarpetaAuditoria _cambioAuditoria;
     private readonly IServicioDialogos _dialogos;
 
-    public ArchivosProgramaVistaModelo(ConsultaUbicaciones consulta, IServicioDialogos dialogos)
+    public ArchivosProgramaVistaModelo(
+        ConsultaUbicaciones consulta, CambioCarpetaAuditoria cambioAuditoria, IServicioDialogos dialogos)
     {
         _consulta = consulta;
+        _cambioAuditoria = cambioAuditoria;
         _dialogos = dialogos;
         Recargar();
+    }
+
+    /// <summary>Mueve el log de auditoría a otra carpeta (por ejemplo, una de SharePoint solo para auditoría).</summary>
+    [RelayCommand]
+    private void CambiarCarpetaAuditoria()
+    {
+        if (_dialogos.SeleccionarCarpeta("Carpeta nueva para el log de auditoría") is not { } carpeta)
+        {
+            return;
+        }
+
+        if (!_dialogos.Confirmar("Carpeta de auditoría",
+                $"El log de auditoría se moverá completo a:{Environment.NewLine}{carpeta}{Environment.NewLine}{Environment.NewLine}" +
+                "El cambio quedará registrado en la auditoría. ¿Continuar?"))
+        {
+            return;
+        }
+
+        var resultado = _cambioAuditoria.Cambiar(carpeta);
+        Recargar();
+        if (Mostrar(resultado))
+        {
+            Mensaje = $"La auditoría ahora está en {carpeta}.";
+        }
     }
 
     public ObservableCollection<FilaUbicacion> Ubicaciones { get; } = [];
@@ -49,6 +76,7 @@ public sealed partial class ArchivosProgramaVistaModelo : FormularioVistaModelo
     [RelayCommand]
     private void Recargar()
     {
+        Limpiar();
         Ubicaciones.Clear();
         var resultado = _consulta.Listar();
         if (Mostrar(resultado))

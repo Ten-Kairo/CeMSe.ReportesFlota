@@ -123,6 +123,7 @@ public partial class App : Application
         servicios.AddSingleton<RegistroAuditoriaArchivo>();
         servicios.AddSingleton<IRegistroAuditoria>(p => p.GetRequiredService<RegistroAuditoriaArchivo>());
         servicios.AddSingleton<ILectorAuditoria, LectorAuditoriaArchivo>();
+        servicios.AddSingleton<IArchivoAuditoria>(p => p.GetRequiredService<RegistroAuditoriaArchivo>());
         servicios.AddSingleton<ILectorReporteViajes, LectorReporteViajes>();
         servicios.AddSingleton<ILectorReporteLertek, LectorReporteLertek>();
         servicios.AddSingleton<ILectorReporteGorila, LectorReporteGorila>();
@@ -149,6 +150,7 @@ public partial class App : Application
         servicios.AddTransient<HistorialTurnos>();
         servicios.AddTransient<ConsultaAuditoria>();
         servicios.AddTransient<ConsultaUbicaciones>();
+        servicios.AddTransient<CambioCarpetaAuditoria>();
 
         // Presentación
         servicios.AddSingleton<Navegador>();

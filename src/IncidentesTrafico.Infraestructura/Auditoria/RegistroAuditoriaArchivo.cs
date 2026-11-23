@@ -28,9 +28,28 @@ internal sealed record LineaLogDto(long Secuencia, string HashAnterior, SobreHib
 /// y el Administrador pueden leer) y queda encadenado al anterior para detectar borrados o cambios.
 /// </summary>
 public sealed class RegistroAuditoriaArchivo(
-    IConfiguracion configuracion, RepositorioUsuariosArchivo usuarios, EstadoLocal estadoLocal) : IRegistroAuditoria
+    IConfiguracion configuracion, RepositorioUsuariosArchivo usuarios, EstadoLocal estadoLocal) : IRegistroAuditoria, IArchivoAuditoria
 {
     public const string NombreArchivo = "auditoria.alog";
+
+    public string? CarpetaActual() => RutaLog() is { } ruta ? Path.GetDirectoryName(ruta) : null;
+
+    public bool ExisteEn(string carpeta) => File.Exists(Path.Combine(carpeta, NombreArchivo));
+
+    public void MoverA(string carpeta)
+    {
+        lock (_bloqueo)
+        {
+            if (RutaLog() is not { } origen || !File.Exists(origen))
+            {
+                return;
+            }
+
+            var destino = Path.Combine(carpeta, NombreArchivo);
+            // Entre unidades distintas File.Move copia y borra; si falla a mitad, el origen sigue intacto.
+            EscrituraSegura.Reintentar(() => File.Move(origen, destino));
+        }
+    }
 
     private readonly Lock _bloqueo = new();
 

@@ -128,8 +128,10 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
         <StackPanel Style="{StaticResource Botones}">
           <Button Content="Actualizar" Command="{Binding RecargarCommand}" />
+          <Button Content="Cambiar carpeta de auditoría…" Command="{Binding CambiarCarpetaAuditoriaCommand}" Margin="8,0,0,0" />
         </StackPanel>
       </StackPanel>
     </ScrollViewer>

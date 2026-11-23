@@ -347,6 +347,40 @@ public class ArchivosProgramaVistaModeloPruebas
 {
     private const string Clave = "Correcta-12345";
 
+    private sealed class SinLog : IArchivoAuditoria
+    {
+        public string? CarpetaActual() => @"C:\SharePoint";
+
+        public bool ExisteEn(string carpeta) => false;
+
+        public void MoverA(string carpeta)
+        {
+        }
+    }
+
+    private static CambioCarpetaAuditoria CambioAuditoria(Aplicacion app) => new(
+        new SinLog(), app.Escenario.Entorno, app.Escenario.Entorno, app.Escenario.Contexto,
+        app.Escenario.Auditoria, app.Escenario.Entorno, app.Escenario.Entorno);
+
+    [Fact]
+    public void Cambiar_la_carpeta_de_auditoria_pide_confirmacion()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.EntrarComo("admin", Clave);
+        var vm = new ArchivosProgramaVistaModelo(new ConsultaUbicaciones(new UbicacionesFalsas(), app.Escenario.Contexto), CambioAuditoria(app), app.Dialogos);
+        app.Dialogos.Carpeta = @"C:\SharePoint\Auditoria";
+
+        app.Dialogos.RespuestaConfirmar = false;
+        vm.CambiarCarpetaAuditoriaCommand.Execute(null);
+        Assert.Null(app.Escenario.Entorno.Configuracion!.CarpetaAuditoria);
+
+        app.Dialogos.RespuestaConfirmar = true;
+        vm.CambiarCarpetaAuditoriaCommand.Execute(null);
+        Assert.Equal(@"C:\SharePoint\Auditoria", app.Escenario.Entorno.Configuracion!.CarpetaAuditoria);
+        Assert.Contains("ahora está en", vm.Mensaje, StringComparison.Ordinal);
+    }
+
     private sealed class UbicacionesFalsas : IUbicacionesArchivos
     {
         public IReadOnlyList<UbicacionArchivos> Listar() =>
@@ -363,7 +397,7 @@ public class ArchivosProgramaVistaModeloPruebas
         var app = new Aplicacion();
         app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
         app.Escenario.EntrarComo("admin", Clave);
-        var vm = new ArchivosProgramaVistaModelo(new ConsultaUbicaciones(new UbicacionesFalsas(), app.Escenario.Contexto), app.Dialogos);
+        var vm = new ArchivosProgramaVistaModelo(new ConsultaUbicaciones(new UbicacionesFalsas(), app.Escenario.Contexto), CambioAuditoria(app), app.Dialogos);
 
         Assert.Equal(3, vm.Ubicaciones.Count);
         vm.Ubicaciones[0].AbrirCommand.Execute(null);
@@ -394,7 +428,7 @@ public class ArchivosProgramaVistaModeloPruebas
         app.Escenario.Repositorio.Agregar("otro", nivel, Clave);
         app.Escenario.EntrarComo("otro", Clave);
 
-        var vm = new ArchivosProgramaVistaModelo(new ConsultaUbicaciones(new UbicacionesFalsas(), app.Escenario.Contexto), app.Dialogos);
+        var vm = new ArchivosProgramaVistaModelo(new ConsultaUbicaciones(new UbicacionesFalsas(), app.Escenario.Contexto), CambioAuditoria(app), app.Dialogos);
 
         Assert.Empty(vm.Ubicaciones);
         Assert.True(vm.HayErrores);
