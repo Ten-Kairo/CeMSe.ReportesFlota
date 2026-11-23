@@ -529,7 +529,8 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | Tema | Referencia |
 |---|---|
 | Una reinstalación también borrando `%LOCALAPPDATA%\IncidentesTrafico` no deja aviso (se mitiga con permisos y versiones en SharePoint) | §4.6 |
-| Auditoría: exportar o depurar eventos de más de 6 meses (D-10). El cierre de sesión todavía no se registra | Plan §7, fase 2 |
+| **Retención de la auditoría (no prioritario; próximas fases de entrega).** Exportar y depurar los eventos de más de 6 meses (D-10), solo Administrador (`Permiso.DepurarAuditoria`, ya definido). A considerar al diseñarlo: borrar líneas rompe la cadena de hashes, así que la depuración debe dejar un evento de corte (por ejemplo `AuditoriaDepurada`, con la última secuencia y el hash eliminados) para que la pantalla siga mostrando la cadena como íntegra; la exportación debe quedar cifrada igual que el log | Plan §7, fase 2 |
+| Registrar el cierre de sesión (`CierreSesion`), hoy no se registra | Plan §7.1 |
 | Cierre de sesión por inactividad (15 min) | Plan §5.2 |
 | Índice de turnos procesados (advertir si se repite un turno) | docs/03 §8.3 |
 | `CarpetaAuditoria` en `config.json` (el campo existe, todavía sin uso) | Plan §7.2 |
@@ -553,3 +554,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-22 | Pantallas de proceso de Viajes e Incidencias (§5.1) y evento `TurnoProcesado` con `RegistroTrabajo` (§3.2). Subcarpeta de ejemplos renombrada a `Origenes Incidencias` (§6.1) |
 | 2026-11-22 | Pantalla de Auditoría: `ConsultaAuditoria` con `ILectorAuditoria` (§3.2), `LectorAuditoriaArchivo` y lectura tolerante a líneas alteradas (§4.6), `AuditoriaVistaModelo` (§5.1) y evento `AuditoriaConsultada` |
 | 2026-11-22 | Eventos de seguridad: inicio de sesión, máquina no autorizada o reautorizada, acceso con clave de recuperación, consulta de usuarios, alta, cambio de nivel, restablecimiento, desactivación y reactivación, y cambio de contraseña propia (§3.3, §10). `GestionUsuarios` y `GestionContrasena` reciben `IRegistroAuditoria` |
+| 2026-11-22 | §10: la retención de la auditoría (exportar y depurar más de 6 meses) queda como pendiente no prioritario para próximas fases, con notas de diseño; el cierre de sesión, como pendiente aparte |
