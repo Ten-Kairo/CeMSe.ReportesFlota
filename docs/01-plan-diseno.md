@@ -436,6 +436,12 @@ No se registra el contenido de las celdas. El detalle celda por celda queda en l
 
 Las fases 1 y 2 no dependen de los Excel, así que pueden avanzar mientras llegan los ejemplos.
 
+**Avance (2026-11-22).** Se adelantó el motor de reglas, porque con los ejemplos ya se puede verificar al 100%:
+- ✔ **Fase 0**: solución, proyectos, configuración común, instancia única y publicación portable (un `.exe` de unos 65 MB).
+- ✔ **Motor de Viajes e Incidencias** (fases 3, 4 y 6 sin pantallas): lectura de los reportes, reglas, validaciones por turno, salida `.xlsx` con Tabla de Excel y archivo de control. Las pruebas de aceptación reproducen las 1,641 filas de Viajes y las 115,354 de Incidencias.
+- Las reglas de Viajes e Incidencias están **en código** (proyecto Dominio), con una clase por regla y pruebas. El perfil en JSON firmado (§4) se deja para cuando aparezca un tercer proceso, si sigue haciendo falta editar reglas sin recompilar.
+- Siguen pendientes: seguridad (fase 1), auditoría (fase 2), índice de turnos procesados y las pantallas (fase 5).
+
 ---
 
 ## 9. Lo que necesito para avanzar
