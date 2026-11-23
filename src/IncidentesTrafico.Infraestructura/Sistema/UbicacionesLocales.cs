@@ -22,7 +22,8 @@ public sealed class UbicacionesLocales(
                 usuarios.CarpetaArchivoUsuarios()),
             Ubicacion("Auditoría", $"{RegistroAuditoriaArchivo.NombreArchivo}: el log cifrado.", carpetaLog),
             Ubicacion("Datos locales (%LOCALAPPDATA%)",
-                "Solo de esta máquina: huella anclada, instalación anclada, intentos fallidos, eventos de auditoría pendientes y preferencias.",
+                "Solo de esta máquina: huella anclada, instalación anclada, intentos fallidos, eventos de auditoría pendientes, " +
+                "preferencias y el log técnico de errores (carpeta logs).",
                 estadoLocal.Carpeta),
         ];
     }

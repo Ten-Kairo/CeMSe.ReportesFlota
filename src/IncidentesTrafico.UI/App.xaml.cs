@@ -42,11 +42,45 @@ public partial class App : Application
 
         base.OnStartup(e);
         _servicios = ConfigurarServicios();
+        CapturarErrores(_servicios.GetRequiredService<LogTecnico>());
         var ventana = new MainWindow { DataContext = _servicios.GetRequiredService<ShellVistaModelo>() };
         var flujo = _servicios.GetRequiredService<FlujoSesion>();
         flujo.IrAlInicio();
         VigilarInactividad(flujo, _servicios.GetRequiredService<ControlInactividad>());
         ventana.Show();
+    }
+
+    /// <summary>
+    /// Un error no previsto no cierra la aplicación sin explicación: se guarda en el log técnico y se avisa.
+    /// Los errores esperables (archivos, permisos, OneDrive) ya los manejan los casos de uso.
+    /// </summary>
+    private void CapturarErrores(LogTecnico log)
+    {
+        log.Depurar();
+        log.Informacion($"Inicio v{VersionAplicacion()} en {Environment.MachineName} (cuenta {Environment.UserName})");
+
+        DispatcherUnhandledException += (_, e) =>
+        {
+            log.Error("Error no controlado en la interfaz", e.Exception);
+            e.Handled = true; // la sesión y los datos siguen; el usuario puede reintentar
+            MessageBox.Show(
+                "Ocurrió un error inesperado. La operación no se completó, pero la aplicación sigue abierta." +
+                $"{Environment.NewLine}{Environment.NewLine}El detalle quedó en el log técnico:{Environment.NewLine}{log.Carpeta}" +
+                $"{Environment.NewLine}{Environment.NewLine}{e.Exception.Message}",
+                "IncidentesTrafico", MessageBoxButton.OK, MessageBoxImage.Error);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception ex)
+            {
+                log.Error("Error no controlado fatal", ex);
+            }
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            log.Error("Error en una tarea en segundo plano", e.Exception);
+            e.SetObserved();
+        };
     }
 
     /// <summary>Cada tecla o clic cuenta como actividad; cada 30 s se revisa si la sesión venció (docs/01 §5.2).</summary>
@@ -100,6 +134,7 @@ public partial class App : Application
         servicios.AddSingleton<IHuellaArchivos, HuellaArchivosSha256>();
         servicios.AddSingleton<IPreferencias, PreferenciasLocales>();
         servicios.AddSingleton<IUbicacionesArchivos, UbicacionesLocales>();
+        servicios.AddSingleton(p => new LogTecnico(p.GetRequiredService<EstadoLocal>()));
 
         // Aplicación
         servicios.AddSingleton<ContextoSesion>();

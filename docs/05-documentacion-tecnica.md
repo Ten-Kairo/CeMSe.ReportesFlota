@@ -350,6 +350,7 @@ Carpeta `%LOCALAPPDATA%\IncidentesTrafico`, que se puede escribir sin permisos d
 | `ancla-clave-firma.txt` | Huella de la clave de firma vista por primera vez en esta máquina. Si existe, hay `InstalacionPrevia` y `Inicializar` se niega salvo con `reemplazaInstalacionPrevia` |
 | `instalacion-anclada.json` | Ruta de `usuarios.sec`, clave pública de auditoría y ruta del log de la instalación verificada. Se actualiza al inicializar y al verificar el archivo; sirve para avisar de una reinstalación aunque falte `usuarios.sec` |
 | `preferencias.json` | Última carpeta de salida por proceso (`PreferenciasLocales : IPreferencias`). No es de seguridad |
+| `logs\tecnico-AAAA-MM.log` | Log técnico (`LogTecnico`): arranque y errores no controlados con tipo, mensaje, causa y pila. Un archivo por mes; al arrancar se borran los de más de 6 meses. Nunca contraseñas ni contenido de reportes. No es la auditoría |
 | `intentos.json` | Conteo de fallos seguidos por usuario (`RegistroIntentosLocal`, protegido con un `Lock` entre hilos) |
 | `auditoria-pendiente.jsonl` | Eventos ya cifrados que no se pudieron escribir en SharePoint; se agregan al log en el siguiente evento |
 
@@ -419,7 +420,7 @@ El menú muestra "Viajes" e "Incidencias" a todo nivel con `Permiso.ProcesarArch
 | Archivo | Responsabilidad |
 |---|---|
 | `App.xaml` | Une `Recursos/Estilos.xaml` y los diccionarios de vistas |
-| `App.xaml.cs` | **Instancia única** con el mutex `Local\IncidentesTrafico.InstanciaUnica`; registro de servicios (DI); `FlujoSesion.IrAlInicio()`. **Inactividad**: `InputManager.PreProcessInput` avisa a `ControlInactividad` con cada tecla, clic o rueda del ratón, y un `DispatcherTimer` de 30 s llama a `FlujoSesion.RevisarInactividad()`. Al salir, `FlujoSesion.AlSalir()` registra el cierre y borra las claves de memoria |
+| `App.xaml.cs` | **Instancia única** con el mutex `Local\IncidentesTrafico.InstanciaUnica`; registro de servicios (DI); **errores no previstos**: `DispatcherUnhandledException` se guarda en el log técnico, se marca como manejado y se avisa con la ruta del log (la app sigue abierta); `AppDomain.UnhandledException` y `TaskScheduler.UnobservedTaskException` también van al log; `FlujoSesion.IrAlInicio()`. **Inactividad**: `InputManager.PreProcessInput` avisa a `ControlInactividad` con cada tecla, clic o rueda del ratón, y un `DispatcherTimer` de 30 s llama a `FlujoSesion.RevisarInactividad()`. Al salir, `FlujoSesion.AlSalir()` registra el cierre y borra las claves de memoria |
 | `Vistas/AccesoVistas.xaml` (inicio de sesión) | Muestra `Mensaje` arriba del formulario, por ejemplo el aviso de cierre por inactividad |
 | `MainWindow.xaml` | Barra de estado (usuario, máquina y versión) y un `ContentControl` enlazado a `VistaModeloActual` |
 | `Vistas/AccesoVistas.xaml` | `DataTemplate` de primer uso, clave de recuperación, archivo inválido, inicio de sesión, recuperación, cambio de contraseña y reautorización |
@@ -550,7 +551,6 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | Bloqueo `.lock` para dos administradores que editen a la vez | R-17. Hoy se detecta el conflicto por versión y se pide repetir |
 | Columna "Último acceso" en Usuarios (docs/01 §5.5, sale del log de auditoría). No se hizo todavía: descifrar todo el log en cada recarga sería lento con meses de eventos; conviene resolverla junto con la retención | Plan §5.5 |
 | Lector `.csv` | D-03, D-31 |
-| Log técnico (Serilog) | Plan §2 |
 
 ---
 
@@ -572,3 +572,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-23 | Índice de turnos procesados (`HistorialTurnos`, `IndiceTurnosArchivo`, `HuellaArchivosSha256`): aviso y confirmación antes de repetir un turno o un reporte, auditado como `Repetido`. La pantalla de proceso recuerda la última carpeta de salida (`PreferenciasLocales`) (§3.2, §4.3, §4.5, §5.1, §10) |
 | 2026-11-23 | Usuarios: búsqueda, "Mostrar inactivos", resumen, texto de la selección y botón "Desactivar"/"Reactivar" según el estado real (antes un usuario activo con contraseña temporal se trataba como inactivo). Nueva pantalla "Archivos del programa" (solo Administrador, `Permiso.VerArchivosDelPrograma`) para abrir cada carpeta (§2.6, §3.3, §4.3, §5.1, §10) |
 | 2026-11-23 | Auditoría: un evento que no se puede descifrar con la clave actual (instalación anterior) ya no se presenta como alteración. `EventoLeido.Legible`, `LecturaAuditoria.NoLegibles` y nuevo mensaje en la pantalla (§3.2, §4.6, §5.1). Hallado en la prueba manual de punta a punta |
+| 2026-11-23 | Log técnico propio (`LogTecnico`, sin Serilog: no agrega dependencias) en `%LOCALAPPDATA%\IncidentesTrafico\logs`, con retención de 6 meses, y captura global de errores no previstos en la UI (§4.5, §5.2, §10) |
