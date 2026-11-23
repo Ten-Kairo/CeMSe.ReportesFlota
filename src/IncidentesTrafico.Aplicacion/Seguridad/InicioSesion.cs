@@ -93,7 +93,7 @@ public sealed class InicioSesion(
             repositorio.Aplicar(archivo, llavesRecuperadas,
                 new CrearUsuario(AutorRecuperacion, administrador, solicitud.Contrasena, DebeCambiarContrasena: false));
         }
-        catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException)
+        catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException or EscrituraFallidaException)
         {
             return ResultadoInicioSesion.Fallido(ex.Message);
         }

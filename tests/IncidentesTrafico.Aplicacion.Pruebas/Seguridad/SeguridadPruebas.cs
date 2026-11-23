@@ -354,6 +354,21 @@ public class ConfiguracionInicialPruebas
     }
 
     [Fact]
+    public void Una_carpeta_sin_permiso_de_escritura_se_rechaza_antes_de_guardar_nada()
+    {
+        var escenario = new Escenario();
+        escenario.Entorno.Configuracion = null;
+        escenario.Entorno.ProblemaCarpeta = "No se puede escribir en la carpeta.";
+
+        var resultado = escenario.ConfiguracionInicial.CrearPrimerAdministrador(
+            new SolicitudPrimerAdministrador(@"C:\SharePoint\SoloLectura", "admin", "Administrador", "Admin-2026-xyz", "Admin-2026-xyz"));
+
+        Assert.False(resultado.Exitoso);
+        Assert.Contains("No se puede escribir en la carpeta.", resultado.Errores);
+        Assert.Null(escenario.Entorno.Configuracion);
+    }
+
+    [Fact]
     public void No_se_puede_volver_a_crear_si_ya_existe_el_archivo()
     {
         var escenario = new Escenario();

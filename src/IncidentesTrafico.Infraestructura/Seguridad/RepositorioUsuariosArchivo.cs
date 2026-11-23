@@ -4,6 +4,7 @@ using System.Text.Json;
 using IncidentesTrafico.Aplicacion.Puertos;
 using IncidentesTrafico.Aplicacion.Seguridad;
 using IncidentesTrafico.Dominio.Seguridad;
+using IncidentesTrafico.Infraestructura.Sistema;
 
 namespace IncidentesTrafico.Infraestructura.Seguridad;
 
@@ -490,21 +491,8 @@ public sealed class RepositorioUsuariosArchivo(
         }
 
         var exterior = new ExteriorDto(Formato, VersionFormato, Cripto.Sellar(ClaveOfuscacion, Json.Bytes(archivo)));
-        var carpeta = Path.GetDirectoryName(Path.GetFullPath(ruta)) ?? ".";
-        Directory.CreateDirectory(carpeta);
-        var temporal = Path.Combine(carpeta, $"~{Guid.NewGuid():N}.tmp");
-        try
-        {
-            File.WriteAllBytes(temporal, Json.Bytes(exterior));
-            File.Move(temporal, ruta, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporal))
-            {
-                File.Delete(temporal);
-            }
-        }
+        var bytes = Json.Bytes(exterior);
+        EscrituraSegura.Reemplazar(ruta, temporal => File.WriteAllBytes(temporal, bytes), ".tmp");
     }
 
     private string? RutaConfigurada() => configuracion.Cargar()?.RutaArchivoUsuarios;

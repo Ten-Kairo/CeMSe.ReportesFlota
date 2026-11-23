@@ -20,6 +20,13 @@ public sealed class ProcesarTurnoViajes(
     {
         ArgumentNullException.ThrowIfNull(solicitud);
 
+        var problemasCarpeta = new List<string>();
+        ValidadorTurno.ValidarCarpetaSalida(sistemaArchivos, solicitud.CarpetaSalida, problemasCarpeta);
+        if (problemasCarpeta.Count > 0)
+        {
+            return ResultadoProcesoTurno.Fallido(null, problemasCarpeta);
+        }
+
         ReporteViajes reporte;
         try
         {
@@ -46,8 +53,15 @@ public sealed class ProcesarTurnoViajes(
         }
 
         var resultado = ProcesadorViajes.Procesar(reporte.Filas, turno);
-        escritorSalida.Escribir(rutaSalida, resultado.Registros);
-        escritorControl.Escribir(rutaControl, CrearResumen(turno, reporte.Metadatos, resultado));
+        try
+        {
+            escritorSalida.Escribir(rutaSalida, resultado.Registros);
+            escritorControl.Escribir(rutaControl, CrearResumen(turno, reporte.Metadatos, resultado));
+        }
+        catch (EscrituraFallidaException ex)
+        {
+            return ResultadoProcesoTurno.Fallido(turno, [ex.Message]);
+        }
 
         return new ResultadoProcesoTurno(
             true, turno, rutaSalida, rutaControl, resultado.Registros.Count, resultado.Errores.Count, [],

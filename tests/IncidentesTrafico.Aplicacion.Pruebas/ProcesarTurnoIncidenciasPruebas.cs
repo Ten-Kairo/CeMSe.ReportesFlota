@@ -72,5 +72,7 @@ public class ProcesarTurnoIncidenciasPruebas
         ReporteGorila ILectorReporteGorila.Leer(string ruta) => new(gorila);
 
         public bool Existe(string ruta) => false;
+
+        public string? ProblemaParaEscribir(string carpeta) => null;
     }
 }

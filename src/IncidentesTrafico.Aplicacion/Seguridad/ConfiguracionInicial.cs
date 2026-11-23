@@ -15,7 +15,8 @@ public sealed class ConfiguracionInicial(
     IConfiguracion configuracion,
     IRepositorioUsuarios repositorio,
     IEquipo equipo,
-    IReloj reloj)
+    IReloj reloj,
+    ISistemaArchivos sistemaArchivos)
 {
     public const string NombreArchivoUsuarios = "usuarios.sec";
     private const string AutorInicial = "(configuración inicial)";
@@ -50,9 +51,16 @@ public sealed class ConfiguracionInicial(
         var errores = ValidacionesUsuario.ValidarAlta(
             solicitud.NombreUsuario, solicitud.NombreCompleto, solicitud.Contrasena, solicitud.Confirmacion);
         var configuracionActual = configuracion.Cargar();
-        if (configuracionActual is null && string.IsNullOrWhiteSpace(solicitud.CarpetaArchivoUsuarios))
+        if (configuracionActual is null)
         {
-            errores.Add("Elige la carpeta de SharePoint donde se guardará el archivo de usuarios.");
+            if (string.IsNullOrWhiteSpace(solicitud.CarpetaArchivoUsuarios))
+            {
+                errores.Add("Elige la carpeta de SharePoint donde se guardará el archivo de usuarios.");
+            }
+            else if (sistemaArchivos.ProblemaParaEscribir(solicitud.CarpetaArchivoUsuarios) is { } problema)
+            {
+                errores.Add(problema);
+            }
         }
 
         if (errores.Count > 0)
@@ -81,8 +89,14 @@ public sealed class ConfiguracionInicial(
             reloj.Ahora,
             AutorInicial);
 
-        var clave = repositorio.Inicializar(administrador, solicitud.Contrasena, equipo.NombreMaquina);
-        return Resultado.Con(clave);
+        try
+        {
+            return Resultado.Con(repositorio.Inicializar(administrador, solicitud.Contrasena, equipo.NombreMaquina));
+        }
+        catch (Exception ex) when (ex is EscrituraFallidaException or ArchivoUsuariosInvalidoException)
+        {
+            return Resultado.Fallido<ClaveRecuperacion>(ex.Message);
+        }
     }
 }
 

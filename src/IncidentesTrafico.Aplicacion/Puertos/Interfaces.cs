@@ -45,4 +45,10 @@ public interface IReloj
 public interface ISistemaArchivos
 {
     bool Existe(string ruta);
+
+    /// <summary>
+    /// Comprueba que se pueda escribir en la carpeta: local, de red o sincronizada de SharePoint/OneDrive.
+    /// Devuelve null si se puede, o un mensaje para el usuario si no.
+    /// </summary>
+    string? ProblemaParaEscribir(string carpeta);
 }

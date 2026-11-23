@@ -109,7 +109,7 @@ internal sealed class IntentosEnMemoria : IRegistroIntentos
     public void Guardar(string nombreUsuario, IntentosInicioSesion intentos) => _intentos[nombreUsuario] = intentos;
 }
 
-internal sealed class EntornoFalso : IEquipo, IReloj, IConfiguracion
+internal sealed class EntornoFalso : IEquipo, IReloj, IConfiguracion, ISistemaArchivos
 {
     public string NombreMaquina { get; set; } = "PC-OPER-03";
 
@@ -120,6 +120,12 @@ internal sealed class EntornoFalso : IEquipo, IReloj, IConfiguracion
     public ConfiguracionAplicacion? Cargar() => Configuracion;
 
     public void Guardar(ConfiguracionAplicacion configuracion) => Configuracion = configuracion;
+
+    public string? ProblemaCarpeta { get; set; }
+
+    public bool Existe(string ruta) => false;
+
+    public string? ProblemaParaEscribir(string carpeta) => ProblemaCarpeta;
 }
 
 /// <summary>Arma los casos de uso con los mismos dobles.</summary>
@@ -141,7 +147,7 @@ internal sealed class Escenario
 
     public GestionContrasena Contrasena => new(Repositorio, Contexto);
 
-    public ConfiguracionInicial ConfiguracionInicial => new(Entorno, Repositorio, Entorno, Entorno);
+    public ConfiguracionInicial ConfiguracionInicial => new(Entorno, Repositorio, Entorno, Entorno, Entorno);
 
     public void EntrarComo(string nombre, string contrasena) =>
         Assert.True(InicioSesion.Iniciar(nombre, contrasena).Exitoso);

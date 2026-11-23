@@ -154,7 +154,7 @@ El parámetro `turno` cambia dos cosas:
 | `IEscritorSalidaViajes` / `IEscritorSalidaIncidencias` | `EscritorSalida*` | Escriben la salida de datos |
 | `IEscritorArchivoControl` | `EscritorArchivoControl` | Escribe `ResumenControl` |
 | `IReloj` | `RelojSistema` | `Ahora`, para validar que el turno ya terminó |
-| `ISistemaArchivos` | `SistemaArchivosLocal` | `Existe(ruta)`, para no reemplazar salidas sin confirmar |
+| `ISistemaArchivos` | `SistemaArchivosLocal` | `Existe(ruta)`, para no reemplazar salidas sin confirmar; `ProblemaParaEscribir(carpeta)`: null si se puede escribir, o un mensaje para el usuario |
 
 `MetadatosReporte` contiene los datos de la hoja `Estadísticas`: informe, grupo, comienzo y fin del intervalo.
 
@@ -163,6 +163,7 @@ El parámetro `turno` cambia dos cosas:
 `ProcesarTurnoViajes.Ejecutar(SolicitudProcesoViajes)` y `ProcesarTurnoIncidencias.Ejecutar(SolicitudProcesoIncidencias)` siguen el mismo esquema:
 
 ```
+0. ValidarCarpetaSalida       ── carpeta inexistente, dirección web o sin permiso → Fallido (antes de leer nada)
 1. Leer archivo(s)            ── ArchivoEntradaInvalidoException → Fallido(mensaje)
 2. ValidadorTurno.IdentificarTurno(metadatos)
      · sin intervalo                       → Fallido
@@ -172,7 +173,7 @@ El parámetro `turno` cambia dos cosas:
    ValidadorTurno.ValidarSalidas           → Fallido si ya existen y ReemplazarExistente = false
 4. Procesador del dominio (con el turno)
    [Incidencias] si ninguna alarma de Gorila cae en el turno → Fallido ("otro periodo")
-5. Escribir salida y archivo de control
+5. Escribir salida y archivo de control  ── EscrituraFallidaException → Fallido(mensaje)
 6. ResultadoProcesoTurno exitoso + Avisos (cuadre que no cuadra, filas excluidas, advertencias)
 ```
 
@@ -237,7 +238,7 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 |---|---|
 | `FormatosSalida` | Fecha `dd/mm/yyyy hh:mm` (V-D08), duración `[h]:mm:ss` (V-D09) |
 | `HojaDeDatos` | Encabezados en la fila 1, datos desde la 2 y **Tabla de Excel** con nombre fijo. Sin registros, solo deja los encabezados |
-| `GuardadoAtomico` | Guarda en `~<guid>.xlsx` en la misma carpeta y luego `File.Move(..., overwrite: true)`. Si algo falla, borra el temporal |
+| `GuardadoAtomico` | Guarda el libro con `EscrituraSegura` (§4.3) |
 | `EscritorSalidaViajes` | Hoja `Viajes`, tabla `tblViajes`, 7 columnas originales |
 | `EscritorSalidaIncidencias` | Hoja `Incidencias`, tabla `tblIncidencias`, 3 columnas |
 | `EscritorArchivoControl` | Hojas `Resumen` (Concepto, Valor), `Errores` y `Advertencias` (Origen, Fila, Columna, Valor, Motivo) |
@@ -247,7 +248,8 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 | Clase | Responsabilidad |
 |---|---|
 | `RelojSistema` | Hora local |
-| `SistemaArchivosLocal` | `File.Exists` |
+| `SistemaArchivosLocal` | `File.Exists` y `ProblemaParaEscribir`. Rechaza direcciones `http(s)://` de SharePoint y explica cómo usar la carpeta sincronizada; revisa que la carpeta exista y crea y borra un archivo de prueba `~$….tmp` para confirmar el permiso de escritura |
+| `EscrituraSegura` | La usan **todas** las escrituras: salidas, control y `usuarios.sec`. Escribe un temporal `~$<guid>` en la misma carpeta (OneDrive no sincroniza ese prefijo) y luego hace `File.Move`, que es atómico. Si OneDrive o el antivirus bloquean el archivo un instante, reintenta hasta 6 veces con espera creciente. Si aun así falla, borra el temporal y lanza `EscrituraFallidaException` con un mensaje para el usuario. El log de auditoría reintenta igual al abrir su archivo |
 | `EquipoLocal` | Nombre de la máquina |
 | `ConfiguracionArchivo` | Lee y escribe `config.json` junto al ejecutable (`RutaArchivoUsuarios`, `CarpetaAuditoria`). Si falta o está dañado, devuelve `null` y la app abre el asistente |
 
@@ -393,7 +395,7 @@ Registro de dependencias (`App.ConfigurarServicios`):
 |---|---|
 | `Dominio.Pruebas` | `TurnoPruebas` (turnos, intervalos, nombres de salida), `ConversionPruebas` (fechas, redondeos, duraciones, números, sanitizado), `ProcesadorViajesPruebas`, `ProcesadorIncidenciasPruebas` (normalización, duplicados sin tipo, orden duplicados → falsas alarmas, etiqueta exacta, redondeo con y sin turno, exclusión fuera de turno, orden, cuadre), `SeguridadPruebas` (matriz de permisos, claves por nivel, políticas, límite de intentos) |
 | `Aplicacion.Pruebas` | Procesos por turno con dobles (camino exitoso, intervalo que no es turno, turno sin terminar, salida existente, archivo ilegible, Gorila de otro turno). `Seguridad/`, con un repositorio en memoria (`Dobles.cs`): inicio de sesión (mensaje único, inactivo, registro al quinto fallo con el usuario escrito, sin bloqueo, conteo que reinicia, usuario inexistente, máquina no autorizada, contraseña temporal, recuperación), usuarios (Auditor solo lista, Operador sin lista, alta, nombres únicos, política, no modificarse a sí mismo), contraseña propia y configuración inicial |
-| `Infraestructura.Pruebas` | `EscritoresSalidaPruebas`, `Seguridad/RepositorioUsuariosArchivoPruebas` con **criptografía real** (1 000 iteraciones): archivo ilegible a simple vista, claves por nivel, cambio de contraseña sin clave de firma, subir y bajar de nivel, restablecer, desactivar, autorizar máquina, archivo alterado, archivo reemplazado por otro firmado con otra clave, credencial copiada de otra cuenta, estructura editada, conflicto de versión, recuperación. `Seguridad/RegistroAuditoriaArchivoPruebas` (eventos cifrados y encadenados, línea borrada detectada, cola local cuando no hay acceso), `Seguridad/EstadoLocalPruebas` y `Aceptacion/` |
+| `Infraestructura.Pruebas` | `EscritoresSalidaPruebas`, `CarpetasDeSalidaPruebas` (carpeta válida sin rastro, dirección web rechazada, carpeta inexistente, nombres al estilo SharePoint y ruta de más de 260 caracteres, bloqueo momentáneo que se reintenta, bloqueo permanente con mensaje y sin temporales), `Seguridad/RepositorioUsuariosArchivoPruebas` con **criptografía real** (1 000 iteraciones): archivo ilegible a simple vista, claves por nivel, cambio de contraseña sin clave de firma, subir y bajar de nivel, restablecer, desactivar, autorizar máquina, archivo alterado, archivo reemplazado por otro firmado con otra clave, credencial copiada de otra cuenta, estructura editada, conflicto de versión, recuperación. `Seguridad/RegistroAuditoriaArchivoPruebas` (eventos cifrados y encadenados, línea borrada detectada, cola local cuando no hay acceso), `Seguridad/EstadoLocalPruebas` y `Aceptacion/` |
 | `Presentacion.Pruebas` | `ShellVistaModeloPruebas`, `FlujoAccesoPruebas` (asistente → clave → inicio de sesión, errores del asistente, menú por nivel, credenciales incorrectas, cambio obligatorio, reautorización, cerrar sesión) y `UsuariosVistaModeloPruebas`. Reutiliza `Dobles.cs` de Aplicación mediante un `<Compile Include … Link>` |
 
 ### 6.1 Pruebas de aceptación — `tests/IncidentesTrafico.Infraestructura.Pruebas/Aceptacion/`
@@ -511,4 +513,5 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 |---|---|
 | 2026-11-22 | Primera versión: base de la solución y motor de Viajes e Incidencias |
 | 2026-11-22 | Fase 1 de seguridad: dominio (§2.6), casos de uso (§3.3), archivo de usuarios y criptografía (§4.4), estado local (§4.5), navegación y pantallas de acceso y usuarios (§5), pruebas (§6) y decisiones (§9). Las pruebas de aceptación se omiten por grupo si faltan sus archivos |
+| 2026-11-22 | Salidas en cualquier carpeta, incluida una de SharePoint sincronizada: `ProblemaParaEscribir`, `EscrituraSegura` y `EscrituraFallidaException` (§3.1, §3.2, §4.3) |
 | 2026-11-22 | Sin bloqueo por intentos fallidos: al quinto fallo seguido se registra `IntentosFallidosRepetidos` con el usuario escrito (§2.6, §3.3). Primer escritor del log de auditoría cifrado y encadenado, con cola local (§4.6) |

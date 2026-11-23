@@ -32,6 +32,15 @@ internal static class ValidadorTurno
         return turno;
     }
 
+    /// <summary>La carpeta de salida debe aceptar escritura (se comprueba antes de leer y procesar nada).</summary>
+    public static void ValidarCarpetaSalida(ISistemaArchivos sistemaArchivos, string carpeta, List<string> errores)
+    {
+        if (sistemaArchivos.ProblemaParaEscribir(carpeta) is { } problema)
+        {
+            errores.Add(problema);
+        }
+    }
+
     public static void ValidarSalidas(
         ISistemaArchivos sistemaArchivos, bool reemplazarExistente, List<string> errores, params string[] rutas)
     {

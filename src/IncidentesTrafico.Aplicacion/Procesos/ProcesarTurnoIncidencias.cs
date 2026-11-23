@@ -21,6 +21,13 @@ public sealed class ProcesarTurnoIncidencias(
     {
         ArgumentNullException.ThrowIfNull(solicitud);
 
+        var problemasCarpeta = new List<string>();
+        ValidadorTurno.ValidarCarpetaSalida(sistemaArchivos, solicitud.CarpetaSalida, problemasCarpeta);
+        if (problemasCarpeta.Count > 0)
+        {
+            return ResultadoProcesoTurno.Fallido(null, problemasCarpeta);
+        }
+
         ReporteLertek lertek;
         ReporteGorila gorila;
         try
@@ -55,8 +62,15 @@ public sealed class ProcesarTurnoIncidencias(
                 [$"Ninguna alarma de Gorila cae dentro del turno {turno}: el archivo de Gorila es de otro periodo."]);
         }
 
-        escritorSalida.Escribir(rutaSalida, resultado.Registros);
-        escritorControl.Escribir(rutaControl, CrearResumen(turno, lertek.Metadatos, resultado));
+        try
+        {
+            escritorSalida.Escribir(rutaSalida, resultado.Registros);
+            escritorControl.Escribir(rutaControl, CrearResumen(turno, lertek.Metadatos, resultado));
+        }
+        catch (EscrituraFallidaException ex)
+        {
+            return ResultadoProcesoTurno.Fallido(turno, [ex.Message]);
+        }
 
         return new ResultadoProcesoTurno(
             true, turno, rutaSalida, rutaControl, resultado.Registros.Count, resultado.Errores.Count, [],

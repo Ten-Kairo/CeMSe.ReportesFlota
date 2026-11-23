@@ -185,6 +185,7 @@ Validaciones según el proceso:
 | Nombre del archivo | **`<Proceso> T<turno> <fecha y hora>.xlsx`**, donde la fecha y hora son las del **inicio del turno**: `yyyy-MM-dd HHmm`, sin `:` porque Windows no lo permite en nombres de archivo |
 | Ejemplos | `Viajes T1 2026-10-13 0700.xlsx` · `Viajes T2 2026-10-13 1500.xlsx` · `Incidencias T3 2026-10-13 2300.xlsx` (turno de noche del 13/10) |
 | Archivo de control | Mismo nombre con el sufijo ` control`: `Viajes T3 2026-10-13 2300 control.xlsx` |
+| Carpeta de salida | **Cualquier carpeta**: local, de red (`\\servidor\carpeta`) o de SharePoint **sincronizada por OneDrive**. Antes de procesar se comprueba que exista y que se pueda escribir. Una dirección web (`https://…sharepoint.com/…`) se rechaza y se explica cómo sincronizarla, porque la app no se conecta a SharePoint directamente (D-05) |
 | Encabezados | **Los mismos nombres que en el archivo original.** Si no es posible (por ejemplo, un proceso que une orígenes con nombres distintos), el nombre se define con el usuario en el momento en que surge la duda y se fija en el perfil de reglas |
 
 Los archivos originales **nunca se modifican**. La salida se escribe primero a un temporal y luego se renombra, para no dejar archivos a medias en SharePoint.

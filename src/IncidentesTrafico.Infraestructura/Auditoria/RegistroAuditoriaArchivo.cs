@@ -4,6 +4,7 @@ using System.Text.Json;
 using IncidentesTrafico.Aplicacion.Auditoria;
 using IncidentesTrafico.Aplicacion.Seguridad;
 using IncidentesTrafico.Infraestructura.Seguridad;
+using IncidentesTrafico.Infraestructura.Sistema;
 
 namespace IncidentesTrafico.Infraestructura.Auditoria;
 
@@ -58,7 +59,8 @@ public sealed class RegistroAuditoriaArchivo(
                     throw new DirectoryNotFoundException("No hay carpeta de auditoría configurada.");
                 }
 
-                Agregar(ruta, [.. estadoLocal.LeerPendientes(), sobre]);
+                IReadOnlyList<string> sobres = [.. estadoLocal.LeerPendientes(), sobre];
+                EscrituraSegura.Reintentar(() => Agregar(ruta, sobres));
                 estadoLocal.BorrarPendientes();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

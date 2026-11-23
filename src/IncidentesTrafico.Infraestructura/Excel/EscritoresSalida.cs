@@ -4,6 +4,7 @@ using IncidentesTrafico.Aplicacion.Puertos;
 using IncidentesTrafico.Dominio.Comun;
 using IncidentesTrafico.Dominio.Incidencias;
 using IncidentesTrafico.Dominio.Viajes;
+using IncidentesTrafico.Infraestructura.Sistema;
 
 namespace IncidentesTrafico.Infraestructura.Excel;
 
@@ -14,30 +15,11 @@ internal static class FormatosSalida
     public const string Duracion = "[h]:mm:ss";
 }
 
-/// <summary>
-/// Escribe primero a un temporal en la misma carpeta y después lo renombra,
-/// para no dejar archivos a medias en SharePoint/OneDrive.
-/// </summary>
+/// <summary>Guarda el libro con <see cref="EscrituraSegura"/>: sirve igual para carpetas locales, de red o de SharePoint.</summary>
 internal static class GuardadoAtomico
 {
-    public static void Guardar(XLWorkbook libro, string ruta)
-    {
-        var carpeta = Path.GetDirectoryName(Path.GetFullPath(ruta)) ?? ".";
-        Directory.CreateDirectory(carpeta);
-        var temporal = Path.Combine(carpeta, $"~{Guid.NewGuid():N}.xlsx");
-        try
-        {
-            libro.SaveAs(temporal);
-            File.Move(temporal, ruta, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporal))
-            {
-                File.Delete(temporal);
-            }
-        }
-    }
+    public static void Guardar(XLWorkbook libro, string ruta) =>
+        EscrituraSegura.Reemplazar(ruta, libro.SaveAs, ".xlsx");
 }
 
 /// <summary>Una hoja con encabezados en la fila 1 y los datos dentro de una Tabla de Excel con nombre fijo.</summary>

@@ -113,7 +113,7 @@ public sealed class GestionUsuarios(IRepositorioUsuarios repositorio, ContextoSe
             repositorio.Aplicar(archivo, sesion.Llaves, cambio(sesion.Usuario.NombreUsuario));
             return ResultadoOperacion.Correcto;
         }
-        catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException)
+        catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException or EscrituraFallidaException)
         {
             return ResultadoOperacion.Fallido(ex.Message);
         }
@@ -166,7 +166,7 @@ public sealed class GestionContrasena(IRepositorioUsuarios repositorio, Contexto
             repositorio.CambiarContrasenaPropia(archivo, llaves, nueva);
             return ResultadoOperacion.Correcto;
         }
-        catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException)
+        catch (Exception ex) when (ex is ArchivoUsuariosInvalidoException or ConflictoArchivoUsuariosException or EscrituraFallidaException)
         {
             return ResultadoOperacion.Fallido(ex.Message);
         }

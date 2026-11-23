@@ -74,6 +74,19 @@ public class ProcesarTurnoViajesPruebas
     }
 
     [Fact]
+    public void Carpeta_de_salida_sin_permiso_bloquea_antes_de_leer_el_reporte()
+    {
+        var dobles = new Dobles(TurnoNoche, DespuesDelTurno) { ProblemaCarpeta = "No se puede escribir en la carpeta." };
+
+        var resultado = dobles.Caso().Ejecutar(new SolicitudProcesoViajes("entrada.xlsx", Carpeta, false));
+
+        Assert.False(resultado.Exitoso);
+        Assert.Equal("No se puede escribir en la carpeta.", Assert.Single(resultado.ErroresBloqueantes));
+        Assert.False(dobles.Leido);
+        Assert.Null(dobles.Salida.Registros);
+    }
+
+    [Fact]
     public void Archivo_ilegible_se_informa_sin_excepcion()
     {
         var dobles = new Dobles(TurnoNoche, DespuesDelTurno) { ErrorLectura = "No se encontró el archivo \"x.xlsx\"." };
@@ -89,6 +102,12 @@ public class ProcesarTurnoViajesPruebas
     {
         public string? ErrorLectura { get; init; }
 
+        public string? ProblemaCarpeta { get; init; }
+
+        public bool Leido { get; private set; }
+
+        public string? ProblemaParaEscribir(string carpeta) => ProblemaCarpeta;
+
         public EscritorFalso Salida { get; } = new();
 
         public EscritorControlFalso Control { get; } = new();
@@ -97,9 +116,13 @@ public class ProcesarTurnoViajesPruebas
 
         public ProcesarTurnoViajes Caso() => new(this, Salida, Control, this, this);
 
-        public ReporteViajes Leer(string ruta) => ErrorLectura is null
-            ? new ReporteViajes(metadatos, Filas)
-            : throw new ArchivoEntradaInvalidoException(ErrorLectura);
+        public ReporteViajes Leer(string ruta)
+        {
+            Leido = true;
+            return ErrorLectura is null
+                ? new ReporteViajes(metadatos, Filas)
+                : throw new ArchivoEntradaInvalidoException(ErrorLectura);
+        }
 
         public bool Existe(string ruta) => existentes?.Contains(ruta) == true;
     }
