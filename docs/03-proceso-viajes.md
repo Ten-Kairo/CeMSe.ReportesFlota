@@ -73,6 +73,7 @@ Observaciones técnicas:
 - V-03 y V-04 son el caso típico del requisito original: **datos que parecen números o fechas pero vienen como texto** y deben quedar con su tipo real.
 - El `�` de V-06 **ya viene así desde el sistema de origen**: la letra original (`Í`, `Ñ`, etc.) se perdió antes de llegar al Excel. Ni la salida esperada ni la app pueden recuperarla con certeza.
 - V-05 en C#: `Math.Round(valor, 2, MidpointRounding.AwayFromZero)`, igual que `REDONDEAR` de Excel.
+- V-03 **no** lleva el ajuste de fin de turno de Incidencias (decisión del 2026-11-22). Un viaje que termina entre las 06:59:30 y las 06:59:59 se redondea a las 07:00, como hoy.
 
 ---
 
@@ -100,7 +101,7 @@ Estas diferencias no parecen reglas. Propongo **no replicarlas**, salvo que indi
 | V-D07 | Si una `Agrupación` **no empieza con número**, o una fecha o duración no se puede interpretar, ¿qué se hace? En este ejemplo no ocurre | Excluir la fila y registrarla en la hoja "Errores" | |
 | V-D08 | Formato de fecha en la salida: `m/d/yyyy h:mm` se muestra según la configuración regional de Windows. ¿Lo quieres fijo como `dd/mm/yyyy hh:mm`? | Fijo `dd/mm/yyyy hh:mm` | |
 | V-D09 | Formato de duración `h:mm:ss`: si un viaje dura **24 h o más**, Excel lo muestra mal (vuelve a 0). En el ejemplo el máximo es 2:56:58 | Usar `[h]:mm:ss`, que se ve igual y soporta más de 24 h | |
-| V-D10 | ¿El nombre de la hoja (`Hoja1`) y el nombre del archivo de salida son obligatorios? | Hoja `Viajes`, archivo `Viajes_<fecha>_<hora>.xlsx` | |
+| V-D10 | ¿El nombre de la hoja (`Hoja1`) y el nombre del archivo de salida son obligatorios? | Hoja `Viajes` | ✔ Archivo **`.xlsx`** con nombre `Viajes T<turno> <fecha y hora>`, por ejemplo `Viajes T3 2026-10-13 2300.xlsx` (§8.5). El nombre de la hoja sigue con la propuesta por defecto |
 | V-D11 | ¿El **nombre del archivo** de entrada (`Nacional_Viajes _Grupo__2026-10-14_07-05`) sigue siempre ese patrón? Serviría para validar que es un reporte de Viajes | Validar por estructura (hojas + encabezados), no por nombre | |
 
 ---
@@ -189,7 +190,7 @@ El ejemplo de `Ejemplos/` es un **turno 3**: va de `13/10/2026 23:00:00` a `14/1
 
 ### 8.3 Evitar procesar dos veces el mismo turno
 
-La app operativa **no puede leer** el log de auditoría, porque está cifrado y solo el admin lo abre. Por eso se lleva un **índice de turnos procesados** aparte, en la misma carpeta de SharePoint, que guarda solo metadatos: fecha operativa, turno, grupo, hash SHA-256 del reporte, usuario, fecha de proceso y archivo generado.
+La app operativa **no puede leer** el log de auditoría, porque está cifrado y solo el admin lo abre. Por eso se lleva un **índice de turnos procesados** aparte, en la misma carpeta de SharePoint, que guarda solo metadatos: proceso (Viajes, Incidencias…), fecha operativa, turno, grupo, hash SHA-256 del reporte, usuario, fecha de proceso y archivo generado.
 
 - Si el mismo turno, o un archivo con el mismo hash, ya aparece en el índice, se avisa antes de procesar.
 - El índice es una ayuda operativa. **La evidencia formal sigue siendo la auditoría**: si alguien altera el índice, el log de auditoría conserva el registro real.
@@ -202,7 +203,7 @@ Un viaje que cruza el cambio de turno aparece en dos reportes. Como los turnos s
 
 - Mismo contenido, tipos y formato que `Salida Viajes.xlsx`, con las reglas de la §3, pero con los **encabezados originales de la entrada** (V-07). Sin filas vacías (O-02).
 - Las hojas de control (Cambios, Errores, Resumen y cuadre) van en un **archivo aparte**, para que la salida conserve exactamente la estructura actual.
-- Nombre propuesto: `Viajes_<Grupo>_<fecha operativa yyyy-MM-dd>_T<turno>.xlsx`, por ejemplo `Viajes_Nacional_2026-10-13_T3.xlsx` [D-T01].
+- Nombre: `Viajes T<turno> <yyyy-MM-dd HHmm del inicio del turno>.xlsx`, por ejemplo `Viajes T3 2026-10-13 2300.xlsx` para el turno de noche del 13/10. Sigue la convención general del [plan de diseño](01-plan-diseno.md).
 
 ### 8.6 Relación con los archivos unificados
 
@@ -216,7 +217,7 @@ Para esos procesos, el diseño ya prevé:
 
 | ID | Duda | Propuesta por defecto | Respuesta |
 |---|---|---|---|
-| D-T01 | **Fecha operativa** del turno 3: ¿es el día en que empieza (13/10) o en que termina (14/10)? | — | ✔ **El día en que empieza.** Es el "turno de noche": `…_2026-10-13_T3` |
+| D-T01 | **Fecha operativa** del turno 3: ¿es el día en que empieza (13/10) o en que termina (14/10)? | — | ✔ **El día en que empieza.** Es el "turno de noche": `Viajes T3 2026-10-13 2300.xlsx` |
 | D-T02 | ¿Se procesa **un turno por ejecución**, o se permite cargar varios atrasados a la vez (cada uno con su propia salida)? | Se permiten varios; cada uno genera su archivo | |
 | D-T03 | ¿Las salidas de Viajes alimentan Power BI **directamente**, o solo sirven de base para los procesos unificados? | Se escriben con los requisitos de Power BI (no altera el contenido) | |
 | D-T04 | ¿Los procesos de infracciones e incidencias se **relacionan** con Viajes (por unidad y horario del viaje)? | — | ✔ Llegarán ejemplos con un formato similar a estos, y sus reglas se especificarán en su momento |

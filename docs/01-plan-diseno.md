@@ -177,6 +177,16 @@ Validaciones según el proceso:
 - **Viajes**: un reporte por turno. Se valida que el intervalo sea un turno exacto, que el turno ya haya terminado y que no se haya procesado antes. La salida es por turno; no hay consolidación ([03-proceso-viajes.md §8](03-proceso-viajes.md)).
 - **Procesos unificados** (infracciones, incidencias): además se valida el juego de turnos, y la exportación sigue los requisitos de Power BI. Se diseñan cuando lleguen sus ejemplos.
 
+### Convención de salida (todos los procesos, incluidos los que aún no se definen)
+
+| Aspecto | Regla |
+|---|---|
+| Formato | **`.xlsx`** |
+| Nombre del archivo | **`<Proceso> T<turno> <fecha y hora>.xlsx`**, donde la fecha y hora son las del **inicio del turno**: `yyyy-MM-dd HHmm`, sin `:` porque Windows no lo permite en nombres de archivo |
+| Ejemplos | `Viajes T1 2026-10-13 0700.xlsx` · `Viajes T2 2026-10-13 1500.xlsx` · `Incidencias T3 2026-10-13 2300.xlsx` (turno de noche del 13/10) |
+| Archivo de control | Mismo nombre con el sufijo ` control`: `Viajes T3 2026-10-13 2300 control.xlsx` |
+| Encabezados | **Los mismos nombres que en el archivo original.** Si no es posible (por ejemplo, un proceso que une orígenes con nombres distintos), el nombre se define con el usuario en el momento en que surge la duda y se fija en el perfil de reglas |
+
 Los archivos originales **nunca se modifican**. La salida se escribe primero a un temporal y luego se renombra, para no dejar archivos a medias en SharePoint.
 
 ### Motor de reglas (preliminar)
@@ -240,7 +250,7 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 ├──────────────────────────────────────────────────────────────────────────┤
 │ 👤 jperez (Operador)   🖥 PC-OPER-03   🕒 22/11/2026 10:42                 │
 └──────────────────────────────────────────────────────────────────────────┘
-(A) = visible solo para el Administrador (y para el Auditor, si se crea ese nivel [D-25])
+(A) = visible para el Administrador y el Auditor. En Usuarios, el Auditor solo ve la lista (§6.1)
 ```
 
 - La sesión se cierra sola tras un tiempo de inactividad (propuesta: 15 min), porque la cuenta de Windows es compartida.
@@ -262,17 +272,17 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 
 - **② Columnas**: tabla con cada columna esperada, la columna equivalente en cada archivo y su estado.
 - **③ Validación**: cuadrícula de **solo lectura** con 🟡 convertido y 🔴 no convertible, filtros "Solo cambios" y "Solo errores", y un panel con el valor original, el nuevo y la regla aplicada. La cuadrícula usa virtualización para archivos grandes.
-- **④ Resultado**: resumen y el botón `[Guardar Excel consolidado…]`, que abre el diálogo para elegir carpeta. El nombre sugerido es `Consolidado_<yyyyMMdd_HHmm>_<MAQUINA>.xlsx`.
+- **④ Resultado**: resumen y el botón `[Guardar resultado…]`, que abre el diálogo para elegir carpeta. El nombre sigue la convención de salida (§4), por ejemplo `Viajes T3 2026-10-13 2300.xlsx`.
 - Los procesos largos muestran progreso y se pueden **cancelar**.
 
-### 5.4 Auditoría (solo admin)
+### 5.4 Auditoría (Administrador y Auditor)
 
 ```
  Log: C:\Users\…\SharePoint\…\IncidentesTrafico\auditoria.alog
  Desde [01/11/2026]  Hasta [22/11/2026]  Usuario [Todos ▼]  Acción [Todas ▼]
 
  Fecha/hora         Usuario   Máquina      Acción              Detalle
- 22/11 10:42:13     jperez    PC-OPER-03   ProcesoEjecutado    3 archivos → Consolidado_…xlsx
+ 22/11 10:42:13     jperez    PC-OPER-03   ProcesoEjecutado    Viajes T3 2026-10-13 2300.xlsx
  22/11 10:40:02     jperez    PC-OPER-03   InicioSesion
  22/11 09:15:47     —         PC-OTRA-07   MaquinaNoAutorizada usuario "jperez"
 
@@ -280,17 +290,24 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
                                                     [ Exportar a Excel ]
 ```
 
-### 5.5 Usuarios (solo admin)
+### 5.5 Usuarios (Administrador y Auditor)
+
+Vista del **Administrador**:
 
 ```
- Usuario    Nombre completo     Nivel           Estado     Último acceso
- admin      Administrador       Administrador   Activo     22/11 08:00
- jperez     Juan Pérez          Operador        Activo     22/11 10:40
- mlopez     María López         Operador        Inactivo   02/10 17:22
+ Usuario    Nombre completo     Nivel           Estado     Creado por   Último acceso
+ admin      Administrador       Administrador   Activo     (inicial)    22/11 08:00
+ jperez     Juan Pérez          Operador        Activo     admin        22/11 10:40
+ mlopez     María López         Operador        Inactivo   aramos       02/10 17:22
 
  [ Nuevo usuario ]  [ Cambiar nivel ]  [ Restablecer contraseña ]  [ Desactivar ]
 ```
 
+Vista del **Auditor**: la misma lista, **de solo lectura y sin ningún botón**. No puede crear usuarios ni ver o cambiar contraseñas.
+
+- **Ninguna vista muestra contraseñas**, ni siquiera la del Administrador: el archivo solo guarda su hash, que no se puede revertir. El Administrador solo puede *restablecerlas*.
+- Todo usuario nuevo queda con **"Creado por"** y genera el evento `UsuarioCreado` en la auditoría, con quién lo creó y con qué nivel.
+- Consultar la lista también queda auditado (`UsuariosConsultados`).
 - Los usuarios **no se borran**, solo se desactivan, para que los logs antiguos sigan siendo legibles [D-30].
 - Al restablecer una contraseña, el usuario debe cambiarla en su siguiente inicio de sesión.
 
@@ -300,13 +317,17 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 
 ### 6.1 Niveles de acceso [D-25]
 
-| Permiso | Operador | Auditor (opcional) | Administrador |
+| Permiso | Operador | Auditor | Administrador |
 |---|:-:|:-:|:-:|
 | Procesar y exportar archivos | ✔ | ✔ | ✔ |
 | Cambiar su propia contraseña | ✔ | ✔ | ✔ |
 | Leer logs de auditoría | | ✔ | ✔ |
-| Crear usuarios, cambiar niveles, restablecer contraseñas | | | ✔ |
+| **Ver la lista de usuarios** (sin contraseñas) | | ✔ | ✔ |
+| Crear usuarios, cambiar niveles, restablecer contraseñas, desactivar usuarios | | | ✔ |
+| Reautorizar la máquina | | | ✔ |
 | Depurar logs con más de 6 meses | | | ✔ |
+
+El nivel **Auditor** queda confirmado (D-25). Puede **ver la lista de usuarios, pero no crear ni modificar usuarios**, y no ve ni cambia contraseñas (2026-11-22). Toda la administración de usuarios es exclusiva del Administrador.
 
 ### 6.2 Archivo de usuarios (`usuarios.sec`)
 
@@ -329,10 +350,12 @@ Claves:
 Firma: RSA-PSS sobre todo lo anterior
 ```
 
+El Auditor **no recibe la clave de firma**. Como no puede modificar el archivo de usuarios, tampoco puede firmarlo, y la restricción la garantiza la criptografía, no solo la app.
+
 Cómo cumple lo pedido en D-09:
 - **Las contraseñas nunca se guardan en claro, ni se cifran de forma reversible**: se guarda solo su hash con sal. Al iniciar sesión se recalcula el hash y se compara. Es más seguro que cifrarlas.
 - La **clave que abre los logs** se guarda dentro del mismo archivo, *envuelta* (cifrada) con una clave derivada de la contraseña de cada admin. Solo al iniciar sesión como admin se puede desenvolver y leer los logs.
-- **Integridad**: el archivo va firmado. Para firmarlo hace falta la clave de firma, que solo un admin con sesión iniciada puede desenvolver. Si alguien edita el archivo a mano, por ejemplo para agregarse como admin, la firma deja de ser válida y la app lo rechaza.
+- **Integridad**: el archivo va firmado. Para firmarlo hace falta la clave de firma, que solo un Administrador con sesión iniciada puede desenvolver. Si alguien edita el archivo a mano, por ejemplo para agregarse como admin, la firma deja de ser válida y la app lo rechaza.
 - La clave pública de firma se **ancla** en el primer uso: el asistente inicial genera las claves, y la máquina guarda la huella de la clave de firma en `%LOCALAPPDATA%`. Así no se puede sustituir el archivo completo por otro firmado con otra clave sin que salga una alerta.
 
 ### 6.3 Flujo de primer uso [D-28]
@@ -383,6 +406,7 @@ Cómo cumple lo pedido en D-09:
 | `UsuarioCreado` / `NivelCambiado` / `ContrasenaRestablecida` / `UsuarioDesactivado` | Usuario afectado |
 | `ContrasenaCambiada` | — |
 | `AuditoriaConsultada` / `AuditoriaExportada` / `LogsDepurados` | Rango de fechas |
+| `UsuariosConsultados` | — |
 
 No se registra el contenido de las celdas. El detalle celda por celda queda en la hoja "Cambios" del Excel exportado.
 

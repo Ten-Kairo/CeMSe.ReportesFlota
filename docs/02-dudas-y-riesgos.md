@@ -36,7 +36,7 @@
 
 | ID | Duda | Prioridad | Propuesta por defecto | Respuesta |
 |---|---|---|---|---|
-| D-25 | ¿Cuántos niveles de acceso? | Alta | **Operador** (procesa archivos), **Auditor** (además, lee logs), **Administrador** (todo, incluidos usuarios) | |
+| D-25 | ¿Cuántos niveles de acceso? | Alta | **Operador** (procesa archivos), **Auditor** (además, lee logs), **Administrador** (todo, incluidos usuarios) | ✔ Los 3 niveles. El Auditor lee logs y **ve la lista de usuarios** (sin contraseñas), pero **no crea ni modifica usuarios**; eso es exclusivo del Administrador (2026-11-22) |
 | D-26 | Política de contraseñas: longitud mínima, caducidad, bloqueo tras intentos fallidos | Alta | Mínimo 10 caracteres, sin caducidad, bloqueo de 15 min tras 5 intentos fallidos | |
 | D-28 | ¿Cómo se crea el **primer administrador**? | Alta | Al ejecutar por primera vez sin archivo de usuarios, un asistente crea el admin inicial y la clave de recuperación | |
 | D-30 | ¿Se puede **borrar o desactivar** usuarios? | Media | Solo **desactivar**: nunca se borran, para conservar la trazabilidad de los logs | |
@@ -82,8 +82,7 @@ Probabilidad (P) e Impacto (I): **A**lta · **M**edia · **B**aja.
 | R-14 | Política corporativa bloquea el `.exe` portable | M | A | Se asume que se puede ejecutar (D-29); se valida antes de la entrega. Firma de código si TI la ofrece |
 | R-15 | Cierre forzado a mitad del proceso | B | M | Escritura atómica de la salida; `flush` del log por evento |
 | R-17 | **Conflicto de sincronización de OneDrive**: el log o el archivo de usuarios se modifican mientras OneDrive aún sube una versión anterior, o alguien los edita desde la web | B | A | Con una sola máquina y **una sola instancia de la app** (se impide abrirla dos veces) no hay escrituras concurrentes. Antes de guardar se verifica la versión; si OneDrive genera una copia en conflicto, la app la detecta y avisa al admin |
-| R-18 | **Alteración del archivo de usuarios** (por ejemplo, alguien se agrega como admin) | B | A | El archivo va **firmado digitalmente**; la app rechaza un archivo con firma inválida (ver plan §6.3) |
-| R-19 | Un operador ve la contraseña de otro (post-it, contraseña compartida): se pierde la trazabilidad por persona | M | M | Política operativa; cambio de contraseña desde la app; el log registra la máquina |
+| R-18 | **Alteración del archivo de usuarios** (por ejemplo, alguien se agrega como admin) | B | A | El archivo va **firmado digitalmente**; la app rechaza un archivo con firma inválida (ver plan §6.3) || R-19 | Un operador ve la contraseña de otro (post-it, contraseña compartida): se pierde la trazabilidad por persona | M | M | Política operativa; cambio de contraseña desde la app; el log registra la máquina |
 | R-20 | ~~Varias PCs escriben el mismo log~~ | — | — | **Resuelto** por D-32: una sola máquina |
 | R-21 | El ejecutable se **copia a otra PC** que también tiene acceso al SharePoint | M | M | La app verifica la **máquina autorizada** del archivo de usuarios firmado y se niega a operar en otra. El intento queda en el log como `MaquinaNoAutorizada` |
 | R-22 | **Punto único de falla**: la única máquina se descompone, se formatea o se reemplaza | M | M | El `.exe`, el `config.json` y las reglas se respaldan en SharePoint; usuarios y log ya viven allí. El admin autoriza la máquina nueva [D-33] |

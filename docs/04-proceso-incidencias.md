@@ -1,6 +1,6 @@
 # Proceso "Incidencias de conducción": análisis
 
-> Estado: **v0.2** (2026-11-22). Confirmadas I-D01, I-D02, I-D03 y I-D05, el redondeo al minuto (I-03) y el manejo de datos sensibles. Análisis de los archivos en `Ejemplos/Inicidencias/`:
+> Estado: **v0.4** (2026-11-22). Prueba de aceptación por turnos (§6.1); I-D12 resuelta: redondeo limitado al fin de turno (I-03). Confirmadas I-D01, I-D02, I-D03 y I-D05, el redondeo al minuto (I-03) y el manejo de datos sensibles. Análisis de los archivos en `Ejemplos/Inicidencias/`:
 > - Origen 1: `Lertek Octubre - Conducción_Eficiente_(Grupo)_01-11-2026_16-35-19.xlsx`
 > - Origen 2: `Gorila Octubre Lista de alarmas_01_11_2026 16_38_43.xlsx`
 > - Proceso actual: `Proceso SQL Incidencias de conducción.sql`
@@ -69,13 +69,13 @@ El orden importa, porque cambia el resultado (ver I-07 e I-D02).
 |---|---|---|---|
 | I-01 | **Filas válidas** | Solo filas de detalle (`№` = `n.m`) | Todas las filas de datos |
 | I-02 | **Unidad**: número extraído, como entero | Número inicial de `Agrupación` | Número dentro de `matrícula del vehículo` |
-| I-03 | **Fecha y hora**: texto → fecha de Excel **redondeada al minuto más cercano** (≥ 30 s redondea hacia arriba) | `Inicio` | `Tiempo de alarma` |
+| I-03 | **Fecha y hora**: texto → fecha de Excel **redondeada al minuto más cercano** (≥ 30 s redondea hacia arriba). **Excepción de fin de turno (I-D12)**: si el redondeo cae en el turno siguiente, se queda en el **último minuto del turno**. Por ejemplo, `14:59:40` → `14:59` (no `15:00`), y lo mismo a las `22:59:xx` y `06:59:xx` | `Inicio` | `Tiempo de alarma` |
 | I-04 | **Normalizar el tipo** de incidencia (por prefijo) | `Giro:…` → Giro brusco · `Exceso de velocidad:…` → Exceso de velocidad · `Aceleración…` → Aceleración · `Frenado:…` → Frenado brusco | `Aceleración…` → Aceleración · `Desaceleración…` → Frenado brusco · `Giro brusco a…` → Giro brusco · `Cinturón de seguridad…` → No usar cinturón · `Uso de celular` y `Exceso de velocidad` sin cambio |
 | I-05 | **Descartar tipos no válidos** | Lo que no sea Giro brusco, Exceso de velocidad, Aceleración o Frenado brusco (en el ejemplo: 5 de "Conducción brusca") | Lo que no sea esos 4, No usar cinturón o Uso de celular (en el ejemplo: Bostezo, Fatiga, Distracción, Cámara tapada, Fumando = 13,299 filas) |
 | I-06 | **Duplicados entre sistemas**: se elimina **de Lertek** todo registro con la misma unidad y la misma fecha/hora (al minuto) que un registro de Gorila de tipo Giro, Exceso, Aceleración o Frenado. **No se compara el tipo de incidencia** | 7,860 eliminados | — |
 | I-07 | **Falsas alarmas**: se eliminan de Gorila las filas con `Etiqueta` **exactamente** igual a `Falsa alarma`. Se hace **después** de I-06 | — | 397 eliminadas |
 | I-08 | **Unión**: Lertek restante + Gorila restante | 92,325 | 23,029 |
-| I-09 | **Salida**: 3 columnas: `Unidad` (entero), `Incidencia` (texto), `Fecha y hora evento` (fecha/hora, formato `m/d/yyyy h:mm`) | | |
+| I-09 | **Salida**: 3 columnas, con los encabezados del ejemplo de salida (I-D04, confirmado): `Unidad` (entero), `Incidencia` (texto), `Fecha y hora evento` (fecha/hora, formato `m/d/yyyy h:mm`) | | |
 
 Cuadre del ejemplo: 92,325 + 23,029 = **115,354** filas, igual que la salida.
 
@@ -95,7 +95,7 @@ Estas reglas salen del script tal como está. Algunas pueden ser intencionales y
 | I-D01 | **I-06 no compara el tipo**: si Lertek registra un *Exceso de velocidad* y Gorila un *Giro brusco* en la misma unidad y el mismo minuto, se borra el de Lertek aunque sean incidencias distintas. ¿Es intencional? | — | ✔ **Correcto, se confirma** |
 | I-D02 | **Orden I-06 → I-07**: los duplicados se buscan **antes** de quitar las falsas alarmas. Si Gorila tiene una falsa alarma que coincide con un registro de Lertek, se borran ambos. ¿Es intencional? | — | ✔ **Correcto, se confirma** |
 | I-D03 | **Etiqueta exacta**: `Falsa alarma,Alarma atendida` (1 caso) **no** se elimina, y `Alarma invalida` (2 casos) tampoco. ¿Deberían eliminarse? | — | ✔ **Correcto, se confirma**: solo `Falsa alarma` exacta |
-| I-D04 | **Encabezados de salida**: en Viajes se usan los originales de la entrada, pero aquí hay dos orígenes con nombres distintos. ¿Se usan `Unidad`, `Incidencia`, `Fecha y hora evento` como en el ejemplo? | Sí, los del ejemplo | |
+| I-D04 | **Encabezados de salida**: la regla general es usar los originales, pero aquí **no es posible**, porque cada columna viene de dos orígenes con nombres distintos (Lertek: `Agrupación`, `Infracción`, `Inicio`; Gorila: `matrícula del vehículo`, columna A, `Tiempo de alarma`). ¿Qué nombres se usan? | — | ✔ **Igual que el ejemplo de salida**: `Unidad`, `Incidencia`, `Fecha y hora evento` (2026-11-22) |
 | I-D05 | **Frecuencia**: los ejemplos son **mensuales** (octubre completo). ¿El proceso es mensual, o por turno o por día? | — | ✔ **Por turno**, igual que Viajes. Los ejemplos mensuales solo ilustran las reglas. Ver §7 |
 | I-D06 | ¿Se validará que Lertek y Gorila cubran **el mismo turno**? Lertek trae el intervalo en `Estadísticas`; Gorila no trae metadatos, así que su periodo se deduce de las fechas | Validar como en §7.2 | |
 | I-D07 | Gorila **no tiene filas de totales** ni hoja de metadatos. ¿Cómo se valida que el archivo está completo? | Validar estructura (24 columnas) y rango de fechas | |
@@ -124,7 +124,7 @@ Estas reglas salen del script tal como está. Algunas pueden ser intencionales y
                                    "Aceleración": "Aceleración", "Frenado:": "Frenado brusco" },
                         "siNoCoincide": "Descartar" },
         "FechaHora":  { "columna": "Inicio", "estrategia": "TextoAFechaHora",
-                        "formatoEntrada": "dd/MM/yyyy HH:mm:ss", "redondeo": "MinutoMasCercano" }
+                        "formatoEntrada": "dd/MM/yyyy HH:mm:ss", "redondeo": "MinutoMasCercanoDentroDelTurno" }
       }
     },
     {
@@ -138,7 +138,7 @@ Estas reglas salen del script tal como está. Algunas pueden ser intencionales y
                                    "Uso de celular": "Uso de celular", "Exceso de velocidad": "Exceso de velocidad" },
                         "siNoCoincide": "Descartar" },
         "FechaHora":  { "columna": "Tiempo de alarma", "estrategia": "TextoAFechaHora",
-                        "formatoEntrada": "dd/MM/yyyy HH:mm:ss", "redondeo": "MinutoMasCercano" },
+                        "formatoEntrada": "dd/MM/yyyy HH:mm:ss", "redondeo": "MinutoMasCercanoDentroDelTurno" },
         "Etiqueta":   { "columna": "Etiqueta" }
       }
     }
@@ -187,7 +187,34 @@ El archivo de control mostrará el cuadre por paso, igual que los `PRINT` del sc
 
 Los cuatro archivos de `Ejemplos/Inicidencias/` son la **prueba de referencia**: procesar los dos orígenes debe dar exactamente las 115,354 filas de la salida, comparadas como conjunto de (Unidad, Incidencia, Fecha y hora), porque el orden de la salida actual es arbitrario.
 
-La prueba usa el ejemplo mensual. Por eso la validación de turno (§7.2) debe poder desactivarse en las pruebas, o el ejemplo se trata como un periodo libre.
+### 6.1 Prueba por turnos
+
+La validación de turno **no se desactiva**. La prueba **divide el ejemplo mensual en turnos** y procesa cada uno por separado, igual que en operación:
+
+1. Cada evento de Lertek y Gorila se asigna a su turno según su hora **original**, sin redondear: 07:00–14:59:59 → T1, 15:00–22:59:59 → T2, 23:00–06:59:59 → T3 del día en que empieza.
+2. Por cada turno se arma un par Lertek + Gorila con el intervalo exacto del turno, y pasa por las mismas validaciones (§7.2) y reglas (§3).
+3. Se unen las salidas de todos los turnos y se comparan con `Salida incidencias.xlsx`.
+
+Resultado de la simulación con el ejemplo de octubre, aplicando la regla de fin de turno (I-03):
+
+| Concepto | Redondeo simple (antes) | **Con ajuste de fin de turno (regla vigente)** |
+|---|---:|---:|
+| Turnos generados | 94 | 94 |
+| Eventos ajustados al último minuto del turno | — | 141 (97 de Lertek, 44 de Gorila) |
+| Duplicados eliminados (I-06) | 7,854 | **7,860**, igual que el SQL mensual |
+| Filas de salida | 115,360 | **115,354**, igual que la salida esperada |
+| Misma unidad y minuto en dos archivos de turno | 6 | **0** |
+
+Turnos generados: incluye 2 parciales, el T3 del 30/09 (que cubre 01/10 00:00–06:59) y el T3 del 31/10 (que solo llega a las 23:59).
+
+**Diferencias contra la salida mensual actual.** Son **111 filas, y todas están en el minuto del cambio de turno**. Las otras 115,243 son idénticas.
+- **106** son el mismo evento con la hora **un minuto antes**: por ejemplo `14:59` en lugar de `15:00`. Es el efecto directo de la regla.
+- **5** vienen de los 9 pares de eventos que quedan a ambos lados del cambio de turno (§7.3). El SQL mensual los juntaba en el mismo minuto y eliminaba uno; por turno quedan con minutos distintos y se conservan ambos. En los mismos bordes, la regla también detecta como duplicados pares que antes quedaban separados (14:59 y 15:00), y por eso el total de filas sigue siendo 115,354.
+
+Criterio de aceptación:
+1. La unión por turnos tiene **115,354 filas** y elimina **7,860 duplicados**.
+2. Todas las filas fuera de los minutos de cambio de turno (06:59/07:00, 14:59/15:00, 22:59/23:00) son **idénticas** a la salida esperada.
+3. Ninguna salida de turno contiene una hora que pertenezca a otro turno, y ninguna combinación de unidad y minuto aparece en dos turnos.
 
 ---
 
@@ -203,7 +230,9 @@ Igual que Viajes ([03-proceso-viajes.md §8](03-proceso-viajes.md)): tres turnos
 | 2 | 15:00:00 – 22:59:59 | La del día |
 | 3 (noche) | 23:00:00 – 06:59:59 | El día en que **empieza** |
 
-Cada ejecución recibe **un archivo Lertek y un archivo Gorila del mismo turno** y genera **una salida por turno**, por ejemplo `Incidencias_Nacional_2026-10-13_T3.xlsx`.
+Cada ejecución recibe **un archivo Lertek y un archivo Gorila del mismo turno** y genera **una salida por turno** en `.xlsx`, con la convención general de nombre: por ejemplo `Incidencias T3 2026-10-13 2300.xlsx` para el turno de noche del 13/10.
+
+Se usan los mismos mecanismos que en Viajes: el turno se identifica con la hoja `Estadísticas` de Lertek, se calcula la misma fecha operativa, se comparte el **índice de turnos procesados** (con el proceso como parte de la llave: Viajes o Incidencias) y la auditoría registra fecha operativa y turno.
 
 ### 7.2 Validaciones por turno
 
@@ -217,9 +246,10 @@ Cada ejecución recibe **un archivo Lertek y un archivo Gorila del mismo turno**
 
 ### 7.3 Efecto del turno en las reglas
 
-- La regla de **duplicados (I-06)** compara solo dentro del turno. Un evento a las 14:59:40 se redondea a las 15:00, que ya es el turno siguiente. Su par en el otro sistema podría quedar en otro archivo, y ese duplicado no se detectaría. Es poco frecuente, pero queda anotado como duda I-D12.
+- **Redondeo en fin de turno (I-D12, resuelta)**: un evento a las 14:59:40 ya no pasa a las 15:00; se queda en las **14:59**, dentro de su turno. Así ningún archivo de turno contiene un minuto que pertenezca a otro turno, y **la misma unidad y minuto nunca aparece en dos archivos de turno**.
+- La regla de **duplicados (I-06)** compara dentro del turno. Un par de eventos que queda a ambos lados del cambio de turno (por ejemplo, Lertek 14:59:35 y Gorila 15:00:21) está en archivos distintos. Con la regla anterior, el SQL mensual los juntaba en las 15:00 y borraba el de Lertek. Ahora quedan con minutos distintos (14:59 en T1 y 15:00 en T2), así que no son duplicados. En octubre hubo **9 pares** así.
 - Las demás reglas (I-01 a I-05, I-07 a I-09) no cambian.
 
 | ID | Duda | Propuesta por defecto | Respuesta |
 |---|---|---|---|
-| I-D12 | Eventos en el **último medio minuto del turno** (por ejemplo 14:59:30 a 14:59:59) se redondean a la hora del turno siguiente. ¿Se dejan con esa hora, o se limita el redondeo para que no salga del turno? | Redondear igual que SQL (así lo haría el proceso actual con archivos por turno) | |
+| I-D12 | Eventos en el **último medio minuto del turno** (por ejemplo 14:59:30 a 14:59:59) se redondean a la hora del turno siguiente. ¿Se dejan con esa hora, o se limita el redondeo para que no salga del turno? | — | ✔ **Se limita**: en fin de turno el evento se queda en el último minuto del turno (14:59, 22:59, 06:59), para que no haya duplicados entre turnos. Ver I-03 y §6.1 |
