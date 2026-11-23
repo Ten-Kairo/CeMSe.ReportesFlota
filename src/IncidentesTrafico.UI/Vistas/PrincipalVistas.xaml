@@ -25,6 +25,19 @@
     <StackPanel MaxWidth="640" HorizontalAlignment="Left">
       <TextBlock Text="IncidentesTrafico" Style="{StaticResource Titulo}" />
       <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Explicacion}" FontSize="14" />
+      <Border BorderBrush="#E0A800" Background="#FFF8E1" BorderThickness="1" Padding="12" Margin="0,8,0,0"
+              Visibility="{Binding HayAvisos, Converter={StaticResource VisibleSi}}">
+        <StackPanel>
+          <TextBlock Text="Avisos para el Administrador" FontWeight="SemiBold" Margin="0,0,0,4" />
+          <ItemsControl ItemsSource="{Binding Avisos}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" Margin="0,2" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
     </StackPanel>
   </DataTemplate>
 

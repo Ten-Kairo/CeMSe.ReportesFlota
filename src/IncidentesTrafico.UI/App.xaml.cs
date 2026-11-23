@@ -135,6 +135,7 @@ public partial class App : Application
         servicios.AddSingleton<IHuellaArchivos, HuellaArchivosSha256>();
         servicios.AddSingleton<IPreferencias, PreferenciasLocales>();
         servicios.AddSingleton<IUbicacionesArchivos, UbicacionesLocales>();
+        servicios.AddSingleton<ICopiasEnConflicto, CopiasEnConflictoOneDrive>();
         servicios.AddSingleton(p => new LogTecnico(p.GetRequiredService<EstadoLocal>()));
 
         // Aplicación
@@ -150,6 +151,7 @@ public partial class App : Application
         servicios.AddTransient<HistorialTurnos>();
         servicios.AddTransient<ConsultaAuditoria>();
         servicios.AddTransient<ConsultaUbicaciones>();
+        servicios.AddTransient<AvisosAdministrador>();
         servicios.AddTransient<CambioCarpetaAuditoria>();
 
         // Presentación

@@ -24,7 +24,7 @@ public class ShellVistaModeloPruebas
         var shell = new ShellVistaModelo(navegador, new ContextoSesion(), "PC", "0.1.0");
         var notificadas = new List<string?>();
         shell.PropertyChanged += (_, e) => notificadas.Add(e.PropertyName);
-        var inicio = new InicioVistaModelo();
+        var inicio = new InicioVistaModelo(new AvisosAdministrador(new CopiasFalsas(), new ContextoSesion()));
 
         navegador.Mostrar(inicio);
 

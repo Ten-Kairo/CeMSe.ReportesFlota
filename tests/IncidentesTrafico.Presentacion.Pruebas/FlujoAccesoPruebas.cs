@@ -20,6 +20,8 @@ internal sealed class Aplicacion : IFabricaVistaModelos
 
     public ControlInactividad Inactividad { get; }
 
+    public CopiasFalsas Copias { get; } = new();
+
     public Escenario Escenario { get; } = new();
 
     public Navegador Navegador { get; } = new();
@@ -42,11 +44,18 @@ internal sealed class Aplicacion : IFabricaVistaModelos
             nameof(ReautorizarMaquinaVistaModelo) => new ReautorizarMaquinaVistaModelo(Escenario.Usuarios, Flujo, Escenario.Entorno),
             nameof(PrincipalVistaModelo) => new PrincipalVistaModelo(Escenario.Contexto, Flujo, this),
             nameof(UsuariosVistaModelo) => new UsuariosVistaModelo(Escenario.Usuarios, Escenario.Contexto, Dialogos),
-            nameof(InicioVistaModelo) => new InicioVistaModelo(),
+            nameof(InicioVistaModelo) => new InicioVistaModelo(new AvisosAdministrador(Copias, Escenario.Contexto)),
             _ => throw new NotSupportedException(typeof(T).Name),
         };
         return (T)vistaModelo;
     }
+}
+
+internal sealed class CopiasFalsas : ICopiasEnConflicto
+{
+    public List<string> Encontradas { get; } = [];
+
+    public IReadOnlyList<string> Buscar() => Encontradas;
 }
 
 internal sealed class DialogosFalsos : IServicioDialogos
@@ -385,6 +394,27 @@ public class ArchivosProgramaVistaModeloPruebas
         vm.CambiarCarpetaAuditoriaCommand.Execute(null);
         Assert.Equal(@"C:\SharePoint\Auditoria", app.Escenario.Entorno.Configuracion!.CarpetaAuditoria);
         Assert.Contains("ahora está en", vm.Mensaje, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(NivelAcceso.Administrador, 1)]
+    [InlineData(NivelAcceso.Auditor, 0)]
+    [InlineData(NivelAcceso.Operador, 0)]
+    public void Las_copias_en_conflicto_de_OneDrive_se_avisan_solo_al_administrador(NivelAcceso nivel, int avisos)
+    {
+        var app = new Aplicacion();
+        app.Copias.Encontradas.Add(@"C:\SharePoint\usuarios-PC-OPER-03.sec");
+        app.Escenario.Repositorio.Agregar("usuario", nivel, Clave);
+        app.Escenario.EntrarComo("usuario", Clave);
+
+        var inicio = app.Crear<InicioVistaModelo>();
+
+        Assert.Equal(avisos, inicio.Avisos.Count);
+        Assert.Equal(avisos > 0, inicio.HayAvisos);
+        if (avisos > 0)
+        {
+            Assert.Contains("usuarios-PC-OPER-03.sec", inicio.Avisos[0], StringComparison.Ordinal);
+        }
     }
 
     [Fact]
