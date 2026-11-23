@@ -11,6 +11,9 @@ public static class AccionesAuditoria
     /// cifrado con la clave de auditoría anterior, para que el Auditor original lo vea.
     /// </summary>
     public const string ReinstalacionUsuarios = "ReinstalacionUsuarios";
+
+    /// <summary>Se generó la salida de un turno (Viajes, Incidencias, …).</summary>
+    public const string TurnoProcesado = "TurnoProcesado";
 }
 
 /// <summary>

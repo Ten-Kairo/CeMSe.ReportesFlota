@@ -50,7 +50,11 @@ internal sealed class DialogosFalsos : IServicioDialogos
 
     public bool RespuestaConfirmar { get; set; } = true;
 
-    public IReadOnlyList<string> SeleccionarArchivos(string titulo, string filtro) => [];
+    /// <summary>Archivos que "elige" el usuario, en orden: cada diálogo toma el siguiente.</summary>
+    public Queue<string> Archivos { get; } = new();
+
+    public IReadOnlyList<string> SeleccionarArchivos(string titulo, string filtro) =>
+        Archivos.TryDequeue(out var archivo) ? [archivo] : [];
 
     public string? SeleccionarCarpeta(string titulo) => Carpeta;
 
@@ -142,7 +146,7 @@ public class FlujoAccesoPruebas
         login.EntrarCommand.Execute(null);
 
         var principal = Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
-        Assert.Equal(["Inicio", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
+        Assert.Equal(["Inicio", "Viajes", "Incidencias", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
         Assert.Empty(login.Contrasena);
     }
 

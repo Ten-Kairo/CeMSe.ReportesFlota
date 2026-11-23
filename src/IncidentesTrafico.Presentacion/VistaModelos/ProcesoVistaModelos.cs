@@ -1,0 +1,217 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using IncidentesTrafico.Aplicacion.Auditoria;
+using IncidentesTrafico.Aplicacion.Procesos;
+using IncidentesTrafico.Presentacion.Servicios;
+
+namespace IncidentesTrafico.Presentacion.VistaModelos;
+
+/// <summary>
+/// Base de las pantallas de proceso por turno: archivos de entrada, carpeta de salida (local, de red o
+/// sincronizada de SharePoint), ejecución en segundo plano, resultado y registro del trabajo en la auditoría.
+/// </summary>
+public abstract partial class ProcesoTurnoVistaModelo(IServicioDialogos dialogos, RegistroTrabajo registro)
+    : FormularioVistaModelo
+{
+    protected const string FiltroExcel = "Libros de Excel (*.xlsx)|*.xlsx";
+
+    protected IServicioDialogos Dialogos { get; } = dialogos;
+
+    [ObservableProperty]
+    private string _carpetaSalida = string.Empty;
+
+    [ObservableProperty]
+    private bool _reemplazarExistente;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ProcesarCommand))]
+    private bool _procesando;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HayResultado))]
+    private string _resultado = string.Empty;
+
+    public bool HayResultado => Resultado.Length > 0;
+
+    /// <summary>Avisos del último proceso exitoso (cuadre, filas excluidas, fuera de turno).</summary>
+    public ObservableCollection<string> Avisos { get; } = [];
+
+    public abstract string Titulo { get; }
+
+    public abstract string Explicacion { get; }
+
+    protected abstract string NombreProceso { get; }
+
+    protected abstract IReadOnlyList<string> Entradas { get; }
+
+    /// <summary>Mensajes de los archivos de entrada que faltan por elegir.</summary>
+    protected abstract IEnumerable<string> EntradasFaltantes();
+
+    protected abstract ResultadoProcesoTurno Ejecutar();
+
+    protected string? ElegirExcel(string titulo) => Dialogos.SeleccionarArchivos(titulo, FiltroExcel).FirstOrDefault();
+
+    [RelayCommand]
+    private void ElegirCarpetaSalida()
+    {
+        if (Dialogos.SeleccionarCarpeta($"Carpeta de salida de {NombreProceso}") is { } carpeta)
+        {
+            CarpetaSalida = carpeta;
+        }
+    }
+
+    private bool PuedeProcesar() => !Procesando;
+
+    [RelayCommand(CanExecute = nameof(PuedeProcesar))]
+    private async Task Procesar()
+    {
+        Limpiar();
+        Resultado = string.Empty;
+        Avisos.Clear();
+
+        var faltantes = EntradasFaltantes().ToList();
+        if (string.IsNullOrWhiteSpace(CarpetaSalida))
+        {
+            faltantes.Add("Elige la carpeta de salida.");
+        }
+
+        if (faltantes.Count > 0)
+        {
+            Errores = string.Join(Environment.NewLine, faltantes);
+            return;
+        }
+
+        Procesando = true;
+        try
+        {
+            var resultado = await Task.Run(Ejecutar).ConfigureAwait(true);
+            Mostrar(resultado);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Por ejemplo, el archivo de entrada está abierto en Excel con bloqueo exclusivo.
+            Errores = $"No se pudo leer o escribir un archivo: {ex.Message}";
+        }
+        finally
+        {
+            Procesando = false;
+        }
+    }
+
+    private void Mostrar(ResultadoProcesoTurno resultado)
+    {
+        if (!resultado.Exitoso)
+        {
+            var prefijo = resultado.Turno is { } turno ? $"Turno {turno}:{Environment.NewLine}" : string.Empty;
+            Errores = prefijo + string.Join(Environment.NewLine, resultado.ErroresBloqueantes);
+            return;
+        }
+
+        registro.TurnoProcesado(NombreProceso, resultado, Entradas);
+        Resultado =
+            $"Turno {resultado.Turno}: {resultado.Registros:N0} registro(s) en la salida" +
+            (resultado.FilasConError > 0 ? $", {resultado.FilasConError:N0} fila(s) excluidas." : ".") +
+            $"{Environment.NewLine}Salida: {resultado.RutaSalida}{Environment.NewLine}Control: {resultado.RutaControl}";
+        foreach (var aviso in resultado.Avisos)
+        {
+            Avisos.Add(aviso);
+        }
+
+        Mensaje = Avisos.Count == 0 ? "Listo. Sin avisos." : "Listo, con avisos: revisa el archivo de control.";
+    }
+}
+
+/// <summary>Viajes: un reporte por turno (docs/03-proceso-viajes.md §8).</summary>
+public sealed partial class ProcesoViajesVistaModelo(
+    ProcesarTurnoViajes proceso, IServicioDialogos dialogos, RegistroTrabajo registro)
+    : ProcesoTurnoVistaModelo(dialogos, registro)
+{
+    [ObservableProperty]
+    private string _rutaReporte = string.Empty;
+
+    public override string Titulo => "Procesar Viajes";
+
+    public override string Explicacion =>
+        "Elige el reporte de Viajes del turno y la carpeta de salida. El turno se identifica con el periodo del reporte.";
+
+    protected override string NombreProceso => ProcesarTurnoViajes.NombreProceso;
+
+    protected override IReadOnlyList<string> Entradas => [RutaReporte];
+
+    [RelayCommand]
+    private void ElegirReporte()
+    {
+        if (ElegirExcel("Reporte de Viajes del turno") is { } ruta)
+        {
+            RutaReporte = ruta;
+        }
+    }
+
+    protected override IEnumerable<string> EntradasFaltantes()
+    {
+        if (string.IsNullOrWhiteSpace(RutaReporte))
+        {
+            yield return "Elige el reporte de Viajes.";
+        }
+    }
+
+    protected override ResultadoProcesoTurno Ejecutar() =>
+        proceso.Ejecutar(new SolicitudProcesoViajes(RutaReporte, CarpetaSalida, ReemplazarExistente));
+}
+
+/// <summary>Incidencias: Lertek y Gorila del mismo turno (docs/04-proceso-incidencias.md §7).</summary>
+public sealed partial class ProcesoIncidenciasVistaModelo(
+    ProcesarTurnoIncidencias proceso, IServicioDialogos dialogos, RegistroTrabajo registro)
+    : ProcesoTurnoVistaModelo(dialogos, registro)
+{
+    [ObservableProperty]
+    private string _rutaLertek = string.Empty;
+
+    [ObservableProperty]
+    private string _rutaGorila = string.Empty;
+
+    public override string Titulo => "Procesar Incidencias";
+
+    public override string Explicacion =>
+        "Elige el reporte de Lertek y la lista de alarmas de Gorila del mismo turno, y la carpeta de salida. " +
+        "El turno se identifica con el periodo del reporte de Lertek.";
+
+    protected override string NombreProceso => ProcesarTurnoIncidencias.NombreProceso;
+
+    protected override IReadOnlyList<string> Entradas => [RutaLertek, RutaGorila];
+
+    [RelayCommand]
+    private void ElegirLertek()
+    {
+        if (ElegirExcel("Reporte de Lertek del turno") is { } ruta)
+        {
+            RutaLertek = ruta;
+        }
+    }
+
+    [RelayCommand]
+    private void ElegirGorila()
+    {
+        if (ElegirExcel("Lista de alarmas de Gorila del turno") is { } ruta)
+        {
+            RutaGorila = ruta;
+        }
+    }
+
+    protected override IEnumerable<string> EntradasFaltantes()
+    {
+        if (string.IsNullOrWhiteSpace(RutaLertek))
+        {
+            yield return "Elige el reporte de Lertek.";
+        }
+
+        if (string.IsNullOrWhiteSpace(RutaGorila))
+        {
+            yield return "Elige la lista de alarmas de Gorila.";
+        }
+    }
+
+    protected override ResultadoProcesoTurno Ejecutar() =>
+        proceso.Ejecutar(new SolicitudProcesoIncidencias(RutaLertek, RutaGorila, CarpetaSalida, ReemplazarExistente));
+}

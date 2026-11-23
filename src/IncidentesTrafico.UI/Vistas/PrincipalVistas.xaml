@@ -28,6 +28,78 @@
     </StackPanel>
   </DataTemplate>
 
+  <!-- Partes comunes de las pantallas de proceso: carpeta de salida, ejecución y resultado -->
+  <DataTemplate x:Key="SalidaYResultadoProceso">
+    <StackPanel>
+      <TextBlock Text="Carpeta de salida (local, de red o de SharePoint sincronizada)" Style="{StaticResource Etiqueta}" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirCarpetaSalidaCommand}" Margin="8,0,0,0" />
+        <TextBox Text="{Binding CarpetaSalida}" IsReadOnly="True" />
+      </DockPanel>
+      <CheckBox Content="Reemplazar la salida si ya existe para ese turno" IsChecked="{Binding ReemplazarExistente}" Margin="0,12,0,0" />
+
+      <StackPanel Style="{StaticResource Botones}">
+        <Button Content="Procesar turno" Command="{Binding ProcesarCommand}" IsDefault="True" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                  Visibility="{Binding Procesando, Converter={StaticResource VisibleSi}}">
+        <ProgressBar IsIndeterminate="True" Width="160" Height="12" />
+        <TextBlock Text="Procesando… puede tardar unos segundos con archivos grandes." Margin="8,0,0,0" />
+      </StackPanel>
+
+      <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                 Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+      <StackPanel Visibility="{Binding HayResultado, Converter={StaticResource VisibleSi}}" Margin="0,12,0,0">
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
+        <TextBox Text="{Binding Resultado, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Margin="0,4,0,0" />
+        <ItemsControl ItemsSource="{Binding Avisos}" Margin="0,8,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" Foreground="#8A5A00" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- Proceso de Viajes -->
+  <DataTemplate DataType="{x:Type vm:ProcesoViajesVistaModelo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="{Binding Titulo}" Style="{StaticResource Titulo}" />
+        <TextBlock Text="{Binding Explicacion}" Style="{StaticResource Explicacion}" />
+        <TextBlock Text="Reporte de Viajes" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirReporteCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaReporte}" IsReadOnly="True" />
+        </DockPanel>
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SalidaYResultadoProceso}" IsTabStop="False" />
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- Proceso de Incidencias -->
+  <DataTemplate DataType="{x:Type vm:ProcesoIncidenciasVistaModelo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="{Binding Titulo}" Style="{StaticResource Titulo}" />
+        <TextBlock Text="{Binding Explicacion}" Style="{StaticResource Explicacion}" />
+        <TextBlock Text="Reporte de Lertek" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirLertekCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaLertek}" IsReadOnly="True" />
+        </DockPanel>
+        <TextBlock Text="Lista de alarmas de Gorila" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirGorilaCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaGorila}" IsReadOnly="True" />
+        </DockPanel>
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SalidaYResultadoProceso}" IsTabStop="False" />
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
   <!-- Usuarios: el Auditor solo ve la lista; el Administrador tiene los paneles de acciones -->
   <DataTemplate DataType="{x:Type vm:UsuariosVistaModelo}">
     <DockPanel>

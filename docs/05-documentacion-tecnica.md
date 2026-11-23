@@ -185,6 +185,8 @@ El parámetro `turno` cambia dos cosas:
 
 Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` y `ProcesarTurnoIncidencias.NombreProceso = "Incidencias"`.
 
+**Registro del trabajo** — `Auditoria/RegistroTrabajo.cs`. `TurnoProcesado(proceso, resultado, entradas)` registra el evento `TurnoProcesado` solo si el resultado es exitoso, con el usuario de la sesión y la máquina. Detalle: proceso, turno, **nombres** de los archivos de entrada (sin carpeta), rutas de salida y de control, registros, filas con error y número de avisos. Nunca lleva contenido de celdas (D-08). Lo invoca la pantalla de proceso después de un turno exitoso.
+
 ### 3.3 Seguridad — `Seguridad/`
 
 **Puertos** (`Puertos.cs`):
@@ -367,7 +369,12 @@ Primera parte de la fase 2: hoy escribe el log; leerlo en pantalla queda para de
 | `ReautorizarMaquinaVistaModelo` | Autorizar esta máquina o cancelar (cierra sesión) |
 | `PrincipalVistaModelo` | Menú según el nivel: Inicio, Usuarios (Auditor y Administrador) y Mi contraseña; botón Cerrar sesión |
 | `UsuariosVistaModelo` | Lista (`FilaUsuario`, sin contraseñas). Con `PuedeAdministrar`: alta, cambio de nivel, restablecimiento y desactivación (con confirmación) |
-| `InicioVistaModelo` | Pantalla provisional dentro de la sesión |
+| `InicioVistaModelo` | Pantalla de inicio dentro de la sesión (indica elegir un proceso en el menú) |
+| `ProcesoTurnoVistaModelo` (base) | Carpeta de salida, `ReemplazarExistente`, `ProcesarCommand` asíncrono (`Task.Run`, `Procesando` deshabilita el botón), errores bloqueantes con el turno, resultado con rutas y `Avisos`. Si falta algo, lo explica sin llamar al caso de uso. Tras un éxito llama a `RegistroTrabajo`. `IOException` o `UnauthorizedAccessException` (por ejemplo, un archivo abierto en Excel) se muestran como error |
+| `ProcesoViajesVistaModelo` | Menú "Viajes": elige el reporte del turno y ejecuta `ProcesarTurnoViajes` |
+| `ProcesoIncidenciasVistaModelo` | Menú "Incidencias": elige Lertek y Gorila y ejecuta `ProcesarTurnoIncidencias` |
+
+El menú muestra "Viajes" e "Incidencias" a todo nivel con `Permiso.ProcesarArchivos`. En la UI, ambas pantallas comparten la plantilla `SalidaYResultadoProceso` de `PrincipalVistas.xaml`.
 
 `IServicioDialogos` abre archivos, elige carpetas, confirma e informa.
 
@@ -410,7 +417,7 @@ Registro de dependencias (`App.ConfigurarServicios`):
 | `AceptacionIncidenciasPruebas.Periodo_libre_…` | Sin turno, igual al SQL: 115,354 filas, 7,860 duplicados, 397 falsas alarmas y los conteos de cada paso |
 | `AceptacionIncidenciasPruebas.Por_turnos_…` | Dividido en 94 turnos: 115,354 filas, 7,860 duplicados, ningún registro fuera de su turno, e idéntico a la salida salvo en los minutos 06:59/07:00, 14:59/15:00 y 22:59/23:00 |
 
-- `ArchivosDeEjemplo` busca la carpeta `Ejemplos` hacia arriba desde la carpeta de las pruebas, o en la variable `INCIDENTES_EJEMPLOS`. La reconoce porque contiene `Viajes/Salida Viajes.xlsx` o `Incidencias/Salida Incidencias/Salida incidencias.xlsx`. Estructura: `Ejemplos/Viajes/` (entrada y salida de Viajes) y `Ejemplos/Incidencias/` (`Origines Incidencias/`, `Proceso SQL/`, `Salida Incidencias/`).
+- `ArchivosDeEjemplo` busca la carpeta `Ejemplos` hacia arriba desde la carpeta de las pruebas, o en la variable `INCIDENTES_EJEMPLOS`. La reconoce porque contiene `Viajes/Salida Viajes.xlsx` o `Incidencias/Salida Incidencias/Salida incidencias.xlsx`. Estructura: `Ejemplos/Viajes/` (entrada y salida de Viajes) y `Ejemplos/Incidencias/` (`Origenes Incidencias/`, `Proceso SQL/`, `Salida Incidencias/`).
 - `[FactConEjemplosViajes]` y `[FactConEjemplosIncidencias]` marcan la prueba como **omitida** si faltan sus archivos. Cada grupo se revisa por separado, así que faltar `Ejemplos/Incidencias` no rompe las pruebas de Viajes. `Ejemplos/` está fuera de git porque contiene datos reales.
 
 ### 6.2 Prueba manual de punta a punta
@@ -506,7 +513,7 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | Índice de turnos procesados (advertir si se repite un turno) | docs/03 §8.3 |
 | `CarpetaAuditoria` en `config.json` (el campo existe, todavía sin uso) | Plan §7.2 |
 | Bloqueo `.lock` para dos administradores que editen a la vez | R-17. Hoy se detecta el conflicto por versión y se pide repetir |
-| Pantallas: asistente de proceso, auditoría y usuarios | Plan §5, fase 5 |
+| Pantallas: auditoría (lectura del log) y pulido de usuarios. Ya existe la de proceso de Viajes e Incidencias; falta recordar la última carpeta de salida | Plan §5, fase 5 |
 | Lector `.csv` | D-03, D-31 |
 | Log técnico (Serilog) | Plan §2 |
 
@@ -522,3 +529,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-22 | Sin bloqueo por intentos fallidos: al quinto fallo seguido se registra `IntentosFallidosRepetidos` con el usuario escrito (§2.6, §3.3). Primer escritor del log de auditoría cifrado y encadenado, con cola local (§4.6) |
 | 2026-11-22 | Borrar `usuarios.sec` o `config.json` ya no abre el primer uso en una máquina con instalación previa: estado `FaltaArchivoUsuarios`, reinstalación confirmada y evento `ReinstalacionUsuarios` en el log anterior (§3.3, §4.5, §4.6, §5.1, §10) |
 | 2026-11-22 | Ejemplos reorganizados en `Ejemplos/Viajes/` y `Ejemplos/Incidencias/` (antes `Inicidencias`); `ArchivosDeEjemplo` usa las rutas nuevas (§6.1) |
+| 2026-11-22 | Pantallas de proceso de Viajes e Incidencias (§5.1) y evento `TurnoProcesado` con `RegistroTrabajo` (§3.2). Subcarpeta de ejemplos renombrada a `Origenes Incidencias` (§6.1) |

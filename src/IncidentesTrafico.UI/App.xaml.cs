@@ -83,6 +83,7 @@ public partial class App : Application
         servicios.AddTransient<GestionContrasena>();
         servicios.AddTransient<ProcesarTurnoViajes>();
         servicios.AddTransient<ProcesarTurnoIncidencias>();
+        servicios.AddTransient<RegistroTrabajo>();
 
         // Presentación
         servicios.AddSingleton<Navegador>();
@@ -96,6 +97,8 @@ public partial class App : Application
         servicios.AddTransient<PrincipalVistaModelo>();
         servicios.AddTransient<InicioVistaModelo>();
         servicios.AddTransient<UsuariosVistaModelo>();
+        servicios.AddTransient<ProcesoViajesVistaModelo>();
+        servicios.AddTransient<ProcesoIncidenciasVistaModelo>();
         servicios.AddSingleton(p => new ShellVistaModelo(
             p.GetRequiredService<Navegador>(), p.GetRequiredService<ContextoSesion>(),
             Environment.MachineName, VersionAplicacion()));

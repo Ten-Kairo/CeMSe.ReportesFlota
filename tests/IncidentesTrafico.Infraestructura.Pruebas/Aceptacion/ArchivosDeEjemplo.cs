@@ -15,10 +15,10 @@ internal static class ArchivosDeEjemplo
     public static string ViajesSalida => Ruta("Viajes", "Salida Viajes.xlsx");
 
     public static string Lertek =>
-        Ruta("Incidencias", "Origines Incidencias", "Lertek Octubre - Conducción_Eficiente_(Grupo)_01-11-2026_16-35-19.xlsx");
+        Ruta("Incidencias", "Origenes Incidencias", "Lertek Octubre - Conducción_Eficiente_(Grupo)_01-11-2026_16-35-19.xlsx");
 
     public static string Gorila =>
-        Ruta("Incidencias", "Origines Incidencias", "Gorila Octubre Lista de alarmas_01_11_2026 16_38_43.xlsx");
+        Ruta("Incidencias", "Origenes Incidencias", "Gorila Octubre Lista de alarmas_01_11_2026 16_38_43.xlsx");
 
     public static string IncidenciasSalida => Ruta("Incidencias", "Salida Incidencias", "Salida incidencias.xlsx");
 
