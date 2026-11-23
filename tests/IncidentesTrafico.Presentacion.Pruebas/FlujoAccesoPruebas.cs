@@ -63,7 +63,13 @@ internal sealed class DialogosFalsos : IServicioDialogos
 
     public string? SeleccionarCarpeta(string titulo) => Carpeta;
 
-    public bool Confirmar(string titulo, string mensaje) => RespuestaConfirmar;
+    public int Confirmaciones { get; private set; }
+
+    public bool Confirmar(string titulo, string mensaje)
+    {
+        Confirmaciones++;
+        return RespuestaConfirmar;
+    }
 
     public void Informar(string titulo, string mensaje)
     {
@@ -379,6 +385,22 @@ public class ArchivosProgramaVistaModeloPruebas
         vm.CambiarCarpetaAuditoriaCommand.Execute(null);
         Assert.Equal(@"C:\SharePoint\Auditoria", app.Escenario.Entorno.Configuracion!.CarpetaAuditoria);
         Assert.Contains("ahora está en", vm.Mensaje, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Si_la_carpeta_no_sirve_lo_explica_sin_pedir_confirmacion()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.EntrarComo("admin", Clave);
+        var vm = new ArchivosProgramaVistaModelo(new ConsultaUbicaciones(new UbicacionesFalsas(), app.Escenario.Contexto), CambioAuditoria(app), app.Dialogos);
+        app.Dialogos.Carpeta = @"C:\SharePoint"; // es la carpeta actual
+
+        vm.CambiarCarpetaAuditoriaCommand.Execute(null);
+
+        Assert.Equal(0, app.Dialogos.Confirmaciones);
+        Assert.Equal("La auditoría ya está en esa carpeta.", vm.Errores);
+        Assert.Empty(app.Escenario.Auditoria.Eventos);
     }
 
     private sealed class UbicacionesFalsas : IUbicacionesArchivos

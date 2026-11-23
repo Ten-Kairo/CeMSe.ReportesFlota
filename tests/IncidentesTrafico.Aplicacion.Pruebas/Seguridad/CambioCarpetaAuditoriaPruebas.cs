@@ -87,6 +87,18 @@ public class CambioCarpetaAuditoriaPruebas
     }
 
     [Fact]
+    public void Validar_no_registra_ni_cambia_nada()
+    {
+        var (caso, escenario, _) = Crear();
+
+        Assert.True(caso.Validar(@"C:\SharePoint\Auditoria").Exitoso);
+        Assert.False(caso.Validar(@"C:\SharePoint").Exitoso);
+
+        Assert.Empty(escenario.Auditoria.Eventos);
+        Assert.Null(escenario.Entorno.Configuracion!.CarpetaAuditoria);
+    }
+
+    [Fact]
     public void Si_no_se_puede_mover_la_configuracion_no_cambia()
     {
         var (caso, escenario, archivo) = Crear();

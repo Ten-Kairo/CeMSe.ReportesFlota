@@ -56,6 +56,12 @@ public sealed partial class ArchivosProgramaVistaModelo : FormularioVistaModelo
             return;
         }
 
+        Limpiar();
+        if (!Mostrar(_cambioAuditoria.Validar(carpeta)))
+        {
+            return; // se explica sin preguntar por un cambio que no se puede hacer
+        }
+
         if (!_dialogos.Confirmar("Carpeta de auditoría",
                 $"El log de auditoría se moverá completo a:{Environment.NewLine}{carpeta}{Environment.NewLine}{Environment.NewLine}" +
                 "El cambio quedará registrado en la auditoría. ¿Continuar?"))
