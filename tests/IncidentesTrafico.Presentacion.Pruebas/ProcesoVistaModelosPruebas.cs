@@ -80,13 +80,58 @@ public class ProcesoVistaModelosPruebas
     }
 
     [Fact]
+    public async Task Recuerda_la_carpeta_de_salida_del_proceso_para_la_proxima_vez()
+    {
+        var (vm, _, dobles) = Viajes();
+        dobles.Dialogos.Archivos.Enqueue("reporte.xlsx");
+        vm.ElegirReporteCommand.Execute(null);
+        vm.ElegirCarpetaSalidaCommand.Execute(null);
+        await vm.ProcesarCommand.ExecuteAsync(null);
+
+        var (otra, _, _) = Viajes(anteriores: dobles);
+
+        Assert.Equal(Carpeta, otra.CarpetaSalida);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Un_turno_ya_procesado_se_confirma_antes_de_repetirlo(bool confirma)
+    {
+        var (primera, _, dobles) = Viajes();
+        dobles.Dialogos.Archivos.Enqueue("reporte.xlsx");
+        primera.ElegirReporteCommand.Execute(null);
+        primera.ElegirCarpetaSalidaCommand.Execute(null);
+        await primera.ProcesarCommand.ExecuteAsync(null);
+
+        var (vm, escenario, otros) = Viajes(anteriores: dobles);
+        otros.Dialogos.RespuestaConfirmar = confirma;
+        otros.Dialogos.Archivos.Enqueue("reporte.xlsx");
+        vm.ElegirReporteCommand.Execute(null);
+        vm.ReemplazarExistente = true;
+        await vm.ProcesarCommand.ExecuteAsync(null);
+
+        Assert.Equal(confirma, vm.HayResultado);
+        Assert.Equal(!confirma, vm.HayErrores);
+        if (confirma)
+        {
+            Assert.Equal("Sí, confirmado por el usuario", Assert.Single(escenario.Auditoria.Eventos).Detalle["Repetido"]);
+        }
+        else
+        {
+            Assert.Contains("ya se procesó", vm.Errores, StringComparison.Ordinal);
+            Assert.Empty(escenario.Auditoria.Eventos);
+        }
+    }
+
+    [Fact]
     public async Task Incidencias_pide_los_dos_origenes()
     {
         var escenario = EscenarioConOperador();
         var dobles = new Dobles(TurnoNoche, []);
         var vm = new ProcesoIncidenciasVistaModelo(
-            new ProcesarTurnoIncidencias(dobles, dobles, dobles.Salida, dobles.Control, dobles, dobles),
-            dobles.Dialogos, Registro(escenario), new ControlInactividad(escenario.Entorno));
+            new ProcesarTurnoIncidencias(dobles, dobles, dobles.Salida, dobles.Control, dobles, dobles, dobles.Indice.Historial(escenario.Contexto)),
+            dobles.Dialogos, Registro(escenario), new ControlInactividad(escenario.Entorno), dobles.Indice);
         dobles.Dialogos.Archivos.Enqueue("lertek.xlsx");
         vm.ElegirLertekCommand.Execute(null);
         vm.ElegirCarpetaSalidaCommand.Execute(null);
@@ -97,12 +142,13 @@ public class ProcesoVistaModelosPruebas
         Assert.False(dobles.Leido);
     }
 
-    private static (ProcesoViajesVistaModelo, Escenario, Dobles) Viajes(string[]? existentes = null)
+    private static (ProcesoViajesVistaModelo, Escenario, Dobles) Viajes(string[]? existentes = null, Dobles? anteriores = null)
     {
         var escenario = EscenarioConOperador();
-        var dobles = new Dobles(TurnoNoche, existentes ?? []);
+        var dobles = new Dobles(TurnoNoche, existentes ?? [], anteriores?.Indice);
         var vm = new ProcesoViajesVistaModelo(
-            new ProcesarTurnoViajes(dobles, dobles.Salida, dobles.Control, dobles, dobles), dobles.Dialogos, Registro(escenario), new ControlInactividad(escenario.Entorno));
+            new ProcesarTurnoViajes(dobles, dobles.Salida, dobles.Control, dobles, dobles, dobles.Indice.Historial(escenario.Contexto)),
+            dobles.Dialogos, Registro(escenario), new ControlInactividad(escenario.Entorno), dobles.Indice);
         return (vm, escenario, dobles);
     }
 
@@ -117,11 +163,13 @@ public class ProcesoVistaModelosPruebas
     private static RegistroTrabajo Registro(Escenario escenario) =>
         new(escenario.Auditoria, escenario.Contexto, escenario.Entorno, escenario.Entorno);
 
-    private sealed class Dobles(MetadatosReporte metadatos, string[] existentes)
+    private sealed class Dobles(MetadatosReporte metadatos, string[] existentes, IndiceEnMemoria? indice = null)
         : ILectorReporteViajes, ILectorReporteLertek, ILectorReporteGorila, IReloj, ISistemaArchivos,
           IEscritorSalidaViajes, IEscritorSalidaIncidencias, IEscritorArchivoControl
     {
         public DialogosFalsos Dialogos { get; } = new() { Carpeta = Carpeta };
+
+        public IndiceEnMemoria Indice { get; } = indice ?? new();
 
         public bool Leido { get; private set; }
 

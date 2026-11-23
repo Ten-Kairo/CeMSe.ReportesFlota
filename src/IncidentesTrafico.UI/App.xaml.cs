@@ -96,6 +96,9 @@ public partial class App : Application
         servicios.AddSingleton<IEscritorSalidaIncidencias, EscritorSalidaIncidencias>();
         servicios.AddSingleton<IEscritorArchivoControl, EscritorArchivoControl>();
         servicios.AddSingleton<IServicioDialogos, ServicioDialogosWpf>();
+        servicios.AddSingleton<IIndiceTurnos, IndiceTurnosArchivo>();
+        servicios.AddSingleton<IHuellaArchivos, HuellaArchivosSha256>();
+        servicios.AddSingleton<IPreferencias, PreferenciasLocales>();
 
         // Aplicación
         servicios.AddSingleton<ContextoSesion>();
@@ -107,6 +110,7 @@ public partial class App : Application
         servicios.AddTransient<ProcesarTurnoViajes>();
         servicios.AddTransient<ProcesarTurnoIncidencias>();
         servicios.AddTransient<RegistroTrabajo>();
+        servicios.AddTransient<HistorialTurnos>();
         servicios.AddTransient<ConsultaAuditoria>();
 
         // Presentación

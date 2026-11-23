@@ -12,7 +12,8 @@ public sealed class ProcesarTurnoViajes(
     IEscritorSalidaViajes escritorSalida,
     IEscritorArchivoControl escritorControl,
     IReloj reloj,
-    ISistemaArchivos sistemaArchivos)
+    ISistemaArchivos sistemaArchivos,
+    HistorialTurnos historial)
 {
     public const string NombreProceso = "Viajes";
 
@@ -52,6 +53,13 @@ public sealed class ProcesarTurnoViajes(
             return ResultadoProcesoTurno.Fallido(turno, errores);
         }
 
+        var huella = historial.Huella([solicitud.RutaReporte]);
+        var previo = historial.Previo(NombreProceso, turno, huella);
+        if (previo is not null && !solicitud.ConfirmarRepetido)
+        {
+            return ResultadoProcesoTurno.YaProcesado(turno, previo);
+        }
+
         var resultado = ProcesadorViajes.Procesar(reporte.Filas, turno);
         try
         {
@@ -63,9 +71,11 @@ public sealed class ProcesarTurnoViajes(
             return ResultadoProcesoTurno.Fallido(turno, [ex.Message]);
         }
 
+        var avisos = Avisos(resultado);
+        historial.Anotar(NombreProceso, turno, reporte.Metadatos.Grupo, huella, reloj.Ahora, rutaSalida, avisos);
         return new ResultadoProcesoTurno(
             true, turno, rutaSalida, rutaControl, resultado.Registros.Count, resultado.Errores.Count, [],
-            Avisos(resultado));
+            avisos, previo, Repetido: previo is not null);
     }
 
     private static List<string> Avisos(ResultadoViajes resultado)

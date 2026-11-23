@@ -1,4 +1,5 @@
 using IncidentesTrafico.Aplicacion.Auditoria;
+using IncidentesTrafico.Aplicacion.Procesos;
 using IncidentesTrafico.Aplicacion.Puertos;
 using IncidentesTrafico.Aplicacion.Seguridad;
 using IncidentesTrafico.Dominio.Seguridad;
@@ -132,6 +133,36 @@ internal sealed class LectorAuditoriaFalso : ILectorAuditoria
         ClaveRecibida = privadaAuditoria;
         return Lectura;
     }
+}
+
+/// <summary>Índice de turnos y huellas en memoria. La huella es el nombre de los archivos, para poder controlarla.</summary>
+internal sealed class IndiceEnMemoria : IIndiceTurnos, IHuellaArchivos, IPreferencias
+{
+    public List<TurnoRegistrado> Turnos { get; } = [];
+
+    public bool FallaAlEscribir { get; set; }
+
+    public Dictionary<string, string> Carpetas { get; } = [];
+
+    public IReadOnlyList<TurnoRegistrado> Leer() => Turnos;
+
+    public void Agregar(TurnoRegistrado turno)
+    {
+        if (FallaAlEscribir)
+        {
+            throw new IOException("OneDrive no disponible.");
+        }
+
+        Turnos.Add(turno);
+    }
+
+    public string Calcular(IReadOnlyList<string> rutas) => string.Join("|", rutas);
+
+    public string? CarpetaSalida(string proceso) => Carpetas.GetValueOrDefault(proceso);
+
+    public void GuardarCarpetaSalida(string proceso, string carpeta) => Carpetas[proceso] = carpeta;
+
+    public HistorialTurnos Historial(ContextoSesion? contexto = null) => new(this, this, contexto ?? new ContextoSesion());
 }
 
 internal sealed class IntentosEnMemoria : IRegistroIntentos

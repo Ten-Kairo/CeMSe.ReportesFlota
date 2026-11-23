@@ -194,6 +194,7 @@ La app operativa **no puede leer** el log de auditoría, porque está cifrado y 
 
 - Si el mismo turno, o un archivo con el mismo hash, ya aparece en el índice, se avisa antes de procesar.
 - El índice es una ayuda operativa. **La evidencia formal sigue siendo la auditoría**: si alguien altera el índice, el log de auditoría conserva el registro real.
+- **Implementado (2026-11-23):** archivo `turnos-procesados.jsonl` junto a `usuarios.sec`, común a todos los procesos. Si hay coincidencia, la app muestra quién procesó el turno, cuándo y qué archivo generó, y pide confirmar. Si se confirma, la auditoría marca el turno como `Repetido`. Si el índice no está disponible (por ejemplo, OneDrive sin conexión), el turno se procesa igual y solo se avisa que no quedó anotado. El mismo mecanismo aplica a Incidencias, con la huella de Lertek y Gorila juntos.
 
 ### 8.4 Viajes partidos en el cambio de turno (V-D04)
 

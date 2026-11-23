@@ -65,7 +65,9 @@ public class ProcesarTurnoIncidenciasPruebas
 
         public DateTime Ahora => new(2026, 10, 12, 15, 30, 0);
 
-        public ProcesarTurnoIncidencias Caso() => new(this, this, Salida, Control, this, this);
+        public Seguridad.IndiceEnMemoria Indice { get; } = new();
+
+        public ProcesarTurnoIncidencias Caso() => new(this, this, Salida, Control, this, this, Indice.Historial());
 
         ReporteLertek ILectorReporteLertek.Leer(string ruta) => new(TurnoMatutino, Lertek);
 

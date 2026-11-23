@@ -31,6 +31,12 @@ public sealed class RegistroTrabajo(IRegistroAuditoria auditoria, ContextoSesion
             ["FilasConError"] = resultado.FilasConError.ToString(CultureInfo.InvariantCulture),
             ["Avisos"] = resultado.Avisos.Count.ToString(CultureInfo.InvariantCulture),
         };
+        if (resultado.Repetido)
+        {
+            // El turno o el mismo reporte ya estaba en el índice y el usuario confirmó repetirlo (docs/03 §8.2).
+            detalle["Repetido"] = "Sí, confirmado por el usuario";
+            detalle["ProcesadoAntes"] = resultado.Previo?.Describir() ?? string.Empty;
+        }
 
         auditoria.Registrar(new EventoAuditoria(
             reloj.Ahora, AccionesAuditoria.TurnoProcesado, contexto.Actual?.Usuario.NombreUsuario, equipo.NombreMaquina, detalle));

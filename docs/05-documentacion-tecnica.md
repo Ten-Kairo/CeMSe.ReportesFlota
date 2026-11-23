@@ -171,16 +171,22 @@ El parámetro `turno` cambia dos cosas:
      · el turno aún no termina (IReloj)    → Fallido
 3. Rutas de salida con NombreArchivoSalida
    ValidadorTurno.ValidarSalidas           → Fallido si ya existen y ReemplazarExistente = false
+3b. HistorialTurnos.Previo(proceso, turno, huella SHA-256 de las entradas)
+     · mismo proceso y turno, o mismas entradas, ya en el índice
+       y ConfirmarRepetido = false          → YaProcesado (RequiereConfirmacion, Previo)
 4. Procesador del dominio (con el turno)
    [Incidencias] si ninguna alarma de Gorila cae en el turno → Fallido ("otro periodo")
 5. Escribir salida y archivo de control  ── EscrituraFallidaException → Fallido(mensaje)
-6. ResultadoProcesoTurno exitoso + Avisos (cuadre que no cuadra, filas excluidas, advertencias)
+6. HistorialTurnos.Anotar en el índice (si falla, solo agrega un aviso)
+7. ResultadoProcesoTurno exitoso + Avisos (cuadre que no cuadra, filas excluidas, advertencias); Repetido si había Previo
 ```
+
+**Índice de turnos procesados** — `Procesos/HistorialTurnos.cs` (docs/03 §8.3). Puertos `IIndiceTurnos` (`Leer`, `Agregar`) y `IHuellaArchivos`. Cada `TurnoRegistrado` guarda proceso, inicio y texto del turno, grupo, huella de las entradas, usuario, fecha y archivo de salida. Si el índice no se puede leer, no hay aviso; si no se puede escribir, el turno se procesa igual con un aviso. Es una ayuda operativa: la evidencia formal es la auditoría, donde `TurnoProcesado` lleva `Repetido` y `ProcesadoAntes` cuando el usuario confirmó repetir.
 
 | Tipo | Contenido |
 |---|---|
 | `ResultadoProcesoTurno` | `Exitoso`, `Turno`, rutas generadas, conteos, `ErroresBloqueantes` y `Avisos`. Los errores esperables **nunca** salen como excepción |
-| `SolicitudProcesoViajes` / `SolicitudProcesoIncidencias` | Rutas de entrada, carpeta de salida y `ReemplazarExistente` |
+| `SolicitudProcesoViajes` / `SolicitudProcesoIncidencias` | Rutas de entrada, carpeta de salida, `ReemplazarExistente` y `ConfirmarRepetido` |
 | `ResumenControl` + `LineaResumen` | Lo que va al archivo de control: líneas concepto/valor, errores y advertencias |
 
 Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` y `ProcesarTurnoIncidencias.NombreProceso = "Incidencias"`.
@@ -274,6 +280,9 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 | `EscrituraSegura` | La usan **todas** las escrituras: salidas, control y `usuarios.sec`. Escribe un temporal `~$<guid>` en la misma carpeta (OneDrive no sincroniza ese prefijo) y luego hace `File.Move`, que es atómico. Si OneDrive o el antivirus bloquean el archivo un instante, reintenta hasta 6 veces con espera creciente. Si aun así falla, borra el temporal y lanza `EscrituraFallidaException` con un mensaje para el usuario. El log de auditoría reintenta igual al abrir su archivo |
 | `EquipoLocal` | Nombre de la máquina |
 | `ConfiguracionArchivo` | Lee y escribe `config.json` junto al ejecutable (`RutaArchivoUsuarios`, `CarpetaAuditoria`). Si falta o está dañado, devuelve `null` y la app abre el asistente |
+| `IndiceTurnosArchivo` | `IIndiceTurnos` en `turnos-procesados.jsonl`, **junto a `usuarios.sec`** (carpeta compartida). Una línea JSON por turno, sin cifrar (solo metadatos). Agrega al final con reintentos; al leer, ignora las líneas dañadas |
+| `HuellaArchivosSha256` | `IHuellaArchivos`: SHA-256 del contenido de cada archivo y luego del conjunto, en orden. No depende del nombre del archivo |
+| `PreferenciasLocales` | `IPreferencias` en `preferencias.json` del estado local (§4.5) |
 
 ### 4.4 Archivo de usuarios — `Seguridad/`
 
@@ -338,6 +347,7 @@ Carpeta `%LOCALAPPDATA%\IncidentesTrafico`, que se puede escribir sin permisos d
 |---|---|
 | `ancla-clave-firma.txt` | Huella de la clave de firma vista por primera vez en esta máquina. Si existe, hay `InstalacionPrevia` y `Inicializar` se niega salvo con `reemplazaInstalacionPrevia` |
 | `instalacion-anclada.json` | Ruta de `usuarios.sec`, clave pública de auditoría y ruta del log de la instalación verificada. Se actualiza al inicializar y al verificar el archivo; sirve para avisar de una reinstalación aunque falte `usuarios.sec` |
+| `preferencias.json` | Última carpeta de salida por proceso (`PreferenciasLocales : IPreferencias`). No es de seguridad |
 | `intentos.json` | Conteo de fallos seguidos por usuario (`RegistroIntentosLocal`, protegido con un `Lock` entre hilos) |
 | `auditoria-pendiente.jsonl` | Eventos ya cifrados que no se pudieron escribir en SharePoint; se agregan al log en el siguiente evento |
 
@@ -392,7 +402,7 @@ Escribe el log y lo lee para la pantalla de Auditoría (`LectorAuditoriaArchivo`
 | `PrincipalVistaModelo` | Menú según el nivel: Inicio, Usuarios (Auditor y Administrador) y Mi contraseña; botón Cerrar sesión |
 | `UsuariosVistaModelo` | Lista (`FilaUsuario`, sin contraseñas). Con `PuedeAdministrar`: alta, cambio de nivel, restablecimiento y desactivación (con confirmación) |
 | `InicioVistaModelo` | Pantalla de inicio dentro de la sesión (indica elegir un proceso en el menú) |
-| `ProcesoTurnoVistaModelo` (base) | Carpeta de salida, `ReemplazarExistente`, `ProcesarCommand` asíncrono (`Task.Run`, `Procesando` deshabilita el botón), errores bloqueantes con el turno, resultado con rutas y `Avisos`. Si falta algo, lo explica sin llamar al caso de uso. Tras un éxito llama a `RegistroTrabajo`. `IOException` o `UnauthorizedAccessException` (por ejemplo, un archivo abierto en Excel) se muestran como error |
+| `ProcesoTurnoVistaModelo` (base) | Carpeta de salida, `ReemplazarExistente`, `ProcesarCommand` asíncrono (`Task.Run`, `Procesando` deshabilita el botón), errores bloqueantes con el turno, resultado con rutas y `Avisos`. Si falta algo, lo explica sin llamar al caso de uso. La carpeta de salida empieza con la última usada en ese proceso (`IPreferencias`), que se guarda tras cada éxito. Si el resultado `RequiereConfirmacion`, pregunta con `IServicioDialogos.Confirmar` y, si se acepta, repite con `ConfirmarRepetido`. Tras un éxito llama a `RegistroTrabajo`. `IOException` o `UnauthorizedAccessException` (por ejemplo, un archivo abierto en Excel) se muestran como error |
 | `ProcesoViajesVistaModelo` | Menú "Viajes": elige el reporte del turno y ejecuta `ProcesarTurnoViajes` |
 | `ProcesoIncidenciasVistaModelo` | Menú "Incidencias": elige Lertek y Gorila y ejecuta `ProcesarTurnoIncidencias` |
 | `AuditoriaVistaModelo` | Menú "Auditoría" (Auditor y Administrador). Solo lectura: eventos del más reciente al más antiguo (`FilaAuditoria`), resumen de integridad (en rojo si hay problemas), pendientes locales y ruta del log, búsqueda por texto, casilla "Solo con problemas" y `Recargar`. Las filas no íntegras se resaltan |
@@ -533,10 +543,9 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 |---|---|
 | Una reinstalación también borrando `%LOCALAPPDATA%\IncidentesTrafico` no deja aviso (se mitiga con permisos y versiones en SharePoint) | §4.6 |
 | **Retención de la auditoría (no prioritario; próximas fases de entrega).** Exportar y depurar los eventos de más de 6 meses (D-10), solo Administrador (`Permiso.DepurarAuditoria`, ya definido). A considerar al diseñarlo: borrar líneas rompe la cadena de hashes, así que la depuración debe dejar un evento de corte (por ejemplo `AuditoriaDepurada`, con la última secuencia y el hash eliminados) para que la pantalla siga mostrando la cadena como íntegra; la exportación debe quedar cifrada igual que el log | Plan §7, fase 2 |
-| Índice de turnos procesados (advertir si se repite un turno) | docs/03 §8.3 |
 | `CarpetaAuditoria` en `config.json` (el campo existe, todavía sin uso) | Plan §7.2 |
 | Bloqueo `.lock` para dos administradores que editen a la vez | R-17. Hoy se detecta el conflicto por versión y se pide repetir |
-| Pantallas: pulido de usuarios. Ya existen las de proceso de Viajes e Incidencias y la de Auditoría; falta recordar la última carpeta de salida | Plan §5, fase 5 |
+| Pantallas: pulido de usuarios. Ya existen las de proceso de Viajes e Incidencias y la de Auditoría | Plan §5, fase 5 |
 | Lector `.csv` | D-03, D-31 |
 | Log técnico (Serilog) | Plan §2 |
 
@@ -557,3 +566,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-22 | Eventos de seguridad: inicio de sesión, máquina no autorizada o reautorizada, acceso con clave de recuperación, consulta de usuarios, alta, cambio de nivel, restablecimiento, desactivación y reactivación, y cambio de contraseña propia (§3.3, §10). `GestionUsuarios` y `GestionContrasena` reciben `IRegistroAuditoria` |
 | 2026-11-22 | §10: la retención de la auditoría (exportar y depurar más de 6 meses) queda como pendiente no prioritario para próximas fases, con notas de diseño; el cierre de sesión, como pendiente aparte |
 | 2026-11-22 | Cierre de sesión registrado (`SalidaSesion`, `CierreSesion` con motivo) y cierre automático por 15 minutos de inactividad (`ControlInactividad`, `FlujoSesion.RevisarInactividad`), sin vencer durante un proceso (§3.3, §5.1, §5.2, §10) |
+| 2026-11-23 | Índice de turnos procesados (`HistorialTurnos`, `IndiceTurnosArchivo`, `HuellaArchivosSha256`): aviso y confirmación antes de repetir un turno o un reporte, auditado como `Repetido`. La pantalla de proceso recuerda la última carpeta de salida (`PreferenciasLocales`) (§3.2, §4.3, §4.5, §5.1, §10) |

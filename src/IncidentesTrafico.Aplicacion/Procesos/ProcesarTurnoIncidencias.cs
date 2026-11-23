@@ -13,7 +13,8 @@ public sealed class ProcesarTurnoIncidencias(
     IEscritorSalidaIncidencias escritorSalida,
     IEscritorArchivoControl escritorControl,
     IReloj reloj,
-    ISistemaArchivos sistemaArchivos)
+    ISistemaArchivos sistemaArchivos,
+    HistorialTurnos historial)
 {
     public const string NombreProceso = "Incidencias";
 
@@ -55,6 +56,13 @@ public sealed class ProcesarTurnoIncidencias(
             return ResultadoProcesoTurno.Fallido(turno, errores);
         }
 
+        var huella = historial.Huella([solicitud.RutaLertek, solicitud.RutaGorila]);
+        var previo = historial.Previo(NombreProceso, turno, huella);
+        if (previo is not null && !solicitud.ConfirmarRepetido)
+        {
+            return ResultadoProcesoTurno.YaProcesado(turno, previo);
+        }
+
         var resultado = ProcesadorIncidencias.Procesar(lertek.Filas, gorila.Filas, turno);
         if (GorilaEsDeOtroTurno(gorila, resultado))
         {
@@ -72,9 +80,11 @@ public sealed class ProcesarTurnoIncidencias(
             return ResultadoProcesoTurno.Fallido(turno, [ex.Message]);
         }
 
+        var avisos = Avisos(resultado);
+        historial.Anotar(NombreProceso, turno, lertek.Metadatos.Grupo, huella, reloj.Ahora, rutaSalida, avisos);
         return new ResultadoProcesoTurno(
             true, turno, rutaSalida, rutaControl, resultado.Registros.Count, resultado.Errores.Count, [],
-            Avisos(resultado));
+            avisos, previo, Repetido: previo is not null);
     }
 
     private static bool GorilaEsDeOtroTurno(ReporteGorila gorila, ResultadoIncidencias resultado) =>

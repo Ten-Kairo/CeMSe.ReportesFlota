@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IncidentesTrafico.Aplicacion.Auditoria;
 using IncidentesTrafico.Aplicacion.Procesos;
+using IncidentesTrafico.Aplicacion.Puertos;
 using IncidentesTrafico.Presentacion.Navegacion;
 using IncidentesTrafico.Presentacion.Servicios;
 
@@ -13,7 +14,11 @@ namespace IncidentesTrafico.Presentacion.VistaModelos;
 /// sincronizada de SharePoint), ejecución en segundo plano, resultado y registro del trabajo en la auditoría.
 /// </summary>
 public abstract partial class ProcesoTurnoVistaModelo(
-    IServicioDialogos dialogos, RegistroTrabajo registro, ControlInactividad inactividad)
+    string nombreProceso,
+    IServicioDialogos dialogos,
+    RegistroTrabajo registro,
+    ControlInactividad inactividad,
+    IPreferencias preferencias)
     : FormularioVistaModelo
 {
     protected const string FiltroExcel = "Libros de Excel (*.xlsx)|*.xlsx";
@@ -21,7 +26,7 @@ public abstract partial class ProcesoTurnoVistaModelo(
     protected IServicioDialogos Dialogos { get; } = dialogos;
 
     [ObservableProperty]
-    private string _carpetaSalida = string.Empty;
+    private string _carpetaSalida = preferencias.CarpetaSalida(nombreProceso) ?? string.Empty;
 
     [ObservableProperty]
     private bool _reemplazarExistente;
@@ -43,14 +48,14 @@ public abstract partial class ProcesoTurnoVistaModelo(
 
     public abstract string Explicacion { get; }
 
-    protected abstract string NombreProceso { get; }
+    protected string NombreProceso { get; } = nombreProceso;
 
     protected abstract IReadOnlyList<string> Entradas { get; }
 
     /// <summary>Mensajes de los archivos de entrada que faltan por elegir.</summary>
     protected abstract IEnumerable<string> EntradasFaltantes();
 
-    protected abstract ResultadoProcesoTurno Ejecutar();
+    protected abstract ResultadoProcesoTurno Ejecutar(bool confirmarRepetido);
 
     protected string? ElegirExcel(string titulo) => Dialogos.SeleccionarArchivos(titulo, FiltroExcel).FirstOrDefault();
 
@@ -88,7 +93,12 @@ public abstract partial class ProcesoTurnoVistaModelo(
         using var ocupado = inactividad.Ocupado(); // un archivo grande no debe cerrar la sesión a mitad del proceso
         try
         {
-            var resultado = await Task.Run(Ejecutar).ConfigureAwait(true);
+            var resultado = await Task.Run(() => Ejecutar(confirmarRepetido: false)).ConfigureAwait(true);
+            if (resultado.RequiereConfirmacion && ConfirmarRepeticion(resultado))
+            {
+                resultado = await Task.Run(() => Ejecutar(confirmarRepetido: true)).ConfigureAwait(true);
+            }
+
             Mostrar(resultado);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -102,6 +112,12 @@ public abstract partial class ProcesoTurnoVistaModelo(
         }
     }
 
+    /// <summary>El turno o el mismo reporte ya está en el índice: se pregunta antes de repetirlo (queda auditado).</summary>
+    private bool ConfirmarRepeticion(ResultadoProcesoTurno resultado) => Dialogos.Confirmar(
+        "Turno ya procesado",
+        $"{resultado.Previo!.Describir()}{Environment.NewLine}{Environment.NewLine}" +
+        "¿Quieres procesarlo otra vez? La repetición quedará registrada en la auditoría.");
+
     private void Mostrar(ResultadoProcesoTurno resultado)
     {
         if (!resultado.Exitoso)
@@ -112,6 +128,7 @@ public abstract partial class ProcesoTurnoVistaModelo(
         }
 
         registro.TurnoProcesado(NombreProceso, resultado, Entradas);
+        preferencias.GuardarCarpetaSalida(NombreProceso, CarpetaSalida);
         Resultado =
             $"Turno {resultado.Turno}: {resultado.Registros:N0} registro(s) en la salida" +
             (resultado.FilasConError > 0 ? $", {resultado.FilasConError:N0} fila(s) excluidas." : ".") +
@@ -127,8 +144,9 @@ public abstract partial class ProcesoTurnoVistaModelo(
 
 /// <summary>Viajes: un reporte por turno (docs/03-proceso-viajes.md §8).</summary>
 public sealed partial class ProcesoViajesVistaModelo(
-    ProcesarTurnoViajes proceso, IServicioDialogos dialogos, RegistroTrabajo registro, ControlInactividad inactividad)
-    : ProcesoTurnoVistaModelo(dialogos, registro, inactividad)
+    ProcesarTurnoViajes proceso, IServicioDialogos dialogos, RegistroTrabajo registro, ControlInactividad inactividad,
+    IPreferencias preferencias)
+    : ProcesoTurnoVistaModelo(ProcesarTurnoViajes.NombreProceso, dialogos, registro, inactividad, preferencias)
 {
     [ObservableProperty]
     private string _rutaReporte = string.Empty;
@@ -138,7 +156,6 @@ public sealed partial class ProcesoViajesVistaModelo(
     public override string Explicacion =>
         "Elige el reporte de Viajes del turno y la carpeta de salida. El turno se identifica con el periodo del reporte.";
 
-    protected override string NombreProceso => ProcesarTurnoViajes.NombreProceso;
 
     protected override IReadOnlyList<string> Entradas => [RutaReporte];
 
@@ -159,14 +176,15 @@ public sealed partial class ProcesoViajesVistaModelo(
         }
     }
 
-    protected override ResultadoProcesoTurno Ejecutar() =>
-        proceso.Ejecutar(new SolicitudProcesoViajes(RutaReporte, CarpetaSalida, ReemplazarExistente));
+    protected override ResultadoProcesoTurno Ejecutar(bool confirmarRepetido) =>
+        proceso.Ejecutar(new SolicitudProcesoViajes(RutaReporte, CarpetaSalida, ReemplazarExistente, confirmarRepetido));
 }
 
 /// <summary>Incidencias: Lertek y Gorila del mismo turno (docs/04-proceso-incidencias.md §7).</summary>
 public sealed partial class ProcesoIncidenciasVistaModelo(
-    ProcesarTurnoIncidencias proceso, IServicioDialogos dialogos, RegistroTrabajo registro, ControlInactividad inactividad)
-    : ProcesoTurnoVistaModelo(dialogos, registro, inactividad)
+    ProcesarTurnoIncidencias proceso, IServicioDialogos dialogos, RegistroTrabajo registro, ControlInactividad inactividad,
+    IPreferencias preferencias)
+    : ProcesoTurnoVistaModelo(ProcesarTurnoIncidencias.NombreProceso, dialogos, registro, inactividad, preferencias)
 {
     [ObservableProperty]
     private string _rutaLertek = string.Empty;
@@ -180,7 +198,6 @@ public sealed partial class ProcesoIncidenciasVistaModelo(
         "Elige el reporte de Lertek y la lista de alarmas de Gorila del mismo turno, y la carpeta de salida. " +
         "El turno se identifica con el periodo del reporte de Lertek.";
 
-    protected override string NombreProceso => ProcesarTurnoIncidencias.NombreProceso;
 
     protected override IReadOnlyList<string> Entradas => [RutaLertek, RutaGorila];
 
@@ -215,6 +232,6 @@ public sealed partial class ProcesoIncidenciasVistaModelo(
         }
     }
 
-    protected override ResultadoProcesoTurno Ejecutar() =>
-        proceso.Ejecutar(new SolicitudProcesoIncidencias(RutaLertek, RutaGorila, CarpetaSalida, ReemplazarExistente));
+    protected override ResultadoProcesoTurno Ejecutar(bool confirmarRepetido) =>
+        proceso.Ejecutar(new SolicitudProcesoIncidencias(RutaLertek, RutaGorila, CarpetaSalida, ReemplazarExistente, confirmarRepetido));
 }

@@ -97,6 +97,50 @@ public class ProcesarTurnoViajesPruebas
         Assert.Equal("No se encontró el archivo \"x.xlsx\".", Assert.Single(resultado.ErroresBloqueantes));
     }
 
+    [Fact]
+    public void Un_turno_ya_procesado_pide_confirmar_y_la_repeticion_queda_marcada()
+    {
+        var dobles = new Dobles(TurnoNoche, DespuesDelTurno);
+        Assert.True(dobles.Caso().Ejecutar(new SolicitudProcesoViajes("primera.xlsx", Carpeta, false)).Exitoso);
+        var anotado = Assert.Single(dobles.Indice.Turnos);
+        Assert.Equal("T3 2026-10-13", anotado.Turno);
+        Assert.Equal("Nacional", anotado.Grupo);
+
+        var sinConfirmar = dobles.Caso().Ejecutar(new SolicitudProcesoViajes("otra.xlsx", Carpeta, true));
+        Assert.False(sinConfirmar.Exitoso);
+        Assert.True(sinConfirmar.RequiereConfirmacion);
+        Assert.Contains("ya se procesó", Assert.Single(sinConfirmar.ErroresBloqueantes), StringComparison.Ordinal);
+
+        var confirmado = dobles.Caso().Ejecutar(new SolicitudProcesoViajes("otra.xlsx", Carpeta, true, ConfirmarRepetido: true));
+        Assert.True(confirmado.Exitoso);
+        Assert.True(confirmado.Repetido);
+        Assert.Equal(2, dobles.Indice.Turnos.Count);
+    }
+
+    [Fact]
+    public void El_mismo_reporte_se_detecta_aunque_sea_de_otro_turno_por_su_huella()
+    {
+        var dobles = new Dobles(TurnoNoche, DespuesDelTurno);
+        dobles.Indice.Turnos.Add(new TurnoRegistrado(
+            "Viajes", new DateTime(2026, 10, 13, 7, 0, 0), "T1 2026-10-13", null, "reporte.xlsx", "otro", DespuesDelTurno, "x.xlsx"));
+
+        var resultado = dobles.Caso().Ejecutar(new SolicitudProcesoViajes("reporte.xlsx", Carpeta, false));
+
+        Assert.True(resultado.RequiereConfirmacion);
+    }
+
+    [Fact]
+    public void Si_el_indice_no_esta_disponible_el_turno_se_procesa_con_un_aviso()
+    {
+        var dobles = new Dobles(TurnoNoche, DespuesDelTurno);
+        dobles.Indice.FallaAlEscribir = true;
+
+        var resultado = dobles.Caso().Ejecutar(new SolicitudProcesoViajes("entrada.xlsx", Carpeta, false));
+
+        Assert.True(resultado.Exitoso);
+        Assert.Contains(resultado.Avisos, a => a.Contains("índice", StringComparison.Ordinal));
+    }
+
     private sealed class Dobles(MetadatosReporte metadatos, DateTime ahora, string[]? existentes = null)
         : ILectorReporteViajes, IReloj, ISistemaArchivos
     {
@@ -114,7 +158,9 @@ public class ProcesarTurnoViajesPruebas
 
         public DateTime Ahora => ahora;
 
-        public ProcesarTurnoViajes Caso() => new(this, Salida, Control, this, this);
+        public Seguridad.IndiceEnMemoria Indice { get; } = new();
+
+        public ProcesarTurnoViajes Caso() => new(this, Salida, Control, this, this, Indice.Historial());
 
         public ReporteViajes Leer(string ruta)
         {

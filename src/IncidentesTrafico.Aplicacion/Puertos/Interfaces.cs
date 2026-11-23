@@ -42,6 +42,14 @@ public interface IReloj
     DateTime Ahora { get; }
 }
 
+/// <summary>Preferencias de esta máquina que no son de seguridad (por ejemplo, la última carpeta de salida).</summary>
+public interface IPreferencias
+{
+    string? CarpetaSalida(string proceso);
+
+    void GuardarCarpetaSalida(string proceso, string carpeta);
+}
+
 public interface ISistemaArchivos
 {
     bool Existe(string ruta);
