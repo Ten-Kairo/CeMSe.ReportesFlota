@@ -53,6 +53,27 @@ public class AuditoriaVistaModeloPruebas
     }
 
     [Fact]
+    public void Tras_una_reinstalacion_los_eventos_anteriores_no_se_presentan_como_alteracion()
+    {
+        var vacio = new Dictionary<string, string>();
+        var (vm, _) = Crear(NivelAcceso.Administrador,
+            new EventoLeido(1, true, null, null, null, null, null, vacio, Legible: false),
+            new EventoLeido(2, true, null, null, null, null, null, vacio, Legible: false),
+            Evento(3, AccionesAuditoria.InicioSesion, "nuevoadmin"));
+
+        Assert.False(vm.HayProblemas);
+        Assert.Contains("Cadena íntegra", vm.Resumen, StringComparison.Ordinal);
+        Assert.Contains("2 evento(s) son de una instalación anterior", vm.Resumen, StringComparison.Ordinal);
+        Assert.DoesNotContain("ATENCIÓN", vm.Resumen, StringComparison.Ordinal);
+        var anterior = vm.Filas.Single(f => f.Secuencia == 1);
+        Assert.Equal("Otra clave", anterior.Integridad);
+        Assert.Equal("(instalación anterior)", anterior.Accion);
+
+        vm.SoloConProblemas = true;
+        Assert.Empty(vm.Filas);
+    }
+
+    [Fact]
     public void El_operador_ve_el_error_y_ninguna_fila()
     {
         var (vm, lector) = Crear(NivelAcceso.Operador, Evento(1, AccionesAuditoria.TurnoProcesado, "oper"));

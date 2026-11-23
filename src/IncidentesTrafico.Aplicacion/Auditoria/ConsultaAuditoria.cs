@@ -5,8 +5,9 @@ using IncidentesTrafico.Dominio.Seguridad;
 namespace IncidentesTrafico.Aplicacion.Auditoria;
 
 /// <summary>
-/// Un evento del log ya descifrado. Si no se pudo descifrar, solo se conoce la secuencia.
-/// <see cref="Integro"/> es falso si falta una línea anterior, alguien cambió una línea o no se puede descifrar.
+/// Un evento del log. <see cref="Integro"/> es falso si falta una línea anterior o alguien cambió o dañó la línea.
+/// <see cref="Legible"/> es falso si la línea está en su lugar pero no se puede descifrar con la clave actual:
+/// por ejemplo, eventos de una instalación anterior a una reinstalación. En ese caso solo se conoce la secuencia.
 /// </summary>
 public sealed record EventoLeido(
     long Secuencia,
@@ -16,13 +17,18 @@ public sealed record EventoLeido(
     string? Usuario,
     string? Maquina,
     string? CuentaWindows,
-    IReadOnlyDictionary<string, string> Detalle);
+    IReadOnlyDictionary<string, string> Detalle,
+    bool Legible = true);
 
 /// <param name="Ruta">Ubicación del log, o null si no hay carpeta configurada.</param>
 /// <param name="Pendientes">Eventos en la cola local que aún no llegan a la carpeta compartida.</param>
 public sealed record LecturaAuditoria(string? Ruta, IReadOnlyList<EventoLeido> Eventos, int Pendientes)
 {
+    /// <summary>Líneas borradas, alteradas o dañadas: esto sí es una alerta.</summary>
     public int ConProblemas => Eventos.Count(e => !e.Integro);
+
+    /// <summary>Líneas en su lugar que no se pueden leer con esta clave (instalación anterior). No es una alteración.</summary>
+    public int NoLegibles => Eventos.Count(e => e.Integro && !e.Legible);
 }
 
 /// <summary>Lee y verifica el log de auditoría con la clave privada de auditoría.</summary>

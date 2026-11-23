@@ -110,6 +110,11 @@ public sealed class RegistroAuditoriaArchivoPruebas : IDisposable
         Assert.Equal("intruso", aviso.Evento.Usuario);
         using var llavesIntruso = _usuarios.Verificar(_usuarios.Cargar(), intruso.Id, "Intruso-2026-x")!;
         Assert.Null(LectorAuditoria.Leer(RutaLog, llavesIntruso.PrivadaAuditoria!).Single().Evento);
+
+        // El nuevo Administrador no lo puede leer, pero tampoco aparece como alteración.
+        var lectura = new LectorAuditoriaArchivo(registro, _estado).Leer(llavesIntruso.PrivadaAuditoria!);
+        Assert.Equal(0, lectura.ConProblemas);
+        Assert.Equal(1, lectura.NoLegibles);
     }
 
     [Fact]

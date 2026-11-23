@@ -151,6 +151,8 @@ public sealed class RegistroAuditoriaArchivo(
 /// <summary>Lee y verifica el log con la clave privada de auditoría.</summary>
 internal static class LectorAuditoria
 {
+    /// <param name="CadenaValida">La línea está en su lugar (secuencia y hash de la anterior) y es una línea del log válida.</param>
+    /// <param name="Evento">El evento descifrado, o null si no se puede leer con esta clave (por ejemplo, de una instalación anterior).</param>
     public sealed record EventoLeido(long Secuencia, EventoDto? Evento, bool CadenaValida);
 
     public static IReadOnlyList<EventoLeido> Leer(string ruta, byte[] privadaAuditoria)
@@ -184,7 +186,9 @@ internal static class LectorAuditoria
             var valida = dto.Secuencia == secuenciaEsperada && dto.HashAnterior == hashEsperado;
             var datos = Descifrar(privadaAuditoria, dto.Evento);
             var evento = datos is null ? null : LeerEvento(datos);
-            eventos.Add(new EventoLeido(dto.Secuencia, evento, valida && evento is not null));
+            // Descifrar y verificar la cadena son cosas distintas: un evento cifrado con la clave de una
+            // instalación anterior no se puede leer, pero sigue en su lugar y no está alterado.
+            eventos.Add(new EventoLeido(dto.Secuencia, evento, valida));
             hashEsperado = RegistroAuditoriaArchivo.HashDeLinea(linea);
             secuenciaEsperada = dto.Secuencia + 1;
         }
@@ -240,7 +244,7 @@ public sealed class LectorAuditoriaArchivo(RegistroAuditoriaArchivo registro, Es
         var eventos = LectorAuditoria.Leer(ruta, privadaAuditoria)
             .Select(e => new EventoLeido(
                 e.Secuencia, e.CadenaValida, e.Evento?.FechaLocal, e.Evento?.Accion, e.Evento?.Usuario, e.Evento?.Maquina,
-                e.Evento?.CuentaWindows, e.Evento?.Detalle ?? new Dictionary<string, string>()))
+                e.Evento?.CuentaWindows, e.Evento?.Detalle ?? new Dictionary<string, string>(), Legible: e.Evento is not null))
             .ToList();
         return new LecturaAuditoria(ruta, eventos, pendientes);
     }

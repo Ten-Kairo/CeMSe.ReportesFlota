@@ -63,8 +63,12 @@ public sealed partial class AuditoriaVistaModelo : FormularioVistaModelo
         Resumen =
             $"{lectura.Eventos.Count:N0} evento(s). " +
             (HayProblemas
-                ? $"ATENCIÓN: {lectura.ConProblemas:N0} con problemas de integridad (líneas borradas, alteradas o ilegibles)."
+                ? $"ATENCIÓN: {lectura.ConProblemas:N0} con problemas de integridad (líneas borradas, alteradas o dañadas)."
                 : "Cadena íntegra: no falta ni se alteró ninguna línea.") +
+            (lectura.NoLegibles > 0
+                ? $" {lectura.NoLegibles:N0} evento(s) son de una instalación anterior: están completos, pero se cifraron con " +
+                  "otra clave y solo se pueden leer con ella (no es una alteración)."
+                : string.Empty) +
             (lectura.Pendientes > 0 ? $" {lectura.Pendientes:N0} evento(s) esperan en esta máquina a que la carpeta esté disponible." : string.Empty) +
             (lectura.Ruta is null ? string.Empty : $"{Environment.NewLine}Log: {lectura.Ruta}");
         Aplicar();
@@ -95,10 +99,15 @@ public sealed partial class AuditoriaVistaModelo : FormularioVistaModelo
     private static FilaAuditoria Fila(EventoLeido e) => new(
         e.Secuencia,
         e.Fecha?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—",
-        e.Accion ?? "(no se puede leer)",
+        e.Accion ?? (e.Integro ? "(instalación anterior)" : "(no se puede leer)"),
         e.Usuario ?? "—",
         e.Maquina ?? "—",
         string.Join("; ", e.Detalle.Select(d => $"{d.Key}: {d.Value}")),
-        e.Integro ? "Correcta" : "Problema",
+        e switch
+        {
+            { Integro: false } => "Problema",
+            { Legible: false } => "Otra clave",
+            _ => "Correcta",
+        },
         e.Integro);
 }
