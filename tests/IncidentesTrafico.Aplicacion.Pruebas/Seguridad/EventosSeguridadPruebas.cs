@@ -25,6 +25,35 @@ public class EventosSeguridadPruebas
         Assert.Equal("Operador", evento.Detalle["Nivel"]);
     }
 
+    [Fact]
+    public void Un_reloj_atrasado_respecto_de_la_ultima_hora_vista_queda_registrado()
+    {
+        var escenario = new Escenario();
+        escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, Clave);
+        escenario.EntrarComo("jperez", Clave);
+        var vista = escenario.Hora.Ultima;
+
+        escenario.Entorno.Ahora -= TimeSpan.FromHours(3); // alguien atrasa el reloj de la PC
+        Assert.True(escenario.InicioSesion.Iniciar("jperez", Clave).Exitoso); // no bloquea: solo registra
+
+        Assert.Equal([AccionesAuditoria.RelojAtrasado, AccionesAuditoria.InicioSesion], escenario.Acciones);
+        Assert.Equal("jperez", escenario.Auditoria.Eventos[0].Usuario);
+        Assert.Equal(vista, escenario.Hora.Ultima); // la referencia sigue siendo la hora más reciente
+    }
+
+    [Fact]
+    public void Un_ajuste_pequeno_del_reloj_no_se_considera_atraso()
+    {
+        var escenario = new Escenario();
+        escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, Clave);
+        escenario.EntrarComo("jperez", Clave);
+
+        escenario.Entorno.Ahora -= TimeSpan.FromMinutes(2);
+        escenario.InicioSesion.Iniciar("jperez", Clave);
+
+        Assert.Equal([AccionesAuditoria.InicioSesion], escenario.Acciones);
+    }
+
     [Theory]
     [InlineData(NivelAcceso.Operador, "Acceso rechazado")]
     [InlineData(NivelAcceso.Administrador, "Solo puede reautorizar la máquina")]

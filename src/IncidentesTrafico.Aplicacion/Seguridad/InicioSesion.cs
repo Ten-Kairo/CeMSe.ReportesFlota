@@ -21,8 +21,12 @@ public sealed class InicioSesion(
     IRegistroAuditoria auditoria,
     IEquipo equipo,
     IReloj reloj,
-    ContextoSesion contexto)
+    ContextoSesion contexto,
+    IRegistroHora registroHora)
 {
+    /// <summary>Margen para ajustes normales del reloj (sincronización con el servidor de hora).</summary>
+    public static readonly TimeSpan ToleranciaReloj = TimeSpan.FromMinutes(5);
+
     public const string MensajeCredencialesIncorrectas = "Usuario o contraseña incorrectos.";
     private const string AutorRecuperacion = "(clave de recuperación)";
     private const int LargoMaximoUsuarioRegistrado = 64;
@@ -132,12 +136,33 @@ public sealed class InicioSesion(
         intentos.Guardar(nombreNormalizado, IntentosInicioSesion.Ninguno);
     }
 
+    /// <summary>
+    /// R-05: si el reloj marca una hora anterior a la última vista (más allá de la tolerancia), alguien lo
+    /// atrasó y las fechas de la auditoría y de los turnos dejan de ser confiables: queda registrado.
+    /// Se compara en UTC para que un cambio de horario no cuente como atraso.
+    /// </summary>
+    private void RevisarReloj(string usuario)
+    {
+        var ahora = reloj.Ahora.ToUniversalTime();
+        var ultima = registroHora.UltimaVista();
+        if (ultima is { } anterior && ahora < anterior - ToleranciaReloj)
+        {
+            _eventos.Registrar(AccionesAuditoria.RelojAtrasado, usuario,
+                ("UltimaHoraVistaUtc", anterior.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)),
+                ("HoraActualUtc", ahora.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)));
+            return; // se conserva la hora más reciente como referencia
+        }
+
+        registroHora.Guardar(ahora);
+    }
+
     private ResultadoInicioSesion AbrirSesion(ArchivoUsuarios archivo, CuentaUsuario cuenta, LlavesUsuario llaves)
     {
         var maquinaAutorizada = string.Equals(
             archivo.MaquinaAutorizada, equipo.NombreMaquina, StringComparison.OrdinalIgnoreCase);
         var esAdministrador = cuenta.Usuario.Nivel == NivelAcceso.Administrador;
         var usuario = cuenta.Usuario.NombreUsuario;
+        RevisarReloj(usuario);
         if (!maquinaAutorizada)
         {
             _eventos.Registrar(AccionesAuditoria.MaquinaNoAutorizada, usuario,

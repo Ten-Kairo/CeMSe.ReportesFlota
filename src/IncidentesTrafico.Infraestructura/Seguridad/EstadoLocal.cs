@@ -104,6 +104,29 @@ public sealed class EstadoLocal(string carpeta)
     }
 }
 
+/// <summary>Última hora (UTC) vista al iniciar sesión, en <c>ultima-hora.txt</c> del estado local (R-05).</summary>
+public sealed class RegistroHoraLocal(EstadoLocal estado) : IRegistroHora
+{
+    private const string Archivo = "ultima-hora.txt";
+
+    public DateTime? UltimaVista()
+    {
+        var ruta = Path.Combine(estado.Carpeta, Archivo);
+        return File.Exists(ruta) &&
+               DateTime.TryParse(File.ReadAllText(ruta).Trim(), System.Globalization.CultureInfo.InvariantCulture,
+                   System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var hora)
+            ? hora
+            : null;
+    }
+
+    public void Guardar(DateTime hora)
+    {
+        Directory.CreateDirectory(estado.Carpeta);
+        File.WriteAllText(Path.Combine(estado.Carpeta, Archivo),
+            hora.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+    }
+}
+
 internal sealed record InstalacionAnclada(string RutaArchivoUsuarios, string ClavePublicaAuditoria, string? RutaLog);
 
 /// <summary>

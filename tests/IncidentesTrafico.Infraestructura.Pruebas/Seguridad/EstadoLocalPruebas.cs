@@ -31,4 +31,18 @@ public sealed class EstadoLocalPruebas : IDisposable
 
         Assert.Equal("ABCD 1234", new EstadoLocal(_carpeta).LeerAncla());
     }
+
+    [Fact]
+    public void La_ultima_hora_vista_se_guarda_en_utc()
+    {
+        var registro = new RegistroHoraLocal(new EstadoLocal(_carpeta));
+        Assert.Null(registro.UltimaVista());
+
+        var hora = new DateTime(2026, 11, 23, 18, 30, 15, DateTimeKind.Utc);
+        registro.Guardar(hora);
+
+        var leida = new RegistroHoraLocal(new EstadoLocal(_carpeta)).UltimaVista();
+        Assert.Equal(hora, leida);
+        Assert.Equal(DateTimeKind.Utc, leida!.Value.Kind);
+    }
 }

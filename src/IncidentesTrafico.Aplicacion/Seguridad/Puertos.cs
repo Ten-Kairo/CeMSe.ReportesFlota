@@ -50,6 +50,14 @@ public interface IRegistroIntentos
     void Guardar(string nombreUsuario, IntentosInicioSesion intentos);
 }
 
+/// <summary>La hora más reciente que vio la aplicación en esta máquina (R-05: reloj atrasado o manipulado).</summary>
+public interface IRegistroHora
+{
+    DateTime? UltimaVista();
+
+    void Guardar(DateTime hora);
+}
+
 public interface IEquipo
 {
     string NombreMaquina { get; }

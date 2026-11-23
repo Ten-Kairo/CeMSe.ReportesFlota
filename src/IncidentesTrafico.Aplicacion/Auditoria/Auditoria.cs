@@ -34,6 +34,9 @@ public static class AccionesAuditoria
 
     /// <summary>El Administrador movió el log de auditoría a otra carpeta.</summary>
     public const string CarpetaAuditoriaCambiada = "CarpetaAuditoriaCambiada";
+
+    /// <summary>Al entrar, el reloj de la PC marcaba una hora anterior a la última vista (R-05).</summary>
+    public const string RelojAtrasado = "RelojAtrasado";
 }
 
 /// <summary>Arma y registra eventos con la fecha y la máquina actuales.</summary>

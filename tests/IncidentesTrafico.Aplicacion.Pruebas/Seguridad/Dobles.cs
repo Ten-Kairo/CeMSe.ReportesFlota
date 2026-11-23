@@ -165,6 +165,15 @@ internal sealed class IndiceEnMemoria : IIndiceTurnos, IHuellaArchivos, IPrefere
     public HistorialTurnos Historial(ContextoSesion? contexto = null) => new(this, this, contexto ?? new ContextoSesion());
 }
 
+internal sealed class HoraEnMemoria : IRegistroHora
+{
+    public DateTime? Ultima { get; set; }
+
+    public DateTime? UltimaVista() => Ultima;
+
+    public void Guardar(DateTime hora) => Ultima = hora;
+}
+
 internal sealed class IntentosEnMemoria : IRegistroIntentos
 {
     private readonly Dictionary<string, IntentosInicioSesion> _intentos = [];
@@ -207,7 +216,9 @@ internal sealed class Escenario
 
     public ContextoSesion Contexto { get; } = new();
 
-    public InicioSesion InicioSesion => new(Repositorio, Intentos, Auditoria, Entorno, Entorno, Contexto);
+    public InicioSesion InicioSesion => new(Repositorio, Intentos, Auditoria, Entorno, Entorno, Contexto, Hora);
+
+    public HoraEnMemoria Hora { get; } = new();
 
     public GestionUsuarios Usuarios => new(Repositorio, Contexto, Entorno, Entorno, Auditoria);
 

@@ -230,6 +230,7 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 | Acción | Dónde | Usuario | Detalle |
 |---|---|---|---|
 | `InicioSesion` | `InicioSesion` en máquina autorizada | Quien entra | `Nivel` |
+| `RelojAtrasado` | `InicioSesion`, si el reloj marca más de 5 min antes de la última hora vista (en UTC, `IRegistroHora`). No bloquea | Quien entra | `UltimaHoraVistaUtc`, `HoraActualUtc` |
 | `CierreSesion` | `SalidaSesion.Cerrar(MotivoCierre)` | Quien sale | `Motivo`: "Cerrada por el usuario", "Inactividad" o "Se cerró la aplicación" |
 | `MaquinaNoAutorizada` | `InicioSesion` desde otra máquina | Quien intenta | `MaquinaAutorizada`; `Resultado` ("Acceso rechazado" o, para el Administrador, "Solo puede reautorizar la máquina") |
 | `IntentosFallidosRepetidos` | `InicioSesion`, al 5.º fallo seguido | Lo que se escribió | `intentos`, `motivo` |
@@ -352,6 +353,7 @@ Carpeta `%LOCALAPPDATA%\IncidentesTrafico`, que se puede escribir sin permisos d
 |---|---|
 | `ancla-clave-firma.txt` | Huella de la clave de firma vista por primera vez en esta máquina. Si existe, hay `InstalacionPrevia` y `Inicializar` se niega salvo con `reemplazaInstalacionPrevia` |
 | `instalacion-anclada.json` | Ruta de `usuarios.sec`, clave pública de auditoría y ruta del log de la instalación verificada. Se actualiza al inicializar y al verificar el archivo; sirve para avisar de una reinstalación aunque falte `usuarios.sec` |
+| `ultima-hora.txt` | Hora UTC más reciente vista al iniciar sesión (`RegistroHoraLocal : IRegistroHora`, R-05). Si el reloj se atrasa, no se sobrescribe |
 | `preferencias.json` | Última carpeta de salida por proceso (`PreferenciasLocales : IPreferencias`). No es de seguridad |
 | `logs\tecnico-AAAA-MM.log` | Log técnico (`LogTecnico`): arranque y errores no controlados con tipo, mensaje, causa y pila. Un archivo por mes; al arrancar se borran los de más de 6 meses. Nunca contraseñas ni contenido de reportes. No es la auditoría |
 | `intentos.json` | Conteo de fallos seguidos por usuario (`RegistroIntentosLocal`, protegido con un `Lock` entre hilos) |
@@ -578,3 +580,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-23 | Carpeta de auditoría configurable desde "Archivos del programa" (`CambioCarpetaAuditoria`, `IArchivoAuditoria` en `RegistroAuditoriaArchivo`): mueve el log completo y registra `CarpetaAuditoriaCambiada`. El lector `.csv` queda en espera de ejemplos (§3.3, §5.1, §10) |
 | 2026-11-23 | `CambioCarpetaAuditoria.Validar`: la pantalla revisa la carpeta antes de pedir confirmación y explica de inmediato por qué no sirve (§3.3, §5.1) |
 | 2026-11-23 | R-17: el Inicio del Administrador avisa de copias en conflicto de OneDrive (`AvisosAdministrador`, `CopiasEnConflictoOneDrive`) (§3.3, §4.3, §5.1) |
+| 2026-11-23 | R-05: al iniciar sesión se compara el reloj con la última hora vista y un atraso de más de 5 minutos queda en la auditoría como `RelojAtrasado` (`IRegistroHora`, `RegistroHoraLocal`) (§3.3, §4.5) |

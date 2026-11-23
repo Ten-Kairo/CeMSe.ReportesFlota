@@ -74,7 +74,7 @@ Probabilidad (P) e Impacto (I): **A**lta · **M**edia · **B**aja.
 | R-02 | Se olvida la contraseña de todos los admin y los logs quedan ilegibles | B | A | Al menos 2 admins + clave de recuperación [D-27] |
 | R-03 | Se copia el archivo de usuarios y se intenta adivinar las contraseñas sin conexión (fuerza bruta) | M | A | Contraseñas con hash PBKDF2-SHA256 de alto costo (≥600 mil iteraciones), sal única por usuario y longitud mínima [D-26]. En la aplicación no hay bloqueo: los intentos repetidos quedan en la auditoría |
 | R-04 | Conversión numérica errónea silenciosa | A | A | *Se revisa con los ejemplos* |
-| R-05 | Reloj de la PC incorrecto o manipulado | M | M | UTC + zona horaria; detección de saltos hacia atrás |
+| R-05 | Reloj de la PC incorrecto o manipulado | M | M | UTC + zona horaria; detección de saltos hacia atrás. **Implementado (2026-11-23):** al iniciar sesión, un atraso de más de 5 minutos respecto de la última hora vista se registra como `RelojAtrasado` (no bloquea) |
 | R-06 | ~~Cuentas de Windows compartidas~~ | — | — | **Resuelto** con el login propio de la app (D-19) |
 | R-07 | Archivo abierto en Excel o **aún sincronizando** en OneDrive (solo en la nube, no descargado) | A | M | Detectar el bloqueo o los archivos "solo en línea" y avisar con un mensaje claro |
 | R-11 | Datos personales en los logs | B | A | Reducido por D-08: solo metadatos del proceso, sin contenido de celdas |

@@ -117,6 +117,7 @@ public partial class App : Application
         servicios.AddSingleton<IConfiguracion>(_ => ConfiguracionArchivo.JuntoAlEjecutable());
         servicios.AddSingleton(_ => EstadoLocal.DelUsuario());
         servicios.AddSingleton<IRegistroIntentos, RegistroIntentosLocal>();
+        servicios.AddSingleton<IRegistroHora, RegistroHoraLocal>();
         servicios.AddSingleton(p => new RepositorioUsuariosArchivo(
             p.GetRequiredService<IConfiguracion>(), p.GetRequiredService<EstadoLocal>(), p.GetRequiredService<IReloj>()));
         servicios.AddSingleton<IRepositorioUsuarios>(p => p.GetRequiredService<RepositorioUsuariosArchivo>());
