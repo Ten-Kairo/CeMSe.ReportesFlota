@@ -1,6 +1,6 @@
 # Dudas abiertas y riesgos de operación — IncidentesTrafico
 
-> Estado: **v0.3** (2026-11-22). Incluye las respuestas a D-01…D-11, D-19, D-23, D-24, D-27, D-29 y D-32.
+> Estado: **v0.4** (2026-11-23). Cambios de alcance en espera: CA-01…CA-03 (§3b). v0.3 (2026-11-22): Incluye las respuestas a D-01…D-11, D-19, D-23, D-24, D-27, D-29 y D-32.
 > Prioridad: **Bloqueante** (impide avanzar en una fase) · **Alta** · **Media** · **Baja**.
 > Cada duda abierta trae una **propuesta por defecto**: si no hay respuesta, se avanza con ella.
 
@@ -90,6 +90,63 @@ Probabilidad (P) e Impacto (I): **A**lta · **M**edia · **B**aja.
 
 ---
 
+## 3b. Cambios de alcance en espera
+
+Propuestas analizadas que **no** se implementan por ahora. La aplicación se queda como está hasta que se confirmen.
+
+### CA-01 · Varias máquinas con la misma carpeta de SharePoint (2026-11-23)
+
+**Pregunta:** ¿pueden usar la aplicación varias PCs de la misma red, todas apuntando a la misma carpeta de SharePoint con los usuarios?
+
+**Hoy:** no. D-32 define una sola máquina autorizada; en otra PC solo un Administrador puede entrar, y únicamente para reautorizarla.
+
+**Decisión (2026-11-23):** se documenta como cambio de alcance; se mantiene una sola máquina.
+
+| Pieza | Problema con varias máquinas | Cambio necesario |
+|---|---|---|
+| Máquina autorizada | `usuarios.sec` guarda una sola máquina | Lista de máquinas autorizadas administrada por el Administrador (agregar o quitar), con evento en la auditoría |
+| Log de auditoría | Todas escribirían el mismo `auditoria.alog`. OneDrive no mezcla líneas: crea copias en conflicto y se rompe la cadena | Un log por máquina (`auditoria-<PC>.alog`), cada uno con su cadena; la pantalla de Auditoría los junta y ordena por fecha. Migrar el log actual sin perder su cadena |
+| Índice de turnos | Mismo problema: un solo archivo al que todas agregan | Un índice por máquina, leídos juntos al revisar repeticiones |
+| Cambios de usuarios | Dos administradores editando a la vez en equipos distintos; OneDrive tarda en sincronizar | Bloqueo `.lock` (hoy pendiente) y aviso de cambios sin sincronizar |
+
+Ya funciona igual en varias máquinas: usuarios y niveles compartidos, y el estado local de cada equipo (huella anclada, intentos, hora vista, preferencias, log técnico, instancia única).
+
+Límites que no se eliminan: OneDrive tarda de segundos a minutos en llevar un cambio a otra PC; y si dos personas procesan el mismo turno casi a la vez, el aviso de repetición puede no llegar a tiempo (queda en la auditoría, pero no se impide).
+
+Esfuerzo estimado: mediano. Lo más delicado es el log por máquina. Implica revisar D-32, R-13, R-20 y R-21.
+
+### CA-02 · Qué turnos puede procesar cada nivel (2026-11-23)
+
+**Pedido:** que Administradores y Auditores puedan procesar registros fuera de turno, y que el usuario del turno 3 del domingo pueda procesar los tres turnos del domingo.
+
+**Hoy:** no hay restricción por turno. Cualquier nivel procesa cualquier turno que ya haya terminado; la app no sabe qué usuario trabaja qué día ni qué turno.
+
+**Decisión (2026-11-23):** queda como propuesta futura; faltan definir casos de uso.
+
+Propuesta analizada (recomendada: A + C):
+
+| Punto | Opción | Regla |
+|---|---|---|
+| Base | — | El Operador solo procesa el turno que acaba de terminar (el inmediato anterior a la hora en que procesa) |
+| Fuera de turno (Administrador y Auditor) | **A** | Cualquier turno ya terminado, aunque no sea el inmediato anterior |
+| | B | Además, reportes cuyo periodo no es un turno (por ejemplo, el mensual) o turnos que aún no terminan |
+| Domingo, turno 3 | **C** | Quien procesa durante el T3 del domingo (dom 23:00 – lun 06:59) puede procesar también T1 y T2 del domingo; el T3 lo procesa el turno del lunes, porque termina a las 06:59:59 |
+| | D | Además, una ventana de gracia el lunes de 07:00 a 07:59 para que el usuario del T3 procese su propio turno |
+
+Por definir: si el "usuario del domingo" se deduce de la hora en que procesa o se asigna por usuario (calendario de turnos), y si un procesamiento fuera de turno debe pedir confirmación y quedar marcado en la auditoría.
+
+### CA-03 · Bitácora e inicio de sesión en SQL (2026-11-23)
+
+**Contexto:** la empresa se interesa en el programa y podría extender su uso, integrando la auditoría (bitácora) y el inicio de sesión con SQL. Esto revisa D-09 ("sin SQL"), D-23 y D-24.
+
+**Decisión (2026-11-23):** a futuro; faltan definir los casos de uso nuevos.
+
+El diseño ya lo permite sin rehacer la lógica: usuarios, auditoría, índice de turnos y lectura de la auditoría son **puertos** de la capa de Aplicación (`IRepositorioUsuarios`, `IRegistroAuditoria`, `ILectorAuditoria`, `IIndiceTurnos`). Pasar a SQL es escribir implementaciones nuevas en Infraestructura y elegirlas en la UI; las reglas y las pantallas no cambian.
+
+Por definir cuando se retome: motor y quién lo administra; si el login usa cuentas propias o las de la empresa (Active Directory / Entra ID); qué pasa sin conexión a la base (hoy hay cola local); cómo se conserva la integridad de la bitácora en SQL (cadena de hashes, permisos de solo inserción); migración de `usuarios.sec` y de `auditoria.alog` existentes. Con SQL también se resolverían de forma natural CA-01 (varias máquinas) y el bloqueo entre administradores.
+
+---
+
 ## 4. Plantilla para especificar reglas (para cuando envíes los ejemplos)
 
 ```
@@ -128,3 +185,6 @@ Notas:
 | 2026-11-22 | D-27 | Clave de recuperación impresa |
 | 2026-11-22 | D-29 | Se asume que el `.exe` portable se puede ejecutar; se valida después |
 | 2026-11-22 | D-32 | El ejecutable opera en una sola máquina autorizada |
+| 2026-11-23 | CA-01 | Varias máquinas con la misma carpeta de SharePoint: documentado como cambio de alcance; por ahora se mantiene una sola máquina |
+| 2026-11-23 | CA-02 | Turnos que puede procesar cada nivel (fuera de turno, domingo T3): propuesta futura, sin implementar |
+| 2026-11-23 | CA-03 | Bitácora e inicio de sesión en SQL: posible extensión futura; faltan casos de uso |
