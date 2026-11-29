@@ -116,6 +116,7 @@ public sealed partial class UsuariosVistaModelo : FormularioVistaModelo
         Resumen = $"{_todas.Count} usuario(s): {activos} activo(s), {_todas.Count - activos} inactivo(s).";
         Aplicar();
         Seleccionado = Filas.FirstOrDefault(f => f.Id == seleccionado); // conserva la selección tras un cambio
+        RecargarMaquinas();
     }
 
     private void Aplicar()
@@ -128,6 +129,39 @@ public sealed partial class UsuariosVistaModelo : FormularioVistaModelo
                                  f.NombreCompleto.Contains(texto, StringComparison.CurrentCultureIgnoreCase)))
         {
             Filas.Add(fila);
+        }
+    }
+
+    /// <summary>Máquinas autorizadas para usar la aplicación con la misma carpeta compartida (CA-01).</summary>
+    public ObservableCollection<string> Maquinas { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(QuitarMaquinaCommand))]
+    private string? _maquinaSeleccionada;
+
+    private bool HayMaquina() => PuedeAdministrar && MaquinaSeleccionada is not null;
+
+    [RelayCommand(CanExecute = nameof(HayMaquina))]
+    private void QuitarMaquina()
+    {
+        var maquina = MaquinaSeleccionada!;
+        if (!_dialogos.Confirmar("Máquinas autorizadas", $"¿Quitar la máquina \"{maquina}\"? Ya no podrá usar la aplicación hasta que un Administrador la vuelva a autorizar."))
+        {
+            return;
+        }
+
+        Ejecutar(_gestion.QuitarMaquina(maquina), $"Máquina \"{maquina}\" quitada de las autorizadas.");
+    }
+
+    private void RecargarMaquinas()
+    {
+        Maquinas.Clear();
+        if (_gestion.Maquinas() is { Exitoso: true } r)
+        {
+            foreach (var m in r.Valor!)
+            {
+                Maquinas.Add(m);
+            }
         }
     }
 

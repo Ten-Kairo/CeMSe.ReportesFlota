@@ -362,6 +362,14 @@
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Text="Usuarios" Style="{StaticResource Titulo}" />
       <StackPanel DockPanel.Dock="Bottom">
+        <GroupBox Header="Máquinas autorizadas (misma carpeta compartida)" Padding="8" Margin="0,8,0,0" HorizontalAlignment="Left" MinWidth="360">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Quitar" Command="{Binding QuitarMaquinaCommand}" VerticalAlignment="Top" Margin="8,0,0,0"
+                    Visibility="{Binding PuedeAdministrar, Converter={StaticResource VisibleSi}}" />
+            <ListBox ItemsSource="{Binding Maquinas}" SelectedItem="{Binding MaquinaSeleccionada}" MaxHeight="110" />
+          </DockPanel>
+        </GroupBox>
+        <TextBlock Text="Para agregar una máquina, un Administrador inicia sesión en ella y la autoriza." Foreground="#666" Margin="0,4,0,0" />
         <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
                    Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
         <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />

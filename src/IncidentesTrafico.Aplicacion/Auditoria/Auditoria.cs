@@ -31,7 +31,13 @@ public static class AccionesAuditoria
     public const string InicioSesion = "InicioSesion";
     public const string CierreSesion = "CierreSesion";
     public const string MaquinaNoAutorizada = "MaquinaNoAutorizada";
-    public const string MaquinaReautorizada = "MaquinaReautorizada";
+    public const string MaquinaReautorizada = "MaquinaReautorizada"; // eventos anteriores a CA-01
+
+    /// <summary>Se agregó una máquina a las autorizadas.</summary>
+    public const string MaquinaAutorizada = "MaquinaAutorizada";
+
+    /// <summary>Se quitó una máquina de las autorizadas.</summary>
+    public const string MaquinaRetirada = "MaquinaRetirada";
     public const string AccesoConClaveRecuperacion = "AccesoConClaveRecuperacion";
     public const string UsuariosConsultados = "UsuariosConsultados";
     public const string UsuarioCreado = "UsuarioCreado";

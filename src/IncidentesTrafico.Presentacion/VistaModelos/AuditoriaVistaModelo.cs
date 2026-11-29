@@ -87,7 +87,8 @@ public sealed partial class AuditoriaVistaModelo : FormularioVistaModelo
         }
 
         var lectura = resultado.Valor!;
-        _todas = lectura.Eventos.OrderByDescending(e => e.Secuencia).Select(Fila).ToList();
+        // Con un log por máquina, el orden común es la fecha (la secuencia es de cada log).
+        _todas = lectura.Eventos.OrderByDescending(e => e.Fecha ?? DateTime.MinValue).ThenByDescending(e => e.Secuencia).Select(Fila).ToList();
         HayProblemas = lectura.ConProblemas > 0;
         Resumen =
             $"{lectura.Eventos.Count:N0} evento(s). " +

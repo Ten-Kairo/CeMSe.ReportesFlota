@@ -23,31 +23,52 @@ internal sealed record EventoDto(
 internal sealed record LineaLogDto(long Secuencia, string HashAnterior, SobreHibrido Evento);
 
 /// <summary>
-/// Log único en la carpeta de SharePoint (D-24): auditoria.alog, una línea JSON por evento.
+/// Log en la carpeta de SharePoint, **uno por máquina** (CA-01): auditoria_&lt;MÁQUINA&gt;.alog, una línea JSON por evento.
+/// Así dos máquinas nunca escriben el mismo archivo y OneDrive no genera conflictos. El auditoria.alog de antes de
+/// CA-01 se sigue leyendo.
 /// Cada evento se cifra con la clave pública de auditoría (cualquiera puede escribir; solo el Auditor
 /// y el Administrador pueden leer) y queda encadenado al anterior para detectar borrados o cambios.
 /// </summary>
 public sealed class RegistroAuditoriaArchivo(
-    IConfiguracion configuracion, RepositorioUsuariosArchivo usuarios, EstadoLocal estadoLocal) : IRegistroAuditoria, IArchivoAuditoria
+    IConfiguracion configuracion, RepositorioUsuariosArchivo usuarios, EstadoLocal estadoLocal, string? maquina = null)
+    : IRegistroAuditoria, IArchivoAuditoria
 {
+    /// <summary>Log único de antes de CA-01; se sigue leyendo, ya no se escribe.</summary>
     public const string NombreArchivo = "auditoria.alog";
+
+    private readonly string _maquina = maquina ?? Environment.MachineName;
+
+    /// <summary>"auditoria_PC-OPER-03.alog". Los caracteres no válidos en un nombre de archivo se cambian por "_".</summary>
+    public static string ArchivoDeMaquina(string maquina) =>
+        $"auditoria_{string.Concat(maquina.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c))}.alog";
+
+    /// <summary>Todos los logs de la carpeta: el de antes de CA-01 y uno por máquina.</summary>
+    public static IReadOnlyList<string> Logs(string carpeta) =>
+        Directory.Exists(carpeta)
+            ? [.. Directory.GetFiles(carpeta, "auditoria_*.alog").Concat(new[] { Path.Combine(carpeta, NombreArchivo) }.Where(File.Exists))
+                .Order(StringComparer.OrdinalIgnoreCase)]
+            : [];
 
     public string? CarpetaActual() => RutaLog() is { } ruta ? Path.GetDirectoryName(ruta) : null;
 
-    public bool ExisteEn(string carpeta) => File.Exists(Path.Combine(carpeta, NombreArchivo));
+    public bool ExisteEn(string carpeta) => Logs(carpeta).Count > 0;
 
+    /// <summary>Mueve todos los logs (de todas las máquinas) a la carpeta nueva.</summary>
     public void MoverA(string carpeta)
     {
         lock (_bloqueo)
         {
-            if (RutaLog() is not { } origen || !File.Exists(origen))
+            if (CarpetaActual() is not { } origen)
             {
                 return;
             }
 
-            var destino = Path.Combine(carpeta, NombreArchivo);
-            // Entre unidades distintas File.Move copia y borra; si falla a mitad, el origen sigue intacto.
-            EscrituraSegura.Reintentar(() => File.Move(origen, destino));
+            foreach (var log in Logs(origen))
+            {
+                var destino = Path.Combine(carpeta, Path.GetFileName(log));
+                // Entre unidades distintas File.Move copia y borra; si falla a mitad, el origen sigue intacto.
+                EscrituraSegura.Reintentar(() => File.Move(log, destino));
+            }
         }
     }
 
@@ -89,7 +110,7 @@ public sealed class RegistroAuditoriaArchivo(
     internal string? RutaLog()
     {
         var carpeta = configuracion.Cargar()?.CarpetaAuditoria ?? usuarios.CarpetaArchivoUsuarios();
-        return carpeta is null ? null : Path.Combine(carpeta, NombreArchivo);
+        return carpeta is null ? null : Path.Combine(carpeta, ArchivoDeMaquina(_maquina));
     }
 
     /// <summary>
@@ -251,20 +272,22 @@ internal static class LectorAuditoria
 /// <summary>Puerto de lectura para la pantalla del Auditor.</summary>
 public sealed class LectorAuditoriaArchivo(RegistroAuditoriaArchivo registro, EstadoLocal estadoLocal) : ILectorAuditoria
 {
+    /// <summary>Lee los logs de todas las máquinas; cada uno se verifica con su propia cadena.</summary>
     public LecturaAuditoria Leer(byte[] privadaAuditoria)
     {
-        var ruta = registro.RutaLog();
+        var carpeta = registro.CarpetaActual();
         var pendientes = estadoLocal.LeerPendientes().Count;
-        if (ruta is null || !File.Exists(ruta))
+        if (carpeta is null)
         {
-            return new LecturaAuditoria(ruta, [], pendientes);
+            return new LecturaAuditoria(null, [], pendientes);
         }
 
-        var eventos = LectorAuditoria.Leer(ruta, privadaAuditoria)
+        var eventos = RegistroAuditoriaArchivo.Logs(carpeta)
+            .SelectMany(log => LectorAuditoria.Leer(log, privadaAuditoria))
             .Select(e => new EventoLeido(
                 e.Secuencia, e.CadenaValida, e.Evento?.FechaLocal, e.Evento?.Accion, e.Evento?.Usuario, e.Evento?.Maquina,
                 e.Evento?.CuentaWindows, e.Evento?.Detalle ?? new Dictionary<string, string>(), Legible: e.Evento is not null))
             .ToList();
-        return new LecturaAuditoria(ruta, eventos, pendientes);
+        return new LecturaAuditoria(carpeta, eventos, pendientes);
     }
 }

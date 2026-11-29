@@ -78,13 +78,13 @@ Probabilidad (P) e Impacto (I): **A**lta · **M**edia · **B**aja.
 | R-06 | ~~Cuentas de Windows compartidas~~ | — | — | **Resuelto** con el login propio de la app (D-19) |
 | R-07 | Archivo abierto en Excel o **aún sincronizando** en OneDrive (solo en la nube, no descargado) | A | M | Detectar el bloqueo o los archivos "solo en línea" y avisar con un mensaje claro |
 | R-11 | Datos personales en los logs | B | A | Reducido por D-08: solo metadatos del proceso, sin contenido de celdas |
-| R-13 | ~~Versiones distintas del `.exe` en diferentes PCs~~ | — | — | **Resuelto** por D-32: una sola máquina |
+| R-13 | Versiones distintas del `.exe` en diferentes PCs (desde CA-01) | M | M | Distribuir el mismo `.exe` a todas las máquinas autorizadas; la versión aparece en la barra de estado |
 | R-14 | Política corporativa bloquea el `.exe` portable | M | A | Se asume que se puede ejecutar (D-29); se valida antes de la entrega. Firma de código si TI la ofrece |
 | R-15 | Cierre forzado a mitad del proceso | B | M | Escritura atómica de la salida; `flush` del log por evento |
 | R-17 | **Conflicto de sincronización de OneDrive**: el log o el archivo de usuarios se modifican mientras OneDrive aún sube una versión anterior, o alguien los edita desde la web | B | A | Con una sola máquina y **una sola instancia de la app** (se impide abrirla dos veces) no hay escrituras concurrentes. Antes de guardar se verifica la versión; si OneDrive genera una copia en conflicto, la app la detecta y avisa al admin. **Implementado (2026-11-23):** aviso en el Inicio del Administrador |
 | R-18 | **Alteración del archivo de usuarios** (por ejemplo, alguien se agrega como admin) | B | A | El archivo va **firmado digitalmente**; la app rechaza un archivo con firma inválida (ver plan §6.3) || R-19 | Un operador ve la contraseña de otro (post-it, contraseña compartida): se pierde la trazabilidad por persona | M | M | Política operativa; cambio de contraseña desde la app; el log registra la máquina |
-| R-20 | ~~Varias PCs escriben el mismo log~~ | — | — | **Resuelto** por D-32: una sola máquina |
-| R-21 | El ejecutable se **copia a otra PC** que también tiene acceso al SharePoint | M | M | La app verifica la **máquina autorizada** del archivo de usuarios firmado y se niega a operar en otra. El intento queda en el log como `MaquinaNoAutorizada` |
+| R-20 | Varias PCs escriben el mismo log (desde CA-01) | — | — | **Resuelto**: cada máquina escribe su propio log e índice |
+| R-21 | El ejecutable se **copia a otra PC** que también tiene acceso al SharePoint | M | M | La app verifica la **lista de máquinas autorizadas** del archivo de usuarios firmado; en otra PC solo un Administrador puede entrar, para agregarla. El intento queda en el log como `MaquinaNoAutorizada` |
 | R-22 | **Punto único de falla**: la única máquina se descompone, se formatea o se reemplaza | M | M | El `.exe`, el `config.json` y las reglas se respaldan en SharePoint; usuarios y log ya viven allí. El admin autoriza la máquina nueva [D-33] |
 | R-23 | El **archivo de log único crece** y OneDrive tarda en sincronizarlo | B | B | Cada proceso agrega solo unos cientos de bytes (sin contenido de celdas). La depuración de 6 meses mantiene el tamaño acotado |
 
@@ -101,6 +101,8 @@ Propuestas analizadas que **no** se implementan por ahora. La aplicación se que
 **Hoy:** no. D-32 define una sola máquina autorizada; en otra PC solo un Administrador puede entrar, y únicamente para reautorizarla.
 
 **Decisión (2026-11-23):** se documenta como cambio de alcance; se mantiene una sola máquina.
+
+**Implementado (2026-11-29)** a pedido del solicitante: `usuarios.sec` guarda una **lista de máquinas autorizadas**; un Administrador que entra desde una máquina nueva la **agrega** (las demás siguen autorizadas) y desde Usuarios puede **quitar** una (no la propia ni la última). La bitácora y el índice de turnos se escriben **un archivo por máquina** (`auditoria_<MÁQUINA>.alog`, `turnos-procesados_<MÁQUINA>.jsonl`) y se leen todos juntos; los archivos únicos anteriores se siguen leyendo. Eventos nuevos: `MaquinaAutorizada`, `MaquinaRetirada`. Siguen los límites de OneDrive descritos arriba; el bloqueo `.lock` entre administradores sigue pendiente.
 
 | Pieza | Problema con varias máquinas | Cambio necesario |
 |---|---|---|
@@ -186,8 +188,9 @@ Notas:
 | 2026-11-22 | D-24 | Un solo log en SharePoint |
 | 2026-11-22 | D-27 | Clave de recuperación impresa |
 | 2026-11-22 | D-29 | Se asume que el `.exe` portable se puede ejecutar; se valida después |
-| 2026-11-22 | D-32 | El ejecutable opera en una sola máquina autorizada |
+| 2026-11-22 | D-32 | El ejecutable opera en una sola máquina autorizada (reemplazada por CA-01 el 2026-11-29) |
 | 2026-11-23 | CA-01 | Varias máquinas con la misma carpeta de SharePoint: documentado como cambio de alcance; por ahora se mantiene una sola máquina |
 | 2026-11-23 | CA-02 | Turnos que puede procesar cada nivel (fuera de turno, domingo T3): propuesta futura, sin implementar |
+| 2026-11-29 | CA-01 | Implementado: varias máquinas autorizadas con la misma carpeta; bitácora e índice por máquina |
 | 2026-11-29 | CA-02 | Implementado: Operador solo el turno recién terminado; Auditor/Administrador cualquier turno terminado; domingo en la noche el bloque del fin de semana en uno o tres archivos; Calendario de turnos |
 | 2026-11-23 | CA-03 | Bitácora e inicio de sesión en SQL: posible extensión futura; faltan casos de uso |

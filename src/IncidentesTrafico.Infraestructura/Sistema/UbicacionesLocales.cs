@@ -18,9 +18,9 @@ public sealed class UbicacionesLocales(
         [
             Ubicacion("Programa", "El ejecutable y config.json (ubicación de usuarios.sec y de la auditoría).",
                 Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory),
-            Ubicacion("Archivo de usuarios", "usuarios.sec, el índice de turnos procesados (turnos-procesados.jsonl) y el catálogo de flotillas (flotillas.json). Carpeta compartida.",
+            Ubicacion("Archivo de usuarios", "usuarios.sec, los índices de turnos procesados (uno por máquina) y el catálogo de flotillas (flotillas.json). Carpeta compartida.",
                 usuarios.CarpetaArchivoUsuarios()),
-            Ubicacion("Auditoría", $"{RegistroAuditoriaArchivo.NombreArchivo}: el log cifrado.", carpetaLog),
+            Ubicacion("Auditoría", "Los logs cifrados, uno por máquina (auditoria_<MÁQUINA>.alog).", carpetaLog),
             Ubicacion("Datos locales (%LOCALAPPDATA%)",
                 "Solo de esta máquina: huella anclada, instalación anclada, intentos fallidos, eventos de auditoría pendientes, " +
                 "preferencias y el log técnico de errores (carpeta logs).",

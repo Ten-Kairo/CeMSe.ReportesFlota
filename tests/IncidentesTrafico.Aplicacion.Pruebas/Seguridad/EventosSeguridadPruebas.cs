@@ -56,7 +56,7 @@ public class EventosSeguridadPruebas
 
     [Theory]
     [InlineData(NivelAcceso.Operador, "Acceso rechazado")]
-    [InlineData(NivelAcceso.Administrador, "Solo puede reautorizar la máquina")]
+    [InlineData(NivelAcceso.Administrador, "Solo puede autorizar la máquina")]
     public void Entrar_desde_otra_maquina_registra_maquina_no_autorizada(NivelAcceso nivel, string resultado)
     {
         var escenario = new Escenario();
@@ -68,7 +68,7 @@ public class EventosSeguridadPruebas
         var evento = Assert.Single(escenario.Auditoria.Eventos);
         Assert.Equal(AccionesAuditoria.MaquinaNoAutorizada, evento.Accion);
         Assert.Equal("PC-DESCONOCIDA", evento.Maquina);
-        Assert.Equal("PC-OPER-03", evento.Detalle["MaquinaAutorizada"]);
+        Assert.Equal("PC-OPER-03", evento.Detalle["MaquinasAutorizadas"]);
         Assert.Equal(resultado, evento.Detalle["Resultado"]);
     }
 
@@ -83,9 +83,24 @@ public class EventosSeguridadPruebas
         Assert.True(escenario.Usuarios.ReautorizarEstaMaquina().Exitoso);
 
         var evento = Assert.Single(escenario.Auditoria.Eventos);
-        Assert.Equal(AccionesAuditoria.MaquinaReautorizada, evento.Accion);
-        Assert.Equal("PC-OPER-03", evento.Detalle["MaquinaAnterior"]);
-        Assert.Equal("PC-NUEVA", evento.Detalle["MaquinaNueva"]);
+        Assert.Equal(AccionesAuditoria.MaquinaAutorizada, evento.Accion);
+        Assert.Equal("PC-NUEVA", evento.Detalle["Maquina"]);
+        Assert.Equal("PC-OPER-03", evento.Detalle["YaAutorizadas"]);
+    }
+
+    [Fact]
+    public void Quitar_una_maquina_queda_registrado_y_no_se_puede_quitar_la_propia_ni_la_ultima()
+    {
+        var escenario = new Escenario();
+        escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        escenario.Repositorio.Maquinas.Add("PC-VIEJA");
+        escenario.EntrarComo("admin", Clave);
+
+        Assert.False(escenario.Usuarios.QuitarMaquina("PC-OPER-03").Exitoso); // la que se está usando
+        Assert.True(escenario.Usuarios.QuitarMaquina("PC-VIEJA").Exitoso);
+        Assert.Equal(["PC-OPER-03"], escenario.Repositorio.Maquinas);
+        var evento = Assert.Single(escenario.Auditoria.Eventos);
+        Assert.Equal((AccionesAuditoria.MaquinaRetirada, "PC-VIEJA"), (evento.Accion, evento.Detalle["Maquina"]));
     }
 
     [Fact]

@@ -27,7 +27,8 @@ public sealed class RegistroAuditoriaArchivoPruebas : IDisposable
         _usuarios.Inicializar(_admin, ContrasenaAdmin, "PC-OPER-03");
     }
 
-    private string RutaLog => Path.Combine(_carpeta, RegistroAuditoriaArchivo.NombreArchivo);
+    /// <summary>Cada máquina escribe su propio log (CA-01).</summary>
+    private string RutaLog => Path.Combine(_carpeta, RegistroAuditoriaArchivo.ArchivoDeMaquina(Environment.MachineName));
 
     public void Dispose() => Directory.Delete(_carpeta, recursive: true);
 
@@ -131,7 +132,7 @@ public sealed class RegistroAuditoriaArchivoPruebas : IDisposable
         using var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!;
         var lectura = new LectorAuditoriaArchivo(registro, _estado).Leer(llaves.PrivadaAuditoria!);
 
-        Assert.Equal(RutaLog, lectura.Ruta);
+        Assert.Equal(_carpeta, lectura.Ruta);
         Assert.Equal(3, lectura.Eventos.Count);
         Assert.Equal("uno", lectura.Eventos[0].Usuario);
         Assert.True(lectura.Eventos[0].Integro);
@@ -158,9 +159,29 @@ public sealed class RegistroAuditoriaArchivoPruebas : IDisposable
         Assert.False(File.Exists(RutaLog));
         using var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!;
         var lectura = new LectorAuditoriaArchivo(registro, _estado).Leer(llaves.PrivadaAuditoria!);
-        Assert.Equal(Path.Combine(nueva, RegistroAuditoriaArchivo.NombreArchivo), lectura.Ruta);
+        Assert.Equal(nueva, lectura.Ruta);
         Assert.Equal(["antes", "despues"], lectura.Eventos.Select(e => e.Usuario));
         Assert.Equal(0, lectura.ConProblemas);
+    }
+
+    [Fact]
+    public void Cada_maquina_escribe_su_log_y_la_pantalla_lee_todos_incluido_el_anterior_a_CA01()
+    {
+        var pc1 = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado, "PC-OPER-03");
+        var pc2 = new RegistroAuditoriaArchivo(_configuracion, _usuarios, _estado, "PC-SUPERVISOR");
+        pc1.Registrar(Evento("en-pc1"));
+        pc2.Registrar(Evento("en-pc2"));
+        pc1.Registrar(Evento("otra-vez-pc1"));
+        File.Copy(Path.Combine(_carpeta, RegistroAuditoriaArchivo.ArchivoDeMaquina("PC-OPER-03")),
+            Path.Combine(_carpeta, RegistroAuditoriaArchivo.NombreArchivo)); // simula el log único de antes
+
+        using var llaves = _usuarios.Verificar(_usuarios.Cargar(), _admin.Id, ContrasenaAdmin)!;
+        var lectura = new LectorAuditoriaArchivo(pc1, _estado).Leer(llaves.PrivadaAuditoria!);
+
+        Assert.True(File.Exists(Path.Combine(_carpeta, "auditoria_PC-SUPERVISOR.alog")));
+        Assert.Equal(5, lectura.Eventos.Count);
+        Assert.Equal(0, lectura.ConProblemas); // cada log tiene su propia cadena
+        Assert.Equal(3, RegistroAuditoriaArchivo.Logs(_carpeta).Count);
     }
 
     [Fact]

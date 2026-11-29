@@ -153,7 +153,7 @@ public class InicioSesionPruebas
         Assert.False(escenario.Contexto.Actual.Puede(Permiso.AdministrarUsuarios));
 
         Assert.True(escenario.Usuarios.ReautorizarEstaMaquina().Exitoso);
-        Assert.Equal("PC-NUEVA", escenario.Repositorio.Maquina);
+        Assert.Equal(["PC-OPER-03", "PC-NUEVA"], escenario.Repositorio.Maquinas); // la anterior sigue autorizada
         Assert.Null(escenario.Contexto.Actual); // se vuelve a entrar ya autorizado
     }
 

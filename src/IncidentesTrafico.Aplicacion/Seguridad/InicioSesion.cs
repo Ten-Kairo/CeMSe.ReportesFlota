@@ -158,16 +158,15 @@ public sealed class InicioSesion(
 
     private ResultadoInicioSesion AbrirSesion(ArchivoUsuarios archivo, CuentaUsuario cuenta, LlavesUsuario llaves)
     {
-        var maquinaAutorizada = string.Equals(
-            archivo.MaquinaAutorizada, equipo.NombreMaquina, StringComparison.OrdinalIgnoreCase);
+        var maquinaAutorizada = archivo.EstaAutorizada(equipo.NombreMaquina);
         var esAdministrador = cuenta.Usuario.Nivel == NivelAcceso.Administrador;
         var usuario = cuenta.Usuario.NombreUsuario;
         RevisarReloj(usuario);
         if (!maquinaAutorizada)
         {
             _eventos.Registrar(AccionesAuditoria.MaquinaNoAutorizada, usuario,
-                ("MaquinaAutorizada", archivo.MaquinaAutorizada),
-                ("Resultado", esAdministrador ? "Solo puede reautorizar la máquina" : "Acceso rechazado"));
+                ("MaquinasAutorizadas", string.Join(", ", archivo.MaquinasAutorizadas)),
+                ("Resultado", esAdministrador ? "Solo puede autorizar la máquina" : "Acceso rechazado"));
         }
         else
         {

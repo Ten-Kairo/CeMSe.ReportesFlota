@@ -28,7 +28,12 @@ internal sealed record EstructuraDto(
     string ClavePublicaFirma,
     string ClavePublicaAuditoria,
     RecuperacionDto Recuperacion,
-    List<UsuarioDto> Usuarios);
+    List<UsuarioDto> Usuarios,
+    List<string>? MaquinasAutorizadas = null)
+{
+    /// <summary>Máquinas autorizadas (CA-01). Los archivos anteriores solo traen <see cref="MaquinaAutorizada"/>.</summary>
+    public List<string> Maquinas() => MaquinasAutorizadas is { Count: > 0 } lista ? lista : [MaquinaAutorizada];
+}
 
 /// <summary>Claves de firma y de auditoría envueltas con la clave de recuperación (D-27).</summary>
 internal sealed record RecuperacionDto(string Sal, int Iteraciones, SobreAes Sobre);

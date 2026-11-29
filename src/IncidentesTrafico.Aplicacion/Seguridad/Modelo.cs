@@ -7,10 +7,14 @@ namespace IncidentesTrafico.Aplicacion.Seguridad;
 /// <param name="Version">Identifica la versión leída; al guardar se rechaza si el archivo cambió desde entonces (R-17).</param>
 public sealed record ArchivoUsuarios(
     IReadOnlyList<CuentaUsuario> Cuentas,
-    string MaquinaAutorizada,
+    IReadOnlyList<string> MaquinasAutorizadas,
     string HuellaClaveFirma,
     string Version)
 {
+    /// <summary>Si la máquina está en la lista de autorizadas (CA-01: varias máquinas con la misma carpeta compartida).</summary>
+    public bool EstaAutorizada(string maquina) =>
+        MaquinasAutorizadas.Any(m => string.Equals(m, maquina, StringComparison.OrdinalIgnoreCase));
+
     public CuentaUsuario? BuscarPorNombre(string nombreUsuario) => Cuentas.FirstOrDefault(c =>
         string.Equals(c.Usuario.NombreUsuario, PoliticaNombreUsuario.Normalizar(nombreUsuario), StringComparison.Ordinal));
 
@@ -83,7 +87,11 @@ public sealed record RestablecerContrasena(string Autor, Guid IdUsuario, string 
 
 public sealed record CambiarEstado(string Autor, Guid IdUsuario, bool Activo) : CambioUsuarios(Autor);
 
+/// <summary>Agrega la máquina a las autorizadas (antes reemplazaba a la única).</summary>
 public sealed record AutorizarMaquina(string Autor, string Maquina) : CambioUsuarios(Autor);
+
+/// <summary>Quita una máquina de las autorizadas.</summary>
+public sealed record QuitarMaquina(string Autor, string Maquina) : CambioUsuarios(Autor);
 
 /// <summary>Rutas que la aplicación guarda en config.json junto al ejecutable.</summary>
 public sealed record ConfiguracionAplicacion(string RutaArchivoUsuarios, string? CarpetaAuditoria);

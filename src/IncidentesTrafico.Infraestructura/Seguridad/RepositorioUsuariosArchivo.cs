@@ -102,7 +102,8 @@ public sealed class RepositorioUsuariosArchivo(
             Cripto.B64(firma.Publica),
             Cripto.B64(auditoria.Publica),
             EnvolverRecuperacion(claveRecuperacion, sistema),
-            [usuario]);
+            [usuario],
+            [maquina]);
 
         Guardar(ruta, versionEsperada: null, firma.Privada, estructura, new() { [usuario.Id.ToString()] = credencial });
         estadoLocal.GuardarAncla(Cripto.Huella(firma.Publica));
@@ -166,7 +167,7 @@ public sealed class RepositorioUsuariosArchivo(
         var contenido = Decodificar(crudo);
         var usuarios = contenido.Estructura.Usuarios.ToList();
         var credenciales = new Dictionary<string, FirmadoDto>(crudo.Archivo.Credenciales);
-        var maquina = contenido.Estructura.MaquinaAutorizada;
+        var maquinas = contenido.Estructura.Maquinas().ToList();
 
         switch (cambio)
         {
@@ -190,7 +191,19 @@ public sealed class RepositorioUsuariosArchivo(
                 Reemplazar(usuarios, estado.IdUsuario, u => u with { Activo = estado.Activo });
                 break;
             case AutorizarMaquina autorizar:
-                maquina = autorizar.Maquina;
+                if (!maquinas.Contains(autorizar.Maquina, StringComparer.OrdinalIgnoreCase))
+                {
+                    maquinas.Add(autorizar.Maquina);
+                }
+
+                break;
+            case QuitarMaquina quitar:
+                maquinas.RemoveAll(m => string.Equals(m, quitar.Maquina, StringComparison.OrdinalIgnoreCase));
+                if (maquinas.Count == 0)
+                {
+                    throw new InvalidOperationException("Debe quedar al menos una máquina autorizada.");
+                }
+
                 break;
             default:
                 throw new NotSupportedException($"Cambio no soportado: {cambio.GetType().Name}");
@@ -201,7 +214,8 @@ public sealed class RepositorioUsuariosArchivo(
             Revision = contenido.Estructura.Revision + 1,
             Modificado = reloj.Ahora,
             ModificadoPor = cambio.Autor,
-            MaquinaAutorizada = maquina,
+            MaquinaAutorizada = maquinas[0],
+            MaquinasAutorizadas = maquinas,
             Usuarios = usuarios,
         };
         Guardar(crudo.Ruta, crudo.Version, claveFirma, estructura, credenciales);
@@ -315,7 +329,7 @@ public sealed class RepositorioUsuariosArchivo(
         }
 
         var carpetaLog = configuracion.Cargar()?.CarpetaAuditoria ?? CarpetaArchivoUsuarios();
-        var rutaLog = carpetaLog is null ? null : Path.Combine(carpetaLog, Auditoria.RegistroAuditoriaArchivo.NombreArchivo);
+        var rutaLog = carpetaLog is null ? null : Path.Combine(carpetaLog, Auditoria.RegistroAuditoriaArchivo.ArchivoDeMaquina(Environment.MachineName));
         estadoLocal.GuardarInstalacion(new InstalacionAnclada(Path.GetFullPath(ruta), clavePublicaAuditoria, rutaLog));
     }
 
@@ -346,7 +360,7 @@ public sealed class RepositorioUsuariosArchivo(
                 contenido.Integras[u.Id]))
             .ToList();
         return new ArchivoUsuarios(
-            cuentas, contenido.Estructura.MaquinaAutorizada,
+            cuentas, contenido.Estructura.Maquinas(),
             Cripto.Huella(Cripto.DeB64(contenido.Estructura.ClavePublicaFirma)), crudo.Version);
     }
 

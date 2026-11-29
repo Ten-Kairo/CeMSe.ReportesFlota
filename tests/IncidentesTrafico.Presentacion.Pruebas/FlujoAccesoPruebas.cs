@@ -244,7 +244,7 @@ public class FlujoAccesoPruebas
         var reautorizar = Assert.IsType<ReautorizarMaquinaVistaModelo>(app.Pantalla);
         reautorizar.AutorizarCommand.Execute(null);
 
-        Assert.Equal("PC-NUEVA", app.Escenario.Repositorio.Maquina);
+        Assert.Contains("PC-NUEVA", app.Escenario.Repositorio.Maquinas);
         Assert.IsType<InicioSesionVistaModelo>(app.Pantalla);
     }
 

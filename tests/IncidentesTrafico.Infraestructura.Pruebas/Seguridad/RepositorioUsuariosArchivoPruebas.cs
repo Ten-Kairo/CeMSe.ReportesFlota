@@ -34,7 +34,7 @@ public sealed class RepositorioUsuariosArchivoPruebas : IDisposable
         Assert.Equal("admin", cuenta.Usuario.NombreUsuario);
         Assert.True(cuenta.CredencialIntegra);
         Assert.False(cuenta.DebeCambiarContrasena);
-        Assert.Equal("PC-OPER-03", archivo.MaquinaAutorizada);
+        Assert.Equal(["PC-OPER-03"], archivo.MaquinasAutorizadas);
         Assert.Matches("^([A-Z2-7]{4}-){7}[A-Z2-7]{4}$", _clave.Texto);
     }
 
@@ -137,7 +137,7 @@ public sealed class RepositorioUsuariosArchivoPruebas : IDisposable
 
         var archivo = _repositorio.Cargar();
         Assert.False(archivo.BuscarPorId(usuario.Id)!.Usuario.Activo);
-        Assert.Equal("PC-NUEVA", archivo.MaquinaAutorizada);
+        Assert.Equal(["PC-OPER-03", "PC-NUEVA"], archivo.MaquinasAutorizadas); // se agrega, no reemplaza (CA-01)
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed class RepositorioUsuariosArchivoPruebas : IDisposable
         ModificarInterior(archivo =>
         {
             var estructura = Json.Leer<EstructuraDto>(Cripto.DeB64(archivo.Estructura.Datos));
-            var alterada = estructura with { MaquinaAutorizada = "PC-INTRUSO" };
+            var alterada = estructura with { MaquinaAutorizada = "PC-INTRUSO", MaquinasAutorizadas = ["PC-INTRUSO"] };
             return archivo with { Estructura = archivo.Estructura with { Datos = Cripto.B64(Json.Bytes(alterada)) } };
         });
 

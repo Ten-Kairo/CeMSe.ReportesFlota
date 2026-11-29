@@ -37,6 +37,17 @@ public sealed class IndiceYPreferenciasPruebas : IDisposable
     }
 
     [Fact]
+    public void Cada_maquina_escribe_su_indice_y_se_leen_todos()
+    {
+        new IndiceTurnosArchivo(_usuarios, "PC-OPER-03").Agregar(Turno("T1 2026-10-13"));
+        new IndiceTurnosArchivo(_usuarios, "PC-SUPERVISOR").Agregar(Turno("T2 2026-10-13"));
+
+        Assert.True(File.Exists(Path.Combine(_carpeta, "turnos-procesados_PC-SUPERVISOR.jsonl")));
+        Assert.Equal(["T1 2026-10-13", "T2 2026-10-13"],
+            new IndiceTurnosArchivo(_usuarios, "PC-OPER-03").Leer().Select(t => t.Turno).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void La_huella_depende_del_contenido_y_no_del_nombre()
     {
         var a = Path.Combine(_carpeta, "a.xlsx");

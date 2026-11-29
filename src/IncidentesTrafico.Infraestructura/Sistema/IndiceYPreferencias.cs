@@ -11,28 +11,36 @@ namespace IncidentesTrafico.Infraestructura.Sistema;
 /// Índice de turnos procesados: <c>turnos-procesados.jsonl</c> junto a <c>usuarios.sec</c> (carpeta compartida),
 /// una línea JSON por turno. Sin cifrar: solo metadatos (docs/03 §8.3). Si alguien lo altera, la auditoría conserva el registro real.
 /// </summary>
-public sealed class IndiceTurnosArchivo(RepositorioUsuariosArchivo usuarios) : IIndiceTurnos
+public sealed class IndiceTurnosArchivo(RepositorioUsuariosArchivo usuarios, string? maquina = null) : IIndiceTurnos
 {
+    /// <summary>Índice único de antes de CA-01; se sigue leyendo. Cada máquina escribe el suyo (turnos-procesados_&lt;MÁQUINA&gt;.jsonl).</summary>
     public const string NombreArchivo = "turnos-procesados.jsonl";
+
+    private readonly string _maquina = maquina ?? Environment.MachineName;
 
     private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web);
 
     private readonly Lock _bloqueo = new();
 
+    /// <summary>Lee los índices de todas las máquinas.</summary>
     public IReadOnlyList<TurnoRegistrado> Leer()
     {
-        if (Ruta() is not { } ruta || !File.Exists(ruta))
+        if (usuarios.CarpetaArchivoUsuarios() is not { } carpeta || !Directory.Exists(carpeta))
         {
             return [];
         }
 
-        string[] lineas = [];
-        EscrituraSegura.Reintentar(() =>
+        var lineas = new List<string>();
+        foreach (var ruta in Directory.GetFiles(carpeta, "turnos-procesados_*.jsonl")
+                     .Concat(new[] { Path.Combine(carpeta, NombreArchivo) }.Where(File.Exists)))
         {
-            using var flujo = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var lector = new StreamReader(flujo, Encoding.UTF8);
-            lineas = lector.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        });
+            EscrituraSegura.Reintentar(() =>
+            {
+                using var flujo = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var lector = new StreamReader(flujo, Encoding.UTF8);
+                lineas.AddRange(lector.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            });
+        }
 
         var turnos = new List<TurnoRegistrado>();
         foreach (var linea in lineas)
@@ -69,7 +77,10 @@ public sealed class IndiceTurnosArchivo(RepositorioUsuariosArchivo usuarios) : I
         }
     }
 
-    internal string? Ruta() => usuarios.CarpetaArchivoUsuarios() is { } carpeta ? Path.Combine(carpeta, NombreArchivo) : null;
+    /// <summary>El índice que escribe esta máquina.</summary>
+    internal string? Ruta() => usuarios.CarpetaArchivoUsuarios() is { } carpeta
+        ? Path.Combine(carpeta, $"turnos-procesados_{string.Concat(_maquina.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c))}.jsonl")
+        : null;
 }
 
 /// <summary>SHA-256 del contenido de los archivos, en orden (para varios archivos, del conjunto).</summary>

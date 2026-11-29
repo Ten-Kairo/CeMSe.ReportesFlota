@@ -79,7 +79,10 @@ public sealed class GestionUsuarios(
     public ResultadoOperacion CambiarEstado(Guid idUsuario, bool activo) =>
         Administrar(archivo => ValidarSobreOtro(archivo, idUsuario), autor => new CambiarEstado(autor, idUsuario, activo));
 
-    /// <summary>Autoriza la máquina actual (reemplazo o cambio de nombre de la única máquina, D-33).</summary>
+    /// <summary>
+    /// Agrega la máquina actual a las autorizadas (CA-01: varias máquinas con la misma carpeta compartida). Las demás siguen
+    /// autorizadas; una máquina reemplazada se quita con <see cref="QuitarMaquina"/>.
+    /// </summary>
     public ResultadoOperacion ReautorizarEstaMaquina()
     {
         if (contexto.Actual is not { Usuario.Nivel: NivelAcceso.Administrador } sesion)
@@ -95,6 +98,42 @@ public sealed class GestionUsuarios(
 
         return resultado;
     }
+
+    /// <summary>Máquinas autorizadas (Auditor y Administrador).</summary>
+    public ResultadoOperacion<IReadOnlyList<string>> Maquinas()
+    {
+        if (contexto.Actual?.Puede(Permiso.VerUsuarios) != true)
+        {
+            return Resultado.Fallido<IReadOnlyList<string>>(SinPermiso);
+        }
+
+        try
+        {
+            return Resultado.Con(repositorio.Cargar().MaquinasAutorizadas);
+        }
+        catch (ArchivoUsuariosInvalidoException ex)
+        {
+            return Resultado.Fallido<IReadOnlyList<string>>(ex.Message);
+        }
+    }
+
+    /// <summary>Quita una máquina de las autorizadas. No se puede quitar la máquina en uso ni la última.</summary>
+    public ResultadoOperacion QuitarMaquina(string maquina) =>
+        Administrar(archivo =>
+        {
+            if (!archivo.EstaAutorizada(maquina))
+            {
+                return ["Esa máquina ya no está autorizada. Recarga la lista."];
+            }
+
+            if (string.Equals(maquina, equipo.NombreMaquina, StringComparison.OrdinalIgnoreCase))
+            {
+                return ["No puedes quitar la máquina que estás usando."];
+            }
+
+            return archivo.MaquinasAutorizadas.Count <= 1 ? ["Debe quedar al menos una máquina autorizada."] : [];
+        },
+        autor => new QuitarMaquina(autor, maquina));
 
     private ResultadoOperacion Administrar(Func<ArchivoUsuarios, List<string>> validar, Func<string, CambioUsuarios> cambio)
     {
@@ -150,8 +189,11 @@ public sealed class GestionUsuarios(
                     ("UsuarioAfectado", Nombre(e.IdUsuario)));
                 break;
             case AutorizarMaquina m:
-                _eventos.Registrar(AccionesAuditoria.MaquinaReautorizada, autor,
-                    ("MaquinaAnterior", antes.MaquinaAutorizada), ("MaquinaNueva", m.Maquina));
+                _eventos.Registrar(AccionesAuditoria.MaquinaAutorizada, autor,
+                    ("Maquina", m.Maquina), ("YaAutorizadas", string.Join(", ", antes.MaquinasAutorizadas)));
+                break;
+            case QuitarMaquina q:
+                _eventos.Registrar(AccionesAuditoria.MaquinaRetirada, autor, ("Maquina", q.Maquina));
                 break;
         }
     }

@@ -158,7 +158,7 @@
     <StackPanel MaxWidth="560" HorizontalAlignment="Left">
       <TextBlock Text="Máquina no autorizada" Style="{StaticResource Titulo}" />
       <TextBlock Style="{StaticResource Explicacion}">
-        <Run Text="La aplicación solo puede operar en una máquina. Esta máquina (" /><Run Text="{Binding Maquina, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=") no es la autorizada. Si reemplazaste o renombraste la máquina, puedes autorizar esta. El cambio queda registrado." />
+        <Run Text="Esta máquina (" /><Run Text="{Binding Maquina, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=") todavía no está autorizada para usar la aplicación con esta carpeta compartida. Como Administrador puedes agregarla a las máquinas autorizadas; las demás siguen autorizadas. Una máquina reemplazada se quita desde Usuarios." />
       </TextBlock>
       <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
                  Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />

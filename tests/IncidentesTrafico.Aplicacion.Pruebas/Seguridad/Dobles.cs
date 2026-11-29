@@ -13,7 +13,18 @@ internal sealed class RepositorioFalso : IRepositorioUsuarios
 
     private readonly Dictionary<Guid, (CuentaUsuario Cuenta, string Contrasena)> _datos = [];
 
-    public string Maquina { get; set; } = "PC-OPER-03";
+    /// <summary>Máquinas autorizadas (la primera es la de la instalación).</summary>
+    public List<string> Maquinas { get; } = ["PC-OPER-03"];
+
+    public string Maquina
+    {
+        get => Maquinas[0];
+        set
+        {
+            Maquinas.Clear();
+            Maquinas.Add(value);
+        }
+    }
 
     public bool Inicializado { get; private set; }
 
@@ -30,7 +41,7 @@ internal sealed class RepositorioFalso : IRepositorioUsuarios
     public bool Existe() => Inicializado;
 
     public ArchivoUsuarios Cargar() => Inicializado
-        ? new ArchivoUsuarios(_datos.Values.Select(d => d.Cuenta).ToList(), Maquina, "huella", "v1")
+        ? new ArchivoUsuarios(_datos.Values.Select(d => d.Cuenta).ToList(), Maquinas.ToList(), "huella", "v1")
         : throw new ArchivoUsuariosInvalidoException("No existe el archivo.");
 
     public LlavesUsuario? Verificar(ArchivoUsuarios archivo, Guid idUsuario, string contrasena) =>
@@ -102,7 +113,14 @@ internal sealed class RepositorioFalso : IRepositorioUsuarios
                 _datos[r.IdUsuario] = (d.Cuenta with { DebeCambiarContrasena = true }, r.ContrasenaTemporal);
                 break;
             case AutorizarMaquina m:
-                Maquina = m.Maquina;
+                if (!Maquinas.Contains(m.Maquina))
+                {
+                    Maquinas.Add(m.Maquina);
+                }
+
+                break;
+            case QuitarMaquina q:
+                Maquinas.Remove(q.Maquina);
                 break;
         }
     }

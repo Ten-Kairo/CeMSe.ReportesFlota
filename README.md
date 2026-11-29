@@ -28,7 +28,7 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 |---|---|
 | 0. Base de la solución y publicación portable | ✔ Hecha |
 | Motor de reglas de Viajes e Incidencias | ✔ Hecho, verificado contra los Excel de ejemplo |
-| 1. Seguridad (usuarios, login, niveles, máquina autorizada) | ✔ Hecha |
+| 1. Seguridad (usuarios, login, niveles, máquinas autorizadas) | ✔ Hecha; varias máquinas con la misma carpeta de SharePoint |
 | 2. Auditoría cifrada (pantalla, exportación a Excel, eventos de seguridad) | ✔ Hecha; falta la depuración de más de 6 meses |
 | Pantallas de proceso, calendario de turnos y archivos del programa | ✔ Hechas |
 | Salud de equipo (GPS + cámaras) y catálogo de flotillas | ✔ Hecho |
