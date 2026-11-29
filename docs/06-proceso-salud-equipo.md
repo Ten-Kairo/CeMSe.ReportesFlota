@@ -19,7 +19,7 @@ Unir el último reporte de los **GPS** y de las **cámaras** instalados en cada 
 
 - **Llave: el número de unidad.** En el GPS es el número al inicio de `Agrupación`; en las cámaras, el número dentro de la matrícula, escrita de muchas formas (`ICONN-4146`, `ICONN 4249`, `ICONN - 4337`, `iconn_4681`, `ICON-…`). Se toma un número de 3 a 5 cifras que no sea parte de otro más largo.
 - Una unidad que solo está en un archivo **se conserva**: le falta el otro equipo.
-- Un renglón sin número de unidad (por ejemplo, un GPS nombrado con su IMEI, `860369055162505(404150)`) queda en su propio renglón, sin cruzar.
+- Un renglón sin número de unidad (por ejemplo, un GPS nombrado con su IMEI, `860369055162505(404150)`) queda en su propio renglón, sin cruzar, y se lista aparte en el resumen para que se corrija en el origen (S-D04). Es un error de captura: en operación las unidades vienen con su nombre convencional.
 - Muestra del 26/11/2026: 323 GPS y 302 cámaras → 338 unidades: 287 en ambos, 36 solo GPS, 15 solo cámara.
 
 ## 4. Reglas
@@ -54,4 +54,4 @@ Las dos primeras columnas repiten el mismo dato en todos los renglones, a propó
 | S-D01 | ¿Se procesa por turno como Viajes e Incidencias, o cuando se necesite? | Cuando se necesite: es una foto del momento, no un periodo |
 | S-D02 | Nombre del archivo de salida | `Salud de equipo <yyyy-MM-dd HHmm de la hora del proceso>.xlsx` |
 | S-D03 | ¿Quién puede ejecutarlo? | Cualquier nivel |
-| S-D04 | La unidad nombrada con el IMEI: ¿se corrige en el sistema de GPS o se mantiene una tabla de equivalencias? | Corregir en el origen |
+| S-D04 | La unidad nombrada con el IMEI: ¿se corrige en el sistema de GPS o se mantiene una tabla de equivalencias? | ✔ **Resuelta (2026-11-29):** en operación las unidades vendrán con su nombre convencional. Si aparece un renglón sin número de unidad, se deja en su propio renglón, sin cruzar, y se lista aparte en el resumen del reporte, como en la prueba |
