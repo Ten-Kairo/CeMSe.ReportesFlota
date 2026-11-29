@@ -49,6 +49,23 @@ Si ya existe una salida del mismo minuto, se pide marcar "Reemplazar". Cada ejec
 | 30/11 04:44 (+3 días 12 h) | 0 / 292 / 30 / 16 | 0 / 231 / 71 / 36 | 224 / 114 |
 | 01/12 22:44 (+5 días 6 h) | 0 / 0 / 322 / 16 | 0 / 0 / 302 / 36 | 0 / 338 |
 
+## 6b. Unidades sin movimiento (en definición, 2026-11-29)
+
+Tercer reporte del mismo proceso: "Utilizacion de flotilla" de 8 semanas (`… Bodegas_MByL_Utilizacion_de_flotilla_….xlsx`), hoja **Unidades sin movimiento** (`Numero vehiculo`, `Fecha de entrada a bodega`, `Dias dentro de base`). Va en el mismo Excel de Salud de equipo. Probado solo con un prototipo fuera de la aplicación (`Ejemplos/Salud de equipo/Salud de equipo - prueba con bodega.xlsx`).
+
+| Tema | Estado |
+|---|---|
+| Qué es cada renglón | Una **estancia** (entrada + duración), no "la última entrada sin salir". Una unidad que entró y salió varias veces aparece varias veces (248 renglones, 136 unidades en la muestra) |
+| Unidad dentro de base | Propuesta del prototipo: su estancia más reciente llega hasta el fin del reporte (21 de 136 en la muestra). El solicitante considera que la entrada más reciente indica que la unidad sigue sin moverse (caso 4422 TIJ); los datos de la muestra no lo confirman. **Por definir** |
+| Días dentro de base | Hora del proceso − entrada a bodega, formato `n d, n h, n m`, columna "Dias dentro de base" |
+| Unidades sin GPS ni cámara | Se desprecian |
+| Hoja "Unidades fuera de base" | No se analiza por ahora (2026-11-29) |
+| "Revisar equipo GPS" | ✔ Depende **solo del GPS**: el reporte de bodega sale de los datos del GPS y las cámaras suelen apagarse con el motor |
+| Procesamiento | ✔ Los tres reportes se descargan y procesan **juntos, siempre**; la hora del proceso debe ser cercana a la del reporte de bodega |
+| Columna y reglas de "Estado de vehiculo" | **Pendiente** |
+| Sucursales / flotillas | **Pendiente**: el solicitante enviará un archivo con la equivalencia; quedará en el código |
+| Última posición en geocerca "MByL …" como confirmación | Propuesta, sin decidir. Requiere leer la columna "Ubicación" del GPS (solo para saber si es una bodega; nunca se copia a la salida) |
+
 ## 7. Decisiones
 
 | ID | Duda | Propuesta |
