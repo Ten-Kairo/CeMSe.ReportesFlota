@@ -35,7 +35,7 @@ Unir el último reporte de los **GPS** y de las **cámaras** instalados en cada 
 
 Archivo `Salud de equipo <yyyy-MM-dd HHmm de la hora del proceso>.xlsx`. Hoja **Salud de equipo** (tabla `tblSaludEquipo`), un renglón por unidad, ordenado por número de unidad; al final, los equipos sin número de unidad:
 
-`Fecha del proceso` · `Fecha y hora del proceso` (fecha, hora y minutos) · `Unidad` · `Unidad en GPS` · `Unidad en cámara` · `Sucursal (cámara)` · `Último reporte GPS` · `Tiempo sin reportar GPS` · `Estado de GPS` · `Último reporte cámara` · `Tiempo sin reportar cámara` · `Estado de cámara` · `Estado general`
+`Fecha del proceso` · `Fecha y hora del proceso` (fecha, hora y minutos) · `Unidad` · `Unidad en GPS` · `Unidad en cámara` · `Flotilla` · `Dirección` · `Región` · `Plaza` · `Último reporte GPS` · `Tiempo sin reportar GPS` · `Estado de GPS` · `Último reporte cámara` · `Tiempo sin reportar cámara` · `Estado de cámara` · `Estado general`
 
 Las dos primeras columnas repiten el mismo dato en todos los renglones, a propósito. Los estados llevan color (verde, amarillo, rojo, gris). Hoja **Resumen**: hora del proceso, unidades, cruce (ambos, solo GPS, solo cámara), conteos por estado y la lista de equipos sin número de unidad (S-D04).
 
@@ -64,8 +64,16 @@ Tercer reporte del mismo proceso: "Utilizacion de flotilla" de 8 semanas (`… B
 | "Revisar equipo GPS" | ✔ Depende **solo del GPS**: el reporte de bodega sale de los datos del GPS y las cámaras suelen apagarse con el motor |
 | Procesamiento | ✔ Los tres reportes se descargan y procesan **juntos, siempre**; la hora del proceso debe ser cercana a la del reporte de bodega |
 | Columna y reglas de "Estado de vehiculo" | **Pendiente** |
-| Sucursales / flotillas | **Pendiente**: el solicitante enviará un archivo con la equivalencia; quedará en el código |
+| Flotillas | ✔ Ver §8 (2026-11-29) |
 | Última posición en geocerca "MByL …" como confirmación | Propuesta, sin decidir. Requiere leer la columna "Ubicación" del GPS (solo para saber si es una bodega; nunca se copia a la salida) |
+
+## 8. Catálogo de flotillas (2026-11-29)
+
+- Lo que antes se llamaba "sucursal" es la **Flotilla**. Sale del **nombre del equipo en el GPS**: se quita el número de unidad y lo que vaya entre paréntesis, y se busca la **clave más larga** con que empieza el resto (`4130 MEX CDC` → MEX CDC; `4149 CIO TRACTO` → CIO; `4668 GDL CDC (404154)` → GDL CDC). La salida agrega **Flotilla, Dirección, Región y Plaza**. Una unidad solo con cámara no tiene flotilla.
+- El catálogo **integrado al programa** es la hoja "Flotillas" del archivo `Flotillas.xlsx` del solicitante (25 claves). Con la muestra del 26/11, 322 de 323 equipos GPS encuentran su flotilla; el único que no es el nombrado con su IMEI.
+- Se guarda en `flotillas.json`, junto a `usuarios.sec`. Se crea **al terminar la configuración inicial** y, si no existe al generar Salud de equipo, se vuelve a crear con el integrado y se avisa.
+- Pantalla **Flotillas** (Auditor y Administrador): muestra el catálogo en una tabla y lo **reemplaza completo** desde un Excel con la hoja "Flotillas" (columnas Clave, Flotilla, Dirección, Región, Plaza), con vista previa validada (clave y nombre obligatorios, claves sin repetir) y confirmación. Queda en la auditoría como `FlotillasReemplazadas`.
+- Observaciones del archivo recibido, integradas tal cual: la clave `CDV` dice "Mayoreo Victoria" (igual que `VIC`; ¿debería ser Ciudad Valles?), `TXR` dice "Tooreón", y `ESC` venía con un espacio al inicio (se limpia).
 
 ## 7. Decisiones
 

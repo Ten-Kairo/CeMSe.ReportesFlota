@@ -18,6 +18,9 @@ public static class AccionesAuditoria
     /// <summary>Se generó el reporte de Salud de equipo.</summary>
     public const string SaludEquipoProcesado = "SaludEquipoProcesado";
 
+    /// <summary>El Administrador reemplazó el catálogo de flotillas desde un Excel.</summary>
+    public const string FlotillasReemplazadas = "FlotillasReemplazadas";
+
     /// <summary>Un Auditor o Administrador abrió la pantalla de auditoría.</summary>
     public const string AuditoriaConsultada = "AuditoriaConsultada";
 

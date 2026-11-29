@@ -20,6 +20,12 @@ public enum Permiso
 
     /// <summary>Ver y abrir las carpetas de la aplicación (programa, usuarios, auditoría, datos locales).</summary>
     VerArchivosDelPrograma,
+
+    /// <summary>Ver el catálogo de flotillas (Auditor y Administrador).</summary>
+    VerFlotillas,
+
+    /// <summary>Reemplazar el catálogo de flotillas (Auditor y Administrador).</summary>
+    AdministrarFlotillas,
 }
 
 /// <summary>Matriz de permisos por nivel. Única fuente de verdad: la UI y los casos de uso la consultan.</summary>
@@ -28,7 +34,7 @@ public static class Permisos
     public static bool Tiene(NivelAcceso nivel, Permiso permiso) => permiso switch
     {
         Permiso.ProcesarArchivos or Permiso.CambiarContrasenaPropia => true,
-        Permiso.LeerAuditoria or Permiso.VerUsuarios => nivel >= NivelAcceso.Auditor,
+        Permiso.LeerAuditoria or Permiso.VerUsuarios or Permiso.VerFlotillas or Permiso.AdministrarFlotillas => nivel >= NivelAcceso.Auditor,
         Permiso.AdministrarUsuarios or Permiso.ReautorizarMaquina or Permiso.DepurarAuditoria or Permiso.VerArchivosDelPrograma =>
             nivel == NivelAcceso.Administrador,
         _ => false,

@@ -42,7 +42,8 @@ public sealed class ProcesarSaludEquipo(
     ILectorReporteCamaras lectorCamaras,
     IEscritorSaludEquipo escritor,
     IReloj reloj,
-    ISistemaArchivos sistemaArchivos)
+    ISistemaArchivos sistemaArchivos,
+    IRepositorioFlotillas flotillas)
 {
     public const string NombreProceso = "Salud de equipo";
 
@@ -79,7 +80,24 @@ public sealed class ProcesarSaludEquipo(
             return ResultadoSaludEquipo.Fallido([.. errores]);
         }
 
-        var datos = ProcesadorSaludEquipo.Procesar(gps, camaras, ahora);
+        var avisos = new List<string>();
+        CatalogoFlotillas catalogo;
+        try
+        {
+            var (guardado, restaurado) = GestionFlotillas.Asegurar(flotillas);
+            catalogo = guardado;
+            if (restaurado)
+            {
+                avisos.Add("No existía el catálogo de flotillas: se creó con el integrado al programa.");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EscrituraFallidaException)
+        {
+            catalogo = CatalogoFlotillas.Inicial;
+            avisos.Add($"No se pudo leer el catálogo de flotillas; se usó el integrado al programa. {ex.Message}");
+        }
+
+        var datos = ProcesadorSaludEquipo.Procesar(gps, camaras, ahora, catalogo);
         try
         {
             escritor.Escribir(ruta, datos);
@@ -89,7 +107,6 @@ public sealed class ProcesarSaludEquipo(
             return ResultadoSaludEquipo.Fallido(ex.Message);
         }
 
-        var avisos = new List<string>();
         if (datos.SinNumero.Count > 0)
         {
             avisos.Add($"{datos.SinNumero.Count} equipo(s) sin número de unidad en su nombre; van en su propio renglón y " +

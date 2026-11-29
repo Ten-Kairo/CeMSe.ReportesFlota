@@ -18,7 +18,7 @@ public sealed class UbicacionesLocales(
         [
             Ubicacion("Programa", "El ejecutable y config.json (ubicación de usuarios.sec y de la auditoría).",
                 Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory),
-            Ubicacion("Archivo de usuarios", "usuarios.sec y el índice de turnos procesados (turnos-procesados.jsonl). Carpeta compartida.",
+            Ubicacion("Archivo de usuarios", "usuarios.sec, el índice de turnos procesados (turnos-procesados.jsonl) y el catálogo de flotillas (flotillas.json). Carpeta compartida.",
                 usuarios.CarpetaArchivoUsuarios()),
             Ubicacion("Auditoría", $"{RegistroAuditoriaArchivo.NombreArchivo}: el log cifrado.", carpetaLog),
             Ubicacion("Datos locales (%LOCALAPPDATA%)",

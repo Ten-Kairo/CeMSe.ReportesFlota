@@ -51,11 +51,11 @@ public sealed class AceptacionSaludEquipoPruebas : IDisposable
 
         using var libro = new XLWorkbook(ruta);
         var hoja = libro.Worksheet("Salud de equipo");
-        Assert.Equal(EscritorSaludEquipo.Encabezados, Enumerable.Range(1, 13).Select(c => hoja.Cell(1, c).GetString()));
+        Assert.Equal(EscritorSaludEquipo.Encabezados, Enumerable.Range(1, 16).Select(c => hoja.Cell(1, c).GetString()));
         Assert.Equal(339, hoja.LastRowUsed()!.RowNumber());
         Assert.Equal(new DateTime(2026, 11, 26), hoja.Cell(2, 1).GetDateTime());
         Assert.Equal(new DateTime(2026, 11, 26, 16, 49, 0), hoja.Cell(2, 2).GetDateTime());
-        Assert.Contains("días,", hoja.Cell(2, 8).GetString(), StringComparison.Ordinal);
+        Assert.Contains("días,", hoja.Cell(2, 11).GetString(), StringComparison.Ordinal);
         var resumen = libro.Worksheet("Resumen");
         Assert.Contains(resumen.Column(2).CellsUsed(), c => c.GetString().Contains("860369055162505", StringComparison.Ordinal));
     }

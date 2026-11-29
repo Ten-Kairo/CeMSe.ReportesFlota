@@ -53,7 +53,7 @@ public class SaludEquipoPruebas
             new(3, "ICONN 4700", "ICONN>ICONN - Mexico", "30/11/2026 08:00:00"), // posterior al proceso
         ];
 
-        var r = ProcesadorSaludEquipo.Procesar(gps, camaras, Proceso);
+        var r = ProcesadorSaludEquipo.Procesar(gps, camaras, Proceso, new CatalogoFlotillas([new Flotilla("MTY", "Monterrey", "CDI", "Noreste", "Monterrey")]));
 
         Assert.Equal(new DateTime(2026, 11, 29, 12, 0, 0), r.HoraProceso); // sin segundos
         Assert.Equal([3651, 4130, 4146, 4700], r.Registros.Take(4).Select(x => x.Unidad!.Value));
@@ -62,7 +62,7 @@ public class SaludEquipoPruebas
         Assert.Equal((1, 2, 1), (r.EnAmbos, r.SoloGps, r.SoloCamara));
 
         var u4146 = r.Registros.Single(x => x.Unidad == 4146);
-        Assert.Equal("Monterrey", u4146.Sucursal);
+        Assert.Equal("Monterrey", u4146.Flotilla?.Nombre);
         Assert.Equal("0 días, 1 horas, 29 minutos", ProcesadorSaludEquipo.Formato(u4146.SinReportarGps!.Value));
         Assert.Equal(EstadoEquipo.Funcionando, u4146.EstadoGps);
         Assert.Equal("4 días, 3 horas, 0 minutos", ProcesadorSaludEquipo.Formato(u4146.SinReportarCamara!.Value));

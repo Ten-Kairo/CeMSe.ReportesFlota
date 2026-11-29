@@ -1,4 +1,5 @@
 using IncidentesTrafico.Aplicacion.Auditoria;
+using IncidentesTrafico.Aplicacion.Procesos;
 using IncidentesTrafico.Aplicacion.Puertos;
 using IncidentesTrafico.Dominio.Seguridad;
 
@@ -19,7 +20,8 @@ public sealed class ConfiguracionInicial(
     IEquipo equipo,
     IReloj reloj,
     ISistemaArchivos sistemaArchivos,
-    IRegistroAuditoria auditoria)
+    IRegistroAuditoria auditoria,
+    IRepositorioFlotillas flotillas)
 {
     public const string NombreArchivoUsuarios = "usuarios.sec";
     private const string AutorInicial = "(configuración inicial)";
@@ -123,12 +125,30 @@ public sealed class ConfiguracionInicial(
 
         try
         {
-            return Resultado.Con(repositorio.Inicializar(
-                administrador, solicitud.Contrasena, equipo.NombreMaquina, reemplazaInstalacionPrevia: previa is not null));
+            var clave = repositorio.Inicializar(
+                administrador, solicitud.Contrasena, equipo.NombreMaquina, reemplazaInstalacionPrevia: previa is not null);
+            CrearCatalogoFlotillas();
+            return Resultado.Con(clave);
         }
         catch (Exception ex) when (ex is EscrituraFallidaException or ArchivoUsuariosInvalidoException)
         {
             return Resultado.Fallido<ClaveRecuperacion>(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// El catálogo de flotillas integrado se guarda como parte de la instalación (docs/06). Si falla, el reporte de
+    /// Salud de equipo lo vuelve a intentar: no impide terminar la configuración inicial.
+    /// </summary>
+    private void CrearCatalogoFlotillas()
+    {
+        try
+        {
+            GestionFlotillas.Asegurar(flotillas);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EscrituraFallidaException)
+        {
+            // se reintenta antes del primer reporte de Salud de equipo
         }
     }
 

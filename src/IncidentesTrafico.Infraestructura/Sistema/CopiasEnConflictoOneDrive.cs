@@ -12,7 +12,7 @@ public sealed class CopiasEnConflictoOneDrive(RepositorioUsuariosArchivo usuario
     : ICopiasEnConflicto
 {
     private static readonly string[] Vigilados =
-        [ConfiguracionInicial.NombreArchivoUsuarios, RegistroAuditoriaArchivo.NombreArchivo, IndiceTurnosArchivo.NombreArchivo];
+        [ConfiguracionInicial.NombreArchivoUsuarios, RegistroAuditoriaArchivo.NombreArchivo, IndiceTurnosArchivo.NombreArchivo, RepositorioFlotillasArchivo.NombreArchivo];
 
     public IReadOnlyList<string> Buscar()
     {

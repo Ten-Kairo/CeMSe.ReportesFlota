@@ -233,6 +233,34 @@
     </ScrollViewer>
   </DataTemplate>
 
+  <!-- Flotillas (Auditor y Administrador) -->
+  <DataTemplate DataType="{x:Type vm:FlotillasVistaModelo}">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Flotillas" Style="{StaticResource Titulo}" />
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Resumen}" Style="{StaticResource Explicacion}" />
+      <StackPanel DockPanel.Dock="Bottom">
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
+        <StackPanel Style="{StaticResource Botones}">
+          <Button Content="Recargar" Command="{Binding RecargarCommand}" />
+          <Button Content="Reemplazar desde Excel…" Command="{Binding ReemplazarCommand}" Margin="8,0,0,0"
+                  Visibility="{Binding PuedeReemplazar, Converter={StaticResource VisibleSi}}" />
+        </StackPanel>
+      </StackPanel>
+      <DataGrid ItemsSource="{Binding Flotillas}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                GridLinesVisibility="Horizontal" MaxWidth="820" HorizontalAlignment="Left">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Clave" Binding="{Binding Clave}" Width="90" />
+          <DataGridTextColumn Header="Flotilla" Binding="{Binding Nombre}" Width="*" />
+          <DataGridTextColumn Header="Dirección" Binding="{Binding Direccion}" Width="110" />
+          <DataGridTextColumn Header="Región" Binding="{Binding Region}" Width="110" />
+          <DataGridTextColumn Header="Plaza" Binding="{Binding Plaza}" Width="140" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+  </DataTemplate>
+
   <!-- Archivos del programa (solo Administrador) -->
   <DataTemplate DataType="{x:Type vm:ArchivosProgramaVistaModelo}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">

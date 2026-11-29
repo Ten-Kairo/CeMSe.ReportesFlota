@@ -174,6 +174,20 @@ internal sealed class IndiceEnMemoria : IIndiceTurnos, IHuellaArchivos, IPrefere
     }
 }
 
+/// <summary>Catálogo de flotillas en memoria; también hace de lector de Excel (devuelve <see cref="ArchivoLeido"/>).</summary>
+internal sealed class FlotillasEnMemoria : IRepositorioFlotillas, ILectorFlotillas
+{
+    public IncidentesTrafico.Dominio.Salud.CatalogoFlotillas? Guardado { get; set; }
+
+    public IReadOnlyList<IncidentesTrafico.Dominio.Salud.Flotilla> ArchivoLeido { get; set; } = [];
+
+    public IncidentesTrafico.Dominio.Salud.CatalogoFlotillas? Cargar() => Guardado;
+
+    public void Guardar(IncidentesTrafico.Dominio.Salud.CatalogoFlotillas catalogo) => Guardado = catalogo;
+
+    public IReadOnlyList<IncidentesTrafico.Dominio.Salud.Flotilla> Leer(string ruta) => ArchivoLeido;
+}
+
 internal sealed class HoraEnMemoria : IRegistroHora
 {
     public DateTime? Ultima { get; set; }
@@ -238,7 +252,11 @@ internal sealed class Escenario
     /// <summary>Acciones registradas, en orden.</summary>
     public IEnumerable<string> Acciones => Auditoria.Eventos.Select(e => e.Accion);
 
-    public ConfiguracionInicial ConfiguracionInicial => new(Entorno, Repositorio, Entorno, Entorno, Entorno, Auditoria);
+    public FlotillasEnMemoria Flotillas { get; } = new();
+
+    public ConfiguracionInicial ConfiguracionInicial => new(Entorno, Repositorio, Entorno, Entorno, Entorno, Auditoria, Flotillas);
+
+    public GestionFlotillas GestionFlotillas => new(Flotillas, Flotillas, Contexto, Auditoria, Entorno, Entorno);
 
     public ConsultaAuditoria ConsultaAuditoria(ILectorAuditoria lector) => new(lector, Contexto, Auditoria, Entorno, Entorno);
 

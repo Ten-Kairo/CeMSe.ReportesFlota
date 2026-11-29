@@ -30,6 +30,25 @@ public sealed class LectorReporteGps : ILectorReporteGps
     }
 }
 
+/// <summary>Catálogo de flotillas desde Excel: hoja "Flotillas" con Clave, Flotilla, Dirección, Región y Plaza.</summary>
+public sealed class LectorFlotillasExcel : ILectorFlotillas
+{
+    private static readonly string[] Columnas = ["Clave", "Flotilla", "Dirección", "Región", "Plaza"];
+
+    public IReadOnlyList<Flotilla> Leer(string ruta)
+    {
+        var nombre = Path.GetFileName(ruta);
+        using var libro = LibroExcel.Abrir(ruta);
+        var hoja = LibroExcel.Hoja(libro, "Flotillas", nombre);
+        var c = LibroExcel.UbicarColumnas(hoja, Columnas, nombre);
+        string Celda(IXLRow f, string col) => LibroExcel.Texto(f.Cell(c[col]))?.Trim() ?? string.Empty;
+        return LibroExcel.FilasDeDatos(hoja)
+            .Select(f => new Flotilla(Celda(f, "Clave"), Celda(f, "Flotilla"), Celda(f, "Dirección"), Celda(f, "Región"), Celda(f, "Plaza")))
+            .Where(f => f.Clave.Length > 0 || f.Nombre.Length > 0)
+            .ToList();
+    }
+}
+
 /// <summary>Cámaras: primera hoja. Solo matrícula, flota y último tiempo en línea (no el número de dispositivo).</summary>
 public sealed class LectorReporteCamaras : ILectorReporteCamaras
 {
@@ -60,7 +79,8 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
 {
     public static readonly string[] Encabezados =
     [
-        "Fecha del proceso", "Fecha y hora del proceso", "Unidad", "Unidad en GPS", "Unidad en cámara", "Sucursal",
+        "Fecha del proceso", "Fecha y hora del proceso", "Unidad", "Unidad en GPS", "Unidad en cámara",
+        "Flotilla", "Dirección", "Región", "Plaza",
         "Último reporte GPS", "Tiempo sin reportar GPS", "Estado de GPS",
         "Último reporte cámara", "Tiempo sin reportar cámara", "Estado de cámara", "Estado general",
     ];
@@ -87,22 +107,25 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
 
             hoja.Cell(fila, 4).Value = r.UnidadGps;
             hoja.Cell(fila, 5).Value = r.UnidadCamara;
-            hoja.Cell(fila, 6).Value = r.Sucursal;
-            Equipo(hoja, fila, 7, r.UltimoGps, r.SinReportarGps, r.EstadoGps);
-            Equipo(hoja, fila, 10, r.UltimoCamara, r.SinReportarCamara, r.EstadoCamara);
-            var general = hoja.Cell(fila, 13);
+            hoja.Cell(fila, 6).Value = r.Flotilla?.Nombre;
+            hoja.Cell(fila, 7).Value = r.Flotilla?.Direccion;
+            hoja.Cell(fila, 8).Value = r.Flotilla?.Region;
+            hoja.Cell(fila, 9).Value = r.Flotilla?.Plaza;
+            Equipo(hoja, fila, 10, r.UltimoGps, r.SinReportarGps, r.EstadoGps);
+            Equipo(hoja, fila, 13, r.UltimoCamara, r.SinReportarCamara, r.EstadoCamara);
+            var general = hoja.Cell(fila, 16);
             general.Value = ProcesadorSaludEquipo.Texto(r.EstadoGeneral);
             general.Style.Fill.BackgroundColor = r.EstadoGeneral == EstadoGeneral.Optimo ? Verde : Rojo;
             fila++;
         }
 
         hoja.Column(1).Style.NumberFormat.Format = "dd/mm/yyyy";
-        foreach (var c in new[] { 2, 7, 10 })
+        foreach (var c in new[] { 2, 10, 13 })
         {
             hoja.Column(c).Style.NumberFormat.Format = FormatosSalida.FechaHora;
         }
 
-        EscritorSalidaViajes.AjustarAnchos(hoja, 14, 18, 9, 22, 16, 16, 18, 30, 15, 18, 30, 15, 17);
+        EscritorSalidaViajes.AjustarAnchos(hoja, 14, 18, 9, 22, 16, 20, 11, 12, 14, 18, 30, 15, 18, 30, 15, 17);
         HojaDeDatos.ConvertirEnTabla(hoja, "tblSaludEquipo", resultado.Registros.Count, Encabezados.Length);
         hoja.SheetView.FreezeRows(1);
         Resumen(libro, resultado);
@@ -142,6 +165,7 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
             ("Con GPS y cámara", r.EnAmbos),
             ("Solo con GPS", r.SoloGps),
             ("Solo con cámara", r.SoloCamara),
+            ("Sin flotilla en el catálogo", r.Registros.Count(x => x.Flotilla is null && x.UnidadGps is not null)),
             ("Óptimo", r.Registros.Count(x => x.EstadoGeneral == EstadoGeneral.Optimo)),
             ("Sujeto a revisión", r.Registros.Count(x => x.EstadoGeneral == EstadoGeneral.SujetoARevision)),
         };

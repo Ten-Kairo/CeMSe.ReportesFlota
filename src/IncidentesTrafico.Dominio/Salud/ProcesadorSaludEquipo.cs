@@ -32,7 +32,7 @@ public sealed record RegistroSalud(
     int? Unidad,
     string? UnidadGps,
     string? UnidadCamara,
-    string? Sucursal,
+    Flotilla? Flotilla,
     DateTime? UltimoGps,
     TimeSpan? SinReportarGps,
     EstadoEquipo EstadoGps,
@@ -54,7 +54,9 @@ public static partial class ProcesadorSaludEquipo
     public static readonly TimeSpan LimiteFuncionando = TimeSpan.FromDays(3);
     public static readonly TimeSpan LimiteSinFuncionar = TimeSpan.FromDays(5);
 
-    public static ResultadoSalud Procesar(IEnumerable<FilaGps> gps, IEnumerable<FilaCamara> camaras, DateTime horaProceso)
+    /// <param name="flotillas">Catálogo para la flotilla de cada unidad, por el nombre de su equipo GPS (null: sin flotilla).</param>
+    public static ResultadoSalud Procesar(
+        IEnumerable<FilaGps> gps, IEnumerable<FilaCamara> camaras, DateTime horaProceso, CatalogoFlotillas? flotillas = null)
     {
         ArgumentNullException.ThrowIfNull(gps);
         ArgumentNullException.ThrowIfNull(camaras);
@@ -89,9 +91,9 @@ public static partial class ProcesadorSaludEquipo
         }
 
         var registros = porGps.Keys.Union(porCamara.Keys).Order()
-            .Select(n => Registro(n, porGps.GetValueOrDefault(n), porCamara.GetValueOrDefault(n), proceso))
-            .Concat(sinNumeroGps.Select(g => Registro(null, g, null, proceso)))
-            .Concat(sinNumeroCamara.Select(c => Registro(null, null, c, proceso)))
+            .Select(n => Registro(n, porGps.GetValueOrDefault(n), porCamara.GetValueOrDefault(n), proceso, flotillas))
+            .Concat(sinNumeroGps.Select(g => Registro(null, g, null, proceso, flotillas)))
+            .Concat(sinNumeroCamara.Select(c => Registro(null, null, c, proceso, flotillas)))
             .ToList();
 
         return new ResultadoSalud(
@@ -147,7 +149,7 @@ public static partial class ProcesadorSaludEquipo
 
     private static bool Reporta(EstadoEquipo e) => e is EstadoEquipo.Funcionando or EstadoEquipo.RevisarEquipo;
 
-    private static RegistroSalud Registro(int? numero, FilaGps? gps, FilaCamara? camara, DateTime proceso)
+    private static RegistroSalud Registro(int? numero, FilaGps? gps, FilaCamara? camara, DateTime proceso, CatalogoFlotillas? flotillas)
     {
         var ultimoGps = Fecha(gps?.UltimoMensaje);
         var ultimoCamara = Fecha(camara?.UltimoEnLinea);
@@ -156,7 +158,7 @@ public static partial class ProcesadorSaludEquipo
         var eGps = Estado(tGps);
         var eCamara = Estado(tCamara);
         return new RegistroSalud(
-            numero, gps?.Agrupacion, camara?.Matricula, Sucursal(camara?.Flota),
+            numero, gps?.Agrupacion, camara?.Matricula, flotillas?.Buscar(gps?.Agrupacion),
             ultimoGps, tGps, eGps, ultimoCamara, tCamara, eCamara, General(eGps, eCamara));
     }
 
@@ -173,19 +175,6 @@ public static partial class ProcesadorSaludEquipo
     }
 
     private static DateTime? Fecha(string? texto) => ConvertidorFechaHora.IntentarLeer(texto, out var f) ? f : null;
-
-    /// <summary>"ICONN>ICONN - Monterrey" → "Monterrey".</summary>
-    private static string? Sucursal(string? flota)
-    {
-        if (string.IsNullOrWhiteSpace(flota))
-        {
-            return null;
-        }
-
-        var ultimo = flota.Split('>')[^1].Trim();
-        var guion = ultimo.LastIndexOf(" - ", StringComparison.Ordinal);
-        return guion >= 0 ? ultimo[(guion + 3)..].Trim() : ultimo;
-    }
 
     [GeneratedRegex(@"(?<!\d)\d{3,5}(?!\d)")]
     private static partial Regex Numero();

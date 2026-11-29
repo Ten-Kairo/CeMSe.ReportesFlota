@@ -17,7 +17,9 @@ public class ProcesarSaludEquipoPruebas
 
         public DateTime Ahora => new(2026, 11, 29, 16, 5, 30);
 
-        public ProcesarSaludEquipo Caso() => new(this, this, this, this, this);
+        public Seguridad.FlotillasEnMemoria Flotillas { get; } = new();
+
+        public ProcesarSaludEquipo Caso() => new(this, this, this, this, this, Flotillas);
 
         IReadOnlyList<FilaGps> ILectorReporteGps.Leer(string ruta) => Error is null
             ? [new(2, "4146 MTY", "29/11/2026 10:00:00"), new(3, "860369055162505(404150)", "29/11/2026 10:00:00")]
@@ -42,7 +44,31 @@ public class ProcesarSaludEquipoPruebas
         Assert.True(r.Exitoso, string.Join(" ", r.Errores));
         Assert.Equal(Path.Combine(Carpeta, "Salud de equipo 2026-11-29 1605.xlsx"), r.RutaSalida);
         Assert.Equal(2, dobles.Escrito!.Registros.Count);
-        Assert.Contains("860369055162505(404150)", Assert.Single(r.Avisos), StringComparison.Ordinal);
+        Assert.Contains(r.Avisos, a => a.Contains("860369055162505(404150)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Si_no_existe_el_catalogo_de_flotillas_lo_crea_con_el_integrado_y_lo_avisa()
+    {
+        var dobles = new Dobles();
+
+        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", Carpeta, false));
+
+        Assert.Same(CatalogoFlotillas.Inicial, dobles.Flotillas.Guardado);
+        Assert.Contains(r.Avisos, a => a.Contains("catálogo de flotillas", StringComparison.Ordinal));
+        Assert.Null(dobles.Escrito!.Registros.Single(x => x.Unidad == 4146).Flotilla); // "MTY" no está en el integrado
+    }
+
+    [Fact]
+    public void Usa_el_catalogo_guardado_para_la_flotilla_de_cada_unidad()
+    {
+        var dobles = new Dobles();
+        dobles.Flotillas.Guardado = new CatalogoFlotillas([new Flotilla("MTY", "Monterrey Centro", "CDI", "Noreste", "Monterrey")]);
+
+        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", Carpeta, false));
+
+        Assert.DoesNotContain(r.Avisos, a => a.Contains("catálogo de flotillas", StringComparison.Ordinal));
+        Assert.Equal("Monterrey Centro", dobles.Escrito!.Registros.Single(x => x.Unidad == 4146).Flotilla!.Nombre);
     }
 
     [Fact]

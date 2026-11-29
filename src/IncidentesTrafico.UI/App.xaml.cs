@@ -135,6 +135,8 @@ public partial class App : Application
         servicios.AddSingleton<ILectorReporteGps, LectorReporteGps>();
         servicios.AddSingleton<ILectorReporteCamaras, LectorReporteCamaras>();
         servicios.AddSingleton<IEscritorSaludEquipo, EscritorSaludEquipo>();
+        servicios.AddSingleton<IRepositorioFlotillas, RepositorioFlotillasArchivo>();
+        servicios.AddSingleton<ILectorFlotillas, LectorFlotillasExcel>();
         servicios.AddSingleton<IServicioDialogos, ServicioDialogosWpf>();
         servicios.AddSingleton<IIndiceTurnos, IndiceTurnosArchivo>();
         servicios.AddSingleton<IHuellaArchivos, HuellaArchivosSha256>();
@@ -153,6 +155,7 @@ public partial class App : Application
         servicios.AddTransient<ProcesarTurnoViajes>();
         servicios.AddTransient<ProcesarTurnoIncidencias>();
         servicios.AddTransient<ProcesarSaludEquipo>();
+        servicios.AddTransient<GestionFlotillas>();
         servicios.AddTransient<RegistroTrabajo>();
         servicios.AddTransient<HistorialTurnos>();
         servicios.AddTransient<CalendarioTurnos>();
@@ -178,6 +181,7 @@ public partial class App : Application
         servicios.AddTransient<ProcesoViajesVistaModelo>();
         servicios.AddTransient<ProcesoIncidenciasVistaModelo>();
         servicios.AddTransient<SaludEquipoVistaModelo>();
+        servicios.AddTransient<FlotillasVistaModelo>();
         servicios.AddTransient<AuditoriaVistaModelo>();
         servicios.AddTransient<CalendarioVistaModelo>();
         servicios.AddTransient<ArchivosProgramaVistaModelo>();
