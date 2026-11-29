@@ -590,3 +590,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-23 | R-05: al iniciar sesión se compara el reloj con la última hora vista y un atraso de más de 5 minutos queda en la auditoría como `RelojAtrasado` (`IRegistroHora`, `RegistroHoraLocal`) (§3.3, §4.5) |
 | 2026-11-29 | CA-02: qué turno puede procesar cada nivel (`PoliticaTurnos`), reporte del domingo completo en una sola salida (`IPeriodo`, `BloqueDominical`) y Calendario de turnos (`CalendarioTurnos`, `CalendarioVistaModelo`) (§2.1, §3.2, §5.1) |
 | 2026-11-29 | Calendario de turnos compacto, del tamaño del calendario de la barra de tareas de Windows 11, a pedido del solicitante (§5.1) |
+| 2026-11-29 | Nuevo proceso "Salud de equipo" definido en docs/06 (reglas S-01 a S-04, prueba fuera de la aplicación). Aún sin código |
