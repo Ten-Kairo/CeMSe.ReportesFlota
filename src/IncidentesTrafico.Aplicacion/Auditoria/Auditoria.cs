@@ -15,8 +15,14 @@ public static class AccionesAuditoria
     /// <summary>Se generó la salida de un turno (Viajes, Incidencias, …).</summary>
     public const string TurnoProcesado = "TurnoProcesado";
 
+    /// <summary>Se generó el reporte de Salud de equipo.</summary>
+    public const string SaludEquipoProcesado = "SaludEquipoProcesado";
+
     /// <summary>Un Auditor o Administrador abrió la pantalla de auditoría.</summary>
     public const string AuditoriaConsultada = "AuditoriaConsultada";
+
+    /// <summary>Se exportó la bitácora a Excel (queda descifrada en ese archivo).</summary>
+    public const string AuditoriaExportada = "AuditoriaExportada";
 
     // Eventos de seguridad (docs/01 §7.1). Nunca llevan contraseñas.
     public const string InicioSesion = "InicioSesion";

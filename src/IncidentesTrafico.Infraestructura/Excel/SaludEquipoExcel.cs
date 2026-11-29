@@ -1,0 +1,174 @@
+using ClosedXML.Excel;
+using IncidentesTrafico.Aplicacion.Procesos;
+using IncidentesTrafico.Aplicacion.Puertos;
+using IncidentesTrafico.Dominio.Salud;
+
+namespace IncidentesTrafico.Infraestructura.Excel;
+
+/// <summary>
+/// GPS: hoja "Últimos datos de la unidad" (la hoja "Content" es la portada). Solo se leen "Agrupación" y "Último mensaje":
+/// la ubicación y las coordenadas son direcciones reales y no se usan.
+/// </summary>
+public sealed class LectorReporteGps : ILectorReporteGps
+{
+    private const string Hoja = "Últimos datos de la unidad";
+    private const string Agrupacion = "Agrupación";
+    private const string UltimoMensaje = "Último mensaje";
+
+    public IReadOnlyList<FilaGps> Leer(string ruta)
+    {
+        var nombre = Path.GetFileName(ruta);
+        using var libro = LibroExcel.Abrir(ruta);
+        var hoja = LibroExcel.Hoja(libro, Hoja, nombre);
+        var columnas = LibroExcel.UbicarColumnas(hoja, [Agrupacion, UltimoMensaje], nombre);
+        return LibroExcel.FilasDeDatos(hoja)
+            .Select(f => (Fila: f.RowNumber(), Unidad: LibroExcel.Texto(f.Cell(columnas[Agrupacion]))?.Trim(),
+                Ultimo: LibroExcel.Texto(f.Cell(columnas[UltimoMensaje]))))
+            .Where(f => !string.IsNullOrEmpty(f.Unidad))
+            .Select(f => new FilaGps(f.Fila, f.Unidad!, f.Ultimo))
+            .ToList();
+    }
+}
+
+/// <summary>Cámaras: primera hoja. Solo matrícula, flota y último tiempo en línea (no el número de dispositivo).</summary>
+public sealed class LectorReporteCamaras : ILectorReporteCamaras
+{
+    private const string Matricula = "matrícula del vehículo";
+    private const string Flota = "Flota";
+    private const string UltimoEnLinea = "El último tiempo en línea";
+
+    public IReadOnlyList<FilaCamara> Leer(string ruta)
+    {
+        var nombre = Path.GetFileName(ruta);
+        using var libro = LibroExcel.Abrir(ruta);
+        var hoja = libro.Worksheets.First();
+        var columnas = LibroExcel.UbicarColumnas(hoja, [Matricula, Flota, UltimoEnLinea], nombre);
+        return LibroExcel.FilasDeDatos(hoja)
+            .Select(f => (Fila: f.RowNumber(), Matricula: LibroExcel.Texto(f.Cell(columnas[Matricula]))?.Trim(),
+                Flota: LibroExcel.Texto(f.Cell(columnas[Flota])), Ultimo: LibroExcel.Texto(f.Cell(columnas[UltimoEnLinea]))))
+            .Where(f => !string.IsNullOrEmpty(f.Matricula))
+            .Select(f => new FilaCamara(f.Fila, f.Matricula!, f.Flota, f.Ultimo))
+            .ToList();
+    }
+}
+
+/// <summary>
+/// Salida de Salud de equipo: hoja "Salud de equipo" (tabla tblSaludEquipo) con un renglón por unidad, estados con color,
+/// y hoja "Resumen" con los conteos y los equipos sin número de unidad (S-D04).
+/// </summary>
+public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
+{
+    public static readonly string[] Encabezados =
+    [
+        "Fecha del proceso", "Fecha y hora del proceso", "Unidad", "Unidad en GPS", "Unidad en cámara", "Sucursal",
+        "Último reporte GPS", "Tiempo sin reportar GPS", "Estado de GPS",
+        "Último reporte cámara", "Tiempo sin reportar cámara", "Estado de cámara", "Estado general",
+    ];
+
+    private static readonly XLColor Verde = XLColor.FromHtml("#C6EFCE");
+    private static readonly XLColor Amarillo = XLColor.FromHtml("#FFEB9C");
+    private static readonly XLColor Rojo = XLColor.FromHtml("#FFC7CE");
+    private static readonly XLColor Gris = XLColor.FromHtml("#E7E6E6");
+
+    public void Escribir(string ruta, ResultadoSalud resultado)
+    {
+        ArgumentNullException.ThrowIfNull(resultado);
+        using var libro = new XLWorkbook();
+        var hoja = HojaDeDatos.Crear(libro, "Salud de equipo", Encabezados);
+        var fila = 2;
+        foreach (var r in resultado.Registros)
+        {
+            hoja.Cell(fila, 1).Value = resultado.HoraProceso.Date;
+            hoja.Cell(fila, 2).Value = resultado.HoraProceso;
+            if (r.Unidad is { } unidad)
+            {
+                hoja.Cell(fila, 3).Value = unidad;
+            }
+
+            hoja.Cell(fila, 4).Value = r.UnidadGps;
+            hoja.Cell(fila, 5).Value = r.UnidadCamara;
+            hoja.Cell(fila, 6).Value = r.Sucursal;
+            Equipo(hoja, fila, 7, r.UltimoGps, r.SinReportarGps, r.EstadoGps);
+            Equipo(hoja, fila, 10, r.UltimoCamara, r.SinReportarCamara, r.EstadoCamara);
+            var general = hoja.Cell(fila, 13);
+            general.Value = ProcesadorSaludEquipo.Texto(r.EstadoGeneral);
+            general.Style.Fill.BackgroundColor = r.EstadoGeneral == EstadoGeneral.Optimo ? Verde : Rojo;
+            fila++;
+        }
+
+        hoja.Column(1).Style.NumberFormat.Format = "dd/mm/yyyy";
+        foreach (var c in new[] { 2, 7, 10 })
+        {
+            hoja.Column(c).Style.NumberFormat.Format = FormatosSalida.FechaHora;
+        }
+
+        EscritorSalidaViajes.AjustarAnchos(hoja, 14, 18, 9, 22, 16, 16, 18, 30, 15, 18, 30, 15, 17);
+        HojaDeDatos.ConvertirEnTabla(hoja, "tblSaludEquipo", resultado.Registros.Count, Encabezados.Length);
+        hoja.SheetView.FreezeRows(1);
+        Resumen(libro, resultado);
+        GuardadoAtomico.Guardar(libro, ruta);
+    }
+
+    private static void Equipo(IXLWorksheet hoja, int fila, int col, DateTime? ultimo, TimeSpan? sinReportar, EstadoEquipo estado)
+    {
+        if (ultimo is { } u)
+        {
+            hoja.Cell(fila, col).Value = u;
+        }
+
+        if (sinReportar is { } t)
+        {
+            hoja.Cell(fila, col + 1).Value = ProcesadorSaludEquipo.Formato(t);
+        }
+
+        var celda = hoja.Cell(fila, col + 2);
+        celda.Value = ProcesadorSaludEquipo.Texto(estado);
+        celda.Style.Fill.BackgroundColor = estado switch
+        {
+            EstadoEquipo.Funcionando => Verde,
+            EstadoEquipo.RevisarEquipo => Amarillo,
+            EstadoEquipo.SinFuncionar => Rojo,
+            _ => Gris,
+        };
+    }
+
+    private static void Resumen(XLWorkbook libro, ResultadoSalud r)
+    {
+        var hoja = libro.Worksheets.Add("Resumen");
+        var renglones = new List<(string, XLCellValue)>
+        {
+            ("Hora del proceso", r.HoraProceso),
+            ("Unidades", r.Registros.Count),
+            ("Con GPS y cámara", r.EnAmbos),
+            ("Solo con GPS", r.SoloGps),
+            ("Solo con cámara", r.SoloCamara),
+            ("Óptimo", r.Registros.Count(x => x.EstadoGeneral == EstadoGeneral.Optimo)),
+            ("Sujeto a revisión", r.Registros.Count(x => x.EstadoGeneral == EstadoGeneral.SujetoARevision)),
+        };
+        foreach (var e in Enum.GetValues<EstadoEquipo>())
+        {
+            renglones.Add(($"GPS: {ProcesadorSaludEquipo.Texto(e)}", r.Registros.Count(x => x.EstadoGps == e)));
+        }
+
+        foreach (var e in Enum.GetValues<EstadoEquipo>())
+        {
+            renglones.Add(($"Cámara: {ProcesadorSaludEquipo.Texto(e)}", r.Registros.Count(x => x.EstadoCamara == e)));
+        }
+
+        renglones.Add(("Sin número de unidad (corregir en el origen)", r.SinNumero.Count == 0 ? "Ninguno" : string.Join(", ", r.SinNumero)));
+
+        hoja.Cell(1, 1).Value = "Concepto";
+        hoja.Cell(1, 2).Value = "Valor";
+        hoja.Row(1).Style.Font.Bold = true;
+        for (var i = 0; i < renglones.Count; i++)
+        {
+            hoja.Cell(i + 2, 1).Value = renglones[i].Item1;
+            hoja.Cell(i + 2, 2).Value = renglones[i].Item2;
+        }
+
+        hoja.Cell(2, 2).Style.NumberFormat.Format = FormatosSalida.FechaHora;
+        hoja.Cell(2, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+        hoja.Column(1).Width = 44;
+        hoja.Column(2).Width = 60;
+    }
+}

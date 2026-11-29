@@ -14,6 +14,9 @@ public interface IServicioDialogos
 
     void Informar(string titulo, string mensaje);
 
+    /// <summary>Pide dónde guardar un archivo; null si se cancela.</summary>
+    string? GuardarArchivo(string titulo, string filtro, string nombreSugerido);
+
     /// <summary>Abre la carpeta en el Explorador de Windows.</summary>
     void AbrirCarpeta(string ruta);
 }

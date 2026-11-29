@@ -9,13 +9,55 @@ public class AuditoriaVistaModeloPruebas
 {
     private static readonly Dictionary<string, string> Viajes = new() { ["Proceso"] = "Viajes", ["Turno"] = "T1 2026-10-13" };
 
-    private static (AuditoriaVistaModelo Vm, LectorAuditoriaFalso Lector) Crear(NivelAcceso nivel, params EventoLeido[] eventos)
+    private sealed class EscritorFalso : IEscritorBitacora
     {
-        var escenario = new Escenario();
+        public IReadOnlyList<EventoLeido>? Escritos { get; private set; }
+
+        public void Escribir(string ruta, IReadOnlyList<EventoLeido> eventos) => Escritos = eventos;
+    }
+
+    private static (AuditoriaVistaModelo Vm, LectorAuditoriaFalso Lector) Crear(NivelAcceso nivel, params EventoLeido[] eventos) =>
+        Crear(nivel, new EscritorFalso(), new DialogosFalsos(), out _, eventos);
+
+    private static (AuditoriaVistaModelo Vm, LectorAuditoriaFalso Lector) Crear(
+        NivelAcceso nivel, EscritorFalso escritor, DialogosFalsos dialogos, out Escenario escenario, params EventoLeido[] eventos)
+    {
+        escenario = new Escenario();
         escenario.Repositorio.Agregar("revisor", nivel, "Correcta-12345");
         escenario.EntrarComo("revisor", "Correcta-12345");
         var lector = new LectorAuditoriaFalso { Lectura = new LecturaAuditoria(@"C:\SharePoint\auditoria.alog", eventos, 0) };
-        return (new AuditoriaVistaModelo(escenario.ConsultaAuditoria(lector)), lector);
+        var exportacion = new ExportacionAuditoria(escritor, escenario.Contexto, escenario.Auditoria, escenario.Entorno, escenario.Entorno);
+        return (new AuditoriaVistaModelo(escenario.ConsultaAuditoria(lector), exportacion, dialogos), lector);
+    }
+
+    [Fact]
+    public void Exporta_a_Excel_lo_que_se_ve_y_lo_registra()
+    {
+        var escritor = new EscritorFalso();
+        var (vm, _) = Crear(NivelAcceso.Auditor, escritor, new DialogosFalsos(), out var escenario,
+            Evento(1, AccionesAuditoria.TurnoProcesado, "oper"), Evento(2, AccionesAuditoria.IntentosFallidosRepetidos, "intruso"));
+        vm.Filtro = "intruso";
+
+        vm.ExportarCommand.Execute(null);
+
+        Assert.False(vm.HayErrores, vm.Errores);
+        Assert.Equal([2L], escritor.Escritos!.Select(e => e.Secuencia));
+        Assert.Contains("Se exportaron 1 evento(s)", vm.Mensaje, StringComparison.Ordinal);
+        var evento = escenario.Auditoria.Eventos[^1];
+        Assert.Equal(AccionesAuditoria.AuditoriaExportada, evento.Accion);
+        Assert.Equal("1", evento.Detalle["Eventos"]);
+    }
+
+    [Fact]
+    public void Cancelar_el_dialogo_no_exporta()
+    {
+        var escritor = new EscritorFalso();
+        var (vm, _) = Crear(NivelAcceso.Administrador, escritor, new DialogosFalsos { RutaGuardar = null }, out _,
+            Evento(1, AccionesAuditoria.TurnoProcesado, "oper"));
+
+        vm.ExportarCommand.Execute(null);
+
+        Assert.Null(escritor.Escritos);
     }
 
     private static EventoLeido Evento(long secuencia, string accion, string usuario, bool integro = true) =>

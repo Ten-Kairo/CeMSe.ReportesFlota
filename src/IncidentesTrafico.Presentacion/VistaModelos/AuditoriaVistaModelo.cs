@@ -3,12 +3,14 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using IncidentesTrafico.Aplicacion.Auditoria;
+using IncidentesTrafico.Presentacion.Servicios;
 
 namespace IncidentesTrafico.Presentacion.VistaModelos;
 
 /// <summary>Fila de la pantalla de auditoría, ya en texto.</summary>
 public sealed record FilaAuditoria(
-    long Secuencia, string Fecha, string Accion, string Usuario, string Maquina, string Detalle, string Integridad, bool Integro);
+    long Secuencia, string Fecha, string Accion, string Usuario, string Maquina, string Detalle, string Integridad, bool Integro,
+    EventoLeido Evento);
 
 /// <summary>
 /// Módulo Auditoría (Auditor y Administrador): eventos más recientes primero, filtro por texto
@@ -17,12 +19,39 @@ public sealed record FilaAuditoria(
 public sealed partial class AuditoriaVistaModelo : FormularioVistaModelo
 {
     private readonly ConsultaAuditoria _consulta;
+    private readonly ExportacionAuditoria _exportacion;
+    private readonly IServicioDialogos _dialogos;
     private IReadOnlyList<FilaAuditoria> _todas = [];
 
-    public AuditoriaVistaModelo(ConsultaAuditoria consulta)
+    public AuditoriaVistaModelo(ConsultaAuditoria consulta, ExportacionAuditoria exportacion, IServicioDialogos dialogos)
     {
         _consulta = consulta;
+        _exportacion = exportacion;
+        _dialogos = dialogos;
         Recargar();
+    }
+
+    /// <summary>Exporta a Excel los eventos que se ven ahora (respeta la búsqueda y el filtro).</summary>
+    [RelayCommand]
+    private void Exportar()
+    {
+        if (Filas.Count == 0)
+        {
+            Errores = "No hay eventos para exportar.";
+            return;
+        }
+
+        var nombre = $"Bitácora {DateTime.Now.ToString("yyyy-MM-dd HHmm", CultureInfo.InvariantCulture)}.xlsx";
+        if (_dialogos.GuardarArchivo("Exportar bitácora a Excel", "Libro de Excel (*.xlsx)|*.xlsx", nombre) is not { } ruta)
+        {
+            return;
+        }
+
+        Limpiar();
+        if (Mostrar(_exportacion.Exportar(ruta, Filas.Select(f => f.Evento).ToList())))
+        {
+            Mensaje = $"Se exportaron {Filas.Count:N0} evento(s) a {ruta}.";
+        }
     }
 
     public ObservableCollection<FilaAuditoria> Filas { get; } = [];
@@ -109,5 +138,6 @@ public sealed partial class AuditoriaVistaModelo : FormularioVistaModelo
             { Legible: false } => "Otra clave",
             _ => "Correcta",
         },
-        e.Integro);
+        e.Integro,
+        e);
 }

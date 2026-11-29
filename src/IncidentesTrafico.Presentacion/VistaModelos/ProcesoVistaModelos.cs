@@ -116,7 +116,7 @@ public abstract partial class ProcesoTurnoVistaModelo(
     private bool ConfirmarRepeticion(ResultadoProcesoTurno resultado) => Dialogos.Confirmar(
         "Turno ya procesado",
         $"{resultado.Previo!.Describir()}{Environment.NewLine}{Environment.NewLine}" +
-        "¿Quieres procesarlo otra vez? La repetición quedará registrada en la auditoría.");
+        "¿Quieres procesarlo otra vez?");
 
     private void Mostrar(ResultadoProcesoTurno resultado)
     {

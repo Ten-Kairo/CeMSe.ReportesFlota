@@ -85,6 +85,10 @@ internal sealed class DialogosFalsos : IServicioDialogos
     {
     }
 
+    public string? RutaGuardar { get; set; } = @"C:\Exportaciones\Bitácora.xlsx";
+
+    public string? GuardarArchivo(string titulo, string filtro, string nombreSugerido) => RutaGuardar;
+
     public string? CarpetaAbierta { get; private set; }
 
     public void AbrirCarpeta(string ruta) => CarpetaAbierta = ruta;
@@ -172,7 +176,7 @@ public class FlujoAccesoPruebas
 
         var principal = Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
         // El Auditor no ve "Archivos del programa" (solo Administrador).
-        Assert.Equal(["Inicio", "Viajes", "Incidencias", "Calendario de turnos", "Auditoría", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
+        Assert.Equal(["Inicio", "Viajes", "Incidencias", "Salud de equipo", "Calendario de turnos", "Auditoría", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
         Assert.Empty(login.Contrasena);
     }
 

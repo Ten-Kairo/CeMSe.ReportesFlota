@@ -113,6 +113,53 @@
     </ScrollViewer>
   </DataTemplate>
 
+  <!-- Salud de equipo: GPS + cámaras, en cualquier momento -->
+  <DataTemplate DataType="{x:Type vm:SaludEquipoVistaModelo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="Salud de equipo" Style="{StaticResource Titulo}" />
+        <TextBlock Style="{StaticResource Explicacion}"
+                   Text="Une el último reporte de los GPS y de las cámaras, y calcula cuánto lleva cada equipo sin reportar respecto de la hora del proceso. Se puede ejecutar en cualquier momento." />
+        <TextBlock Text="Reporte de GPS (Nacional … Ultima Posicion)" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirGpsCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaGps}" IsReadOnly="True" />
+        </DockPanel>
+        <TextBlock Text="Reporte de cámaras (La última información en línea)" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirCamarasCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaCamaras}" IsReadOnly="True" />
+        </DockPanel>
+        <TextBlock Text="Carpeta de salida (local, de red o de SharePoint sincronizada)" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirCarpetaSalidaCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding CarpetaSalida}" IsReadOnly="True" />
+        </DockPanel>
+        <CheckBox Content="Reemplazar la salida si ya existe (mismo minuto)" IsChecked="{Binding ReemplazarExistente}" Margin="0,12,0,0" />
+        <StackPanel Style="{StaticResource Botones}">
+          <Button Content="Generar reporte" Command="{Binding ProcesarCommand}" IsDefault="True" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding Procesando, Converter={StaticResource VisibleSi}}">
+          <ProgressBar IsIndeterminate="True" Width="160" Height="12" />
+          <TextBlock Text="Procesando…" Margin="8,0,0,0" />
+        </StackPanel>
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <StackPanel Visibility="{Binding HayResultado, Converter={StaticResource VisibleSi}}" Margin="0,12,0,0">
+          <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
+          <TextBox Text="{Binding Resultado, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Margin="0,4,0,0" />
+          <ItemsControl ItemsSource="{Binding Avisos}" Margin="0,8,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" Foreground="#8A5A00" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
   <!-- Calendario de turnos (Auditor y Administrador): compacto, del tamaño del calendario de la barra de tareas de Windows 11 -->
   <DataTemplate DataType="{x:Type vm:CalendarioVistaModelo}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -242,7 +289,9 @@
         </TextBlock>
         <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
                    Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
         <DockPanel Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Content="Exportar a Excel…" Command="{Binding ExportarCommand}" Margin="8,0,0,0" />
           <Button DockPanel.Dock="Right" Content="Recargar" Command="{Binding RecargarCommand}" Margin="8,0,0,0" />
           <CheckBox DockPanel.Dock="Right" Content="Solo con problemas" IsChecked="{Binding SoloConProblemas}"
                     VerticalAlignment="Center" Margin="12,0,0,0" />

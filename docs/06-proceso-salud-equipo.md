@@ -1,6 +1,6 @@
 # Proceso: Salud de equipo
 
-> Estado: **v0.1** (2026-11-29). Reglas definidas con el solicitante y verificadas con un Excel de prueba generado fuera de la aplicación (`Ejemplos/Salud de equipo/`). **Todavía no está integrado a la aplicación.**
+> Estado: **v1.0** (2026-11-29). **Integrado a la aplicación** (menú "Salud de equipo"). Reglas definidas con el solicitante; la prueba de aceptación con los reportes del 26/11/2026 (`Ejemplos/Salud de equipo/Origenes`) da los mismos conteos que el prototipo revisado (§6).
 
 ## 1. Objetivo
 
@@ -20,7 +20,7 @@ Unir el último reporte de los **GPS** y de las **cámaras** instalados en cada 
 - **Llave: el número de unidad.** En el GPS es el número al inicio de `Agrupación`; en las cámaras, el número dentro de la matrícula, escrita de muchas formas (`ICONN-4146`, `ICONN 4249`, `ICONN - 4337`, `iconn_4681`, `ICON-…`). Se toma un número de 3 a 5 cifras que no sea parte de otro más largo.
 - Una unidad que solo está en un archivo **se conserva**: le falta el otro equipo.
 - Un renglón sin número de unidad (por ejemplo, un GPS nombrado con su IMEI, `860369055162505(404150)`) queda en su propio renglón, sin cruzar, y se lista aparte en el resumen para que se corrija en el origen (S-D04). Es un error de captura: en operación las unidades vienen con su nombre convencional.
-- Muestra del 26/11/2026: 323 GPS y 302 cámaras → 338 unidades: 287 en ambos, 36 solo GPS, 15 solo cámara.
+- Muestra del 26/11/2026: 323 GPS y 302 cámaras → 338 renglones: 287 unidades en ambos, 35 solo GPS, 15 solo cámara y 1 GPS sin número de unidad.
 
 ## 4. Reglas
 
@@ -33,11 +33,13 @@ Unir el último reporte de los **GPS** y de las **cámaras** instalados en cada 
 
 ## 5. Salida
 
-Una hoja, un renglón por unidad, ordenado por número de unidad:
+Archivo `Salud de equipo <yyyy-MM-dd HHmm de la hora del proceso>.xlsx`. Hoja **Salud de equipo** (tabla `tblSaludEquipo`), un renglón por unidad, ordenado por número de unidad; al final, los equipos sin número de unidad:
 
 `Fecha del proceso` · `Fecha y hora del proceso` (fecha, hora y minutos) · `Unidad` · `Unidad en GPS` · `Unidad en cámara` · `Sucursal (cámara)` · `Último reporte GPS` · `Tiempo sin reportar GPS` · `Estado de GPS` · `Último reporte cámara` · `Tiempo sin reportar cámara` · `Estado de cámara` · `Estado general`
 
-Las dos primeras columnas repiten el mismo dato en todos los renglones, a propósito. Los estados llevan color (verde, amarillo, rojo, gris).
+Las dos primeras columnas repiten el mismo dato en todos los renglones, a propósito. Los estados llevan color (verde, amarillo, rojo, gris). Hoja **Resumen**: hora del proceso, unidades, cruce (ambos, solo GPS, solo cámara), conteos por estado y la lista de equipos sin número de unidad (S-D04).
+
+Si ya existe una salida del mismo minuto, se pide marcar "Reemplazar". Cada ejecución queda en la auditoría como `SaludEquipoProcesado` (archivos de entrada, salida, unidades, óptimas y sujetas a revisión).
 
 ## 6. Prueba con distintas horas de proceso (muestra del 26/11/2026)
 
@@ -47,11 +49,11 @@ Las dos primeras columnas repiten el mismo dato en todos los renglones, a propó
 | 30/11 04:44 (+3 días 12 h) | 0 / 292 / 30 / 16 | 0 / 231 / 71 / 36 | 224 / 114 |
 | 01/12 22:44 (+5 días 6 h) | 0 / 0 / 322 / 16 | 0 / 0 / 302 / 36 | 0 / 338 |
 
-## 7. Por definir antes de integrarlo
+## 7. Decisiones
 
 | ID | Duda | Propuesta |
 |---|---|---|
-| S-D01 | ¿Se procesa por turno como Viajes e Incidencias, o cuando se necesite? | Cuando se necesite: es una foto del momento, no un periodo |
-| S-D02 | Nombre del archivo de salida | `Salud de equipo <yyyy-MM-dd HHmm de la hora del proceso>.xlsx` |
-| S-D03 | ¿Quién puede ejecutarlo? | Cualquier nivel |
+| S-D01 | ¿Se procesa por turno como Viajes e Incidencias, o cuando se necesite? | ✔ Aceptada (2026-11-29): cuando se necesite; es una foto del momento, no un periodo. No usa el índice de turnos ni el calendario |
+| S-D02 | Nombre del archivo de salida | ✔ Aceptada (2026-11-29): `Salud de equipo <yyyy-MM-dd HHmm de la hora del proceso>.xlsx` |
+| S-D03 | ¿Quién puede ejecutarlo? | ✔ Aceptada (2026-11-29): cualquier nivel |
 | S-D04 | La unidad nombrada con el IMEI: ¿se corrige en el sistema de GPS o se mantiene una tabla de equivalencias? | ✔ **Resuelta (2026-11-29):** en operación las unidades vendrán con su nombre convencional. Si aparece un renglón sin número de unidad, se deja en su propio renglón, sin cruzar, y se lista aparte en el resumen del reporte, como en la prueba |

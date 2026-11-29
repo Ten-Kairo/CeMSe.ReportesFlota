@@ -20,6 +20,12 @@ public sealed class ServicioDialogosWpf : IServicioDialogos
         return dialogo.ShowDialog() == true ? dialogo.FolderName : null;
     }
 
+    public string? GuardarArchivo(string titulo, string filtro, string nombreSugerido)
+    {
+        var dialogo = new SaveFileDialog { Title = titulo, Filter = filtro, FileName = nombreSugerido, OverwritePrompt = true };
+        return dialogo.ShowDialog() == true ? dialogo.FileName : null;
+    }
+
     public bool Confirmar(string titulo, string mensaje) =>
         MessageBox.Show(mensaje, titulo, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
 

@@ -41,4 +41,27 @@ public sealed class RegistroTrabajo(IRegistroAuditoria auditoria, ContextoSesion
         auditoria.Registrar(new EventoAuditoria(
             reloj.Ahora, AccionesAuditoria.TurnoProcesado, contexto.Actual?.Usuario.NombreUsuario, equipo.NombreMaquina, detalle));
     }
+
+    /// <summary>Salud de equipo generada: archivos, salida y conteos por estado general.</summary>
+    public void SaludEquipoProcesado(ResultadoSaludEquipo resultado, IEnumerable<string> entradas)
+    {
+        ArgumentNullException.ThrowIfNull(resultado);
+        ArgumentNullException.ThrowIfNull(entradas);
+        if (!resultado.Exitoso || resultado.Datos is not { } datos)
+        {
+            return;
+        }
+
+        var optimas = datos.Registros.Count(r => r.EstadoGeneral == Dominio.Salud.EstadoGeneral.Optimo);
+        auditoria.Registrar(new EventoAuditoria(
+            reloj.Ahora, AccionesAuditoria.SaludEquipoProcesado, contexto.Actual?.Usuario.NombreUsuario, equipo.NombreMaquina,
+            new Dictionary<string, string>
+            {
+                ["Entradas"] = string.Join(" | ", entradas.Select(Path.GetFileName)),
+                ["Salida"] = resultado.RutaSalida ?? string.Empty,
+                ["Unidades"] = datos.Registros.Count.ToString(CultureInfo.InvariantCulture),
+                ["Optimas"] = optimas.ToString(CultureInfo.InvariantCulture),
+                ["SujetasARevision"] = (datos.Registros.Count - optimas).ToString(CultureInfo.InvariantCulture),
+            }));
+    }
 }

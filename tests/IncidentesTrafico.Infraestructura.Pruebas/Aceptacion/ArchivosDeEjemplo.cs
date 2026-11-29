@@ -22,6 +22,13 @@ internal static class ArchivosDeEjemplo
 
     public static string IncidenciasSalida => Ruta("Incidencias", "Salida Incidencias", "Salida incidencias.xlsx");
 
+    public static string SaludGps =>
+        Ruta("Salud de equipo", "Origenes", "Nacional_[Nacional]_Ultima_Posicion_(Grupo)_26-11-2026_16-43-51.xlsx");
+
+    public static string SaludCamaras => Ruta("Salud de equipo", "Origenes", "La última información en línea_1795733070.xlsx");
+
+    public static bool SaludDisponible => Carpeta is not null && File.Exists(SaludGps) && File.Exists(SaludCamaras);
+
     public static bool ViajesDisponibles => Carpeta is not null && File.Exists(ViajesEntrada) && File.Exists(ViajesSalida);
 
     public static bool IncidenciasDisponibles =>
@@ -102,6 +109,18 @@ public sealed class FactConEjemplosViajesAttribute : FactAttribute
         if (!ArchivosDeEjemplo.ViajesDisponibles)
         {
             Skip = "No están los Excel de ejemplo de Viajes en Ejemplos/Viajes (datos reales fuera de git).";
+        }
+    }
+}
+
+/// <summary>Prueba que solo corre si están los Excel de Salud de equipo; si faltan, se marca como omitida.</summary>
+public sealed class FactConEjemplosSaludAttribute : FactAttribute
+{
+    public FactConEjemplosSaludAttribute()
+    {
+        if (!ArchivosDeEjemplo.SaludDisponible)
+        {
+            Skip = "No están los Excel de ejemplo de Salud de equipo en Ejemplos/Salud de equipo/Origenes (datos reales fuera de git).";
         }
     }
 }

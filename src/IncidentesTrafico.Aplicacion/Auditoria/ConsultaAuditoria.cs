@@ -37,6 +37,44 @@ public interface ILectorAuditoria
     LecturaAuditoria Leer(byte[] privadaAuditoria);
 }
 
+/// <summary>Escribe eventos ya descifrados en un .xlsx (la exportación de la pantalla de Auditoría).</summary>
+public interface IEscritorBitacora
+{
+    void Escribir(string ruta, IReadOnlyList<EventoLeido> eventos);
+}
+
+/// <summary>
+/// Exporta a Excel los eventos que se están viendo en la pantalla de Auditoría. Solo Auditor y Administrador.
+/// El archivo queda descifrado: la exportación se registra con su ruta y número de eventos.
+/// </summary>
+public sealed class ExportacionAuditoria(
+    IEscritorBitacora escritor, ContextoSesion contexto, IRegistroAuditoria auditoria, IEquipo equipo, IReloj reloj)
+{
+    private readonly RegistradorEventos _eventos = new(auditoria, equipo, reloj);
+
+    public ResultadoOperacion Exportar(string ruta, IReadOnlyList<EventoLeido> eventos)
+    {
+        ArgumentNullException.ThrowIfNull(eventos);
+        if (contexto.Actual is not { } sesion || !sesion.Puede(Permiso.LeerAuditoria))
+        {
+            return ResultadoOperacion.Fallido("Solo el Auditor y el Administrador pueden exportar la bitácora.");
+        }
+
+        try
+        {
+            escritor.Escribir(ruta, eventos);
+        }
+        catch (EscrituraFallidaException ex)
+        {
+            return ResultadoOperacion.Fallido(ex.Message);
+        }
+
+        _eventos.Registrar(AccionesAuditoria.AuditoriaExportada, sesion.Usuario.NombreUsuario,
+            ("Archivo", ruta), ("Eventos", eventos.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        return ResultadoOperacion.Correcto;
+    }
+}
+
 /// <summary>Pantalla del Auditor: solo Auditor y Administrador, y cada consulta queda registrada.</summary>
 public sealed class ConsultaAuditoria(
     ILectorAuditoria lector, ContextoSesion contexto, IRegistroAuditoria auditoria, IEquipo equipo, IReloj reloj)

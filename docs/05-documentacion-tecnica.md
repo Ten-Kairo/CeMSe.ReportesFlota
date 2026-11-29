@@ -146,6 +146,9 @@ El parámetro `turno` cambia dos cosas:
 
 ---
 
+### 2.7 Salud de equipo — `Salud/`
+
+`ProcesadorSaludEquipo` (docs/06): `Procesar(gps, camaras, horaProceso)` une `FilaGps` y `FilaCamara` por `NumeroUnidad(nombre)` (3 a 5 cifras que no forman parte de un número más largo; un nombre que empieza con un número largo, como un IMEI, no tiene número) y devuelve `ResultadoSalud` (hora del proceso sin segundos, `RegistroSalud` por unidad, equipos sin número, conteos de cruce). `Estado(tiempo)` aplica S-02 (≤ 3 días `Funcionando`, < 5 `RevisarEquipo`, ≥ 5 `SinFuncionar`, sin dato `NoInstalado`); `General` aplica S-03 (`Optimo` solo si ambos reportan hace menos de 5 días); `Formato` da "n días, n horas, n minutos". Un reporte posterior a la hora del proceso cuenta 0.
 ## 3. Aplicación (`src/IncidentesTrafico.Aplicacion`)
 
 ### 3.1 Puertos — `Puertos/`
@@ -195,7 +198,11 @@ El parámetro `turno` cambia dos cosas:
 
 Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` y `ProcesarTurnoIncidencias.NombreProceso = "Incidencias"`.
 
-**Registro del trabajo** — `Auditoria/RegistroTrabajo.cs`. `TurnoProcesado(proceso, resultado, entradas)` registra el evento `TurnoProcesado` solo si el resultado es exitoso, con el usuario de la sesión y la máquina. Detalle: proceso, turno, **nombres** de los archivos de entrada (sin carpeta), rutas de salida y de control, registros, filas con error y número de avisos. Nunca lleva contenido de celdas (D-08). Lo invoca la pantalla de proceso después de un turno exitoso.
+**Registro del trabajo** — `Auditoria/RegistroTrabajo.cs`. `TurnoProcesado(proceso, resultado, entradas)` registra el evento `TurnoProcesado` solo si el resultado es exitoso, con el usuario de la sesión y la máquina. Detalle: proceso, turno, **nombres** de los archivos de entrada (sin carpeta), rutas de salida y de control, registros, filas con error y número de avisos. Nunca lleva contenido de celdas (D-08). Lo invoca la pantalla de proceso después de un turno exitoso. `SaludEquipoProcesado(resultado, entradas)` registra `SaludEquipoProcesado` (entradas, salida, unidades, óptimas, sujetas a revisión).
+
+**Salud de equipo** — `Procesos/ProcesarSaludEquipo.cs` (docs/06). Puertos `ILectorReporteGps`, `ILectorReporteCamaras`, `IEscritorSaludEquipo`. `Ejecutar(SolicitudSaludEquipo)`: valida la carpeta, lee los dos reportes (`ArchivoEntradaInvalidoException` → fallido), arma la ruta `Salud de equipo <yyyy-MM-dd HHmm>.xlsx` con la hora del reloj (si existe y no se pide reemplazar → fallido), procesa con `ProcesadorSaludEquipo`, escribe y devuelve `ResultadoSaludEquipo` con un aviso si hay equipos sin número de unidad. Sin turnos ni índice; cualquier nivel.
+
+**Exportación de la bitácora** — `Auditoria/ConsultaAuditoria.cs`: `ExportacionAuditoria.Exportar(ruta, eventos)` con el puerto `IEscritorBitacora`. Solo Auditor y Administrador; registra `AuditoriaExportada` (archivo y número de eventos) porque el archivo queda descifrado.
 
 **Calendario de turnos** — `Procesos/CalendarioTurnos.cs` (CA-02). `Mes(proceso, año, mes)` → un `DiaCalendario` por día con sus tres `TurnoDelDia` (`Procesado` con su `TurnoRegistrado`, `Faltante`, `EnCurso`, `SinRegistro`) y el estado del día (`Completo` verde, `Incompleto` rojo, `EnCurso`, `SinRegistro`). Lee el índice de turnos; antes del primer turno procesado de ese proceso y en días futuros no exige nada. Solo Auditor y Administrador (`Permiso.LeerAuditoria`).
 
@@ -248,7 +255,7 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 | `UsuarioDesactivado` / `UsuarioReactivado` | `CambiarEstado` | Administrador | `UsuarioAfectado` |
 | `MaquinaReautorizada` | `ReautorizarEstaMaquina` | Administrador | `MaquinaAnterior`, `MaquinaNueva` |
 | `ContrasenaCambiada` | `GestionContrasena.CambiarPropia` | El propio usuario | — |
-| `ReinstalacionUsuarios`, `TurnoProcesado`, `AuditoriaConsultada` | Ver §3.2 y arriba | | |
+| `ReinstalacionUsuarios`, `TurnoProcesado`, `SaludEquipoProcesado`, `AuditoriaConsultada`, `AuditoriaExportada` | Ver §3.2 y arriba | | |
 
 ---
 
@@ -280,6 +287,8 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 | `EscritorSalidaViajes` | Hoja `Viajes`, tabla `tblViajes`, 7 columnas originales |
 | `EscritorSalidaIncidencias` | Hoja `Incidencias`, tabla `tblIncidencias`, 3 columnas |
 | `EscritorArchivoControl` | Hojas `Resumen` (Concepto, Valor), `Errores` y `Advertencias` (Origen, Fila, Columna, Valor, Motivo) |
+| `EscritorSaludEquipo` (`Excel/SaludEquipoExcel.cs`) | Hoja "Salud de equipo" (tabla `tblSaludEquipo`, 13 columnas, estados con color, encabezado fijo) y hoja "Resumen" con conteos y equipos sin número. `LectorReporteGps` lee solo `Agrupación` y `Último mensaje` de la hoja "Últimos datos de la unidad"; `LectorReporteCamaras`, solo matrícula, flota y último tiempo en línea de la primera hoja |
+| `EscritorBitacoraExcel` (`Excel/EscritorBitacora.cs`) | Exportación de la bitácora: tabla `tblBitacora` con secuencia, fecha y hora, acción, usuario, máquina, cuenta de Windows, detalle e integridad |
 
 ### 4.3 Sistema — `Sistema/`
 
@@ -421,7 +430,8 @@ Escribe el log y lo lee para la pantalla de Auditoría (`LectorAuditoriaArchivo`
 | `ProcesoViajesVistaModelo` | Menú "Viajes": elige el reporte del turno y ejecuta `ProcesarTurnoViajes` |
 | `ProcesoIncidenciasVistaModelo` | Menú "Incidencias": elige Lertek y Gorila y ejecuta `ProcesarTurnoIncidencias` |
 | `CalendarioVistaModelo` | Menú "Calendario de turnos" (Auditor y Administrador): calendario **compacto** del tamaño del de la barra de tareas de Windows 11 (300 px de ancho): mes con flechas, proceso, días de lunes a domingo en círculos de color (`CeldaCalendario`; `T1 ✓  T2 ✗  T3 ✓` va en la información sobre herramientas), resumen de turnos faltantes y detalle del día elegido (quién, cuándo, archivo). Verde = completo, rojo = falta algún turno terminado |
-| `AuditoriaVistaModelo` | Menú "Auditoría" (Auditor y Administrador). Solo lectura: eventos del más reciente al más antiguo (`FilaAuditoria`), resumen de integridad (en rojo solo si hay líneas borradas, alteradas o dañadas; los eventos de una instalación anterior se cuentan aparte, sin alarma, y su fila dice "Otra clave"), pendientes locales y ruta del log, búsqueda por texto, casilla "Solo con problemas" y `Recargar`. Las filas no íntegras se resaltan |
+| `AuditoriaVistaModelo` | Menú "Auditoría" (Auditor y Administrador). Solo lectura: eventos del más reciente al más antiguo (`FilaAuditoria`), resumen de integridad (en rojo solo si hay líneas borradas, alteradas o dañadas; los eventos de una instalación anterior se cuentan aparte, sin alarma, y su fila dice "Otra clave"), pendientes locales y ruta del log, búsqueda por texto, casilla "Solo con problemas", `Recargar` y **"Exportar a Excel…"** (exporta lo que se ve, con la búsqueda y el filtro aplicados, a la ruta que elige el usuario con `IServicioDialogos.GuardarArchivo`). Las filas no íntegras se resaltan |
+| `SaludEquipoVistaModelo` | Menú "Salud de equipo" (todos los niveles): reporte de GPS, reporte de cámaras, carpeta de salida (recordada en `IPreferencias`), "Reemplazar", ejecución en segundo plano, resultado (unidades, óptimas, sujetas a revisión, ruta) y avisos |
 
 El menú muestra "Viajes" e "Incidencias" a todo nivel con `Permiso.ProcesarArchivos`. En la UI, ambas pantallas comparten la plantilla `SalidaYResultadoProceso` de `PrincipalVistas.xaml`.
 
@@ -591,3 +601,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-29 | CA-02: qué turno puede procesar cada nivel (`PoliticaTurnos`), reporte del domingo completo en una sola salida (`IPeriodo`, `BloqueDominical`) y Calendario de turnos (`CalendarioTurnos`, `CalendarioVistaModelo`) (§2.1, §3.2, §5.1) |
 | 2026-11-29 | Calendario de turnos compacto, del tamaño del calendario de la barra de tareas de Windows 11, a pedido del solicitante (§5.1) |
 | 2026-11-29 | Nuevo proceso "Salud de equipo" definido en docs/06 (reglas S-01 a S-04, prueba fuera de la aplicación). Aún sin código |
+| 2026-11-29 | Proceso Salud de equipo integrado (`ProcesadorSaludEquipo` en Dominio/Salud, `ProcesarSaludEquipo`, lectores y escritor, `SaludEquipoVistaModelo`); exportación de la bitácora a Excel (`ExportacionAuditoria`, `EscritorBitacoraExcel`, `AuditoriaExportada`); la pantalla ya no le dice al usuario que sus acciones se registran en la bitácora (Inicio y confirmación de turno repetido) (§3.2, §4.2, §5.1) |

@@ -131,6 +131,10 @@ public partial class App : Application
         servicios.AddSingleton<IEscritorSalidaViajes, EscritorSalidaViajes>();
         servicios.AddSingleton<IEscritorSalidaIncidencias, EscritorSalidaIncidencias>();
         servicios.AddSingleton<IEscritorArchivoControl, EscritorArchivoControl>();
+        servicios.AddSingleton<IEscritorBitacora, EscritorBitacoraExcel>();
+        servicios.AddSingleton<ILectorReporteGps, LectorReporteGps>();
+        servicios.AddSingleton<ILectorReporteCamaras, LectorReporteCamaras>();
+        servicios.AddSingleton<IEscritorSaludEquipo, EscritorSaludEquipo>();
         servicios.AddSingleton<IServicioDialogos, ServicioDialogosWpf>();
         servicios.AddSingleton<IIndiceTurnos, IndiceTurnosArchivo>();
         servicios.AddSingleton<IHuellaArchivos, HuellaArchivosSha256>();
@@ -148,10 +152,12 @@ public partial class App : Application
         servicios.AddTransient<SalidaSesion>();
         servicios.AddTransient<ProcesarTurnoViajes>();
         servicios.AddTransient<ProcesarTurnoIncidencias>();
+        servicios.AddTransient<ProcesarSaludEquipo>();
         servicios.AddTransient<RegistroTrabajo>();
         servicios.AddTransient<HistorialTurnos>();
         servicios.AddTransient<CalendarioTurnos>();
         servicios.AddTransient<ConsultaAuditoria>();
+        servicios.AddTransient<ExportacionAuditoria>();
         servicios.AddTransient<ConsultaUbicaciones>();
         servicios.AddTransient<AvisosAdministrador>();
         servicios.AddTransient<CambioCarpetaAuditoria>();
@@ -171,6 +177,7 @@ public partial class App : Application
         servicios.AddTransient<UsuariosVistaModelo>();
         servicios.AddTransient<ProcesoViajesVistaModelo>();
         servicios.AddTransient<ProcesoIncidenciasVistaModelo>();
+        servicios.AddTransient<SaludEquipoVistaModelo>();
         servicios.AddTransient<AuditoriaVistaModelo>();
         servicios.AddTransient<CalendarioVistaModelo>();
         servicios.AddTransient<ArchivosProgramaVistaModelo>();
