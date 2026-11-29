@@ -1,32 +1,46 @@
 # IncidentesTrafico
 
-Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y unir los reportes de Excel de tráfico **por turno**. Lleva una auditoría cifrada de quién hizo qué y cuándo. Se distribuye como un `.exe` portable, sin instalación.
+Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y unir los reportes de Excel de tráfico. Lleva una auditoría cifrada de quién hizo qué y cuándo. Se distribuye como un `.exe` portable, sin instalación.
+
+## Procesos
+
+| Proceso | Entradas | Salida | Cuándo |
+|---|---|---|---|
+| **Viajes** | Reporte de Viajes del turno | `Viajes T<turno> <fecha hora>.xlsx` + archivo de control | Por turno |
+| **Incidencias** | Lertek + Gorila del turno | `Incidencias T<turno> <fecha hora>.xlsx` + archivo de control | Por turno |
+| **Salud de equipo** | Último reporte de GPS ("Nacional … Ultima Posicion") + último reporte de cámaras ("La última información en línea") | `Salud de equipo <fecha hora>.xlsx`: un renglón por unidad con su flotilla, cuánto lleva cada equipo sin reportar, estado del GPS, de la cámara y estado general; hoja Resumen | En cualquier momento |
+
+- **Turnos**: el Operador procesa el turno recién terminado; el Auditor y el Administrador, cualquier turno ya terminado. El domingo en la noche cualquier nivel procesa del sábado 23:00 al domingo 22:59, en tres archivos o en uno solo.
+- **Salud de equipo**: un equipo está *Funcionando* si reportó hace 3 días o menos, *Revisar equipo* si hace más de 3 y menos de 5, *Sin funcionar* si hace 5 o más y *No instalado* si no hay datos. La unidad es *Óptima* solo si sus dos equipos reportaron hace menos de 5 días. La flotilla, dirección, región y plaza salen del catálogo de flotillas, que el Auditor y el Administrador mantienen desde la aplicación. En definición: unidades sin movimiento en bodega (reporte de utilización de flotilla).
 
 ## Documentación
 
 - [Plan de diseño](docs/01-plan-diseno.md): arquitectura, flujo, interfaz, seguridad y auditoría.
-- [Dudas y riesgos](docs/02-dudas-y-riesgos.md): decisiones pendientes, riesgos de operación y plantilla de reglas.
-- [Proceso Viajes](docs/03-proceso-viajes.md): análisis de entrada y salida, reglas deducidas y dudas.
-- [Proceso Incidencias](docs/04-proceso-incidencias.md): Lertek + Gorila, reglas deducidas del script SQL y dudas.
+- [Dudas y riesgos](docs/02-dudas-y-riesgos.md): decisiones, riesgos de operación y cambios de alcance en espera.
+- [Proceso Viajes](docs/03-proceso-viajes.md): reglas de Viajes, procesamiento por turno y quién procesa cada turno.
+- [Proceso Incidencias](docs/04-proceso-incidencias.md): Lertek + Gorila, reglas deducidas del script SQL.
 - [Documentación técnica](docs/05-documentacion-tecnica.md): cómo está construido el código, dónde vive cada regla y cómo extenderlo. Se actualiza con cada cambio de código.
+- [Proceso Salud de equipo](docs/06-proceso-salud-equipo.md): unión de GPS y cámaras, estados, catálogo de flotillas y unidades sin movimiento.
 
 ## Estado
 
 | Fase | Estado |
 |---|---|
 | 0. Base de la solución y publicación portable | ✔ Hecha |
-| Motor de reglas de Viajes e Incidencias (sin pantallas) | ✔ Hecho, verificado contra los Excel de ejemplo |
-| 1. Seguridad (usuarios, login, niveles, máquina autorizada) | ✔ Hecha, con pantallas de acceso, usuarios y contraseña |
-| 2. Auditoría cifrada | Pendiente |
-| Interfaz de proceso y de auditoría | Pendiente |
+| Motor de reglas de Viajes e Incidencias | ✔ Hecho, verificado contra los Excel de ejemplo |
+| 1. Seguridad (usuarios, login, niveles, máquina autorizada) | ✔ Hecha |
+| 2. Auditoría cifrada (pantalla, exportación a Excel, eventos de seguridad) | ✔ Hecha; falta la depuración de más de 6 meses |
+| Pantallas de proceso, calendario de turnos y archivos del programa | ✔ Hechas |
+| Salud de equipo (GPS + cámaras) y catálogo de flotillas | ✔ Hecho |
+| Unidades sin movimiento (bodega) y estado de vehículo | En definición |
 
 ## Estructura
 
 ```
 src/
-  IncidentesTrafico.Dominio/          Reglas de negocio (turnos, conversiones, Viajes, Incidencias, niveles y políticas). C# puro.
-  IncidentesTrafico.Aplicacion/       Casos de uso por turno, inicio de sesión y usuarios; interfaces (puertos).
-  IncidentesTrafico.Infraestructura/  Excel (ClosedXML), archivo de usuarios cifrado y firmado, config.json, reloj, archivos.
+  IncidentesTrafico.Dominio/          Reglas de negocio (turnos, conversiones, Viajes, Incidencias, Salud de equipo, flotillas, niveles). C# puro.
+  IncidentesTrafico.Aplicacion/       Casos de uso (procesos, calendario, flotillas, usuarios, auditoría); interfaces (puertos).
+  IncidentesTrafico.Infraestructura/  Excel (ClosedXML), archivo de usuarios cifrado y firmado, auditoría, catálogos, config.json.
   IncidentesTrafico.Presentacion/     VistaModelos (CommunityToolkit.Mvvm), sin referencia a WPF.
   IncidentesTrafico.UI/               WPF: vistas y arranque. Genera IncidentesTrafico.exe.
 tests/                                Pruebas xUnit por proyecto.
