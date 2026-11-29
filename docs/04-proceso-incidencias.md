@@ -243,6 +243,9 @@ Se usan los mismos mecanismos que en Viajes: el turno se identifica con la hoja 
 | Todas las fechas de Gorila (`Tiempo de alarma`) caen dentro del mismo turno que Lertek | Si **ninguna** cae dentro, bloquea: el archivo es de otro turno. Si **algunas** quedan fuera, advierte, las excluye y las lista en el archivo de control |
 | Lertek y Gorila tienen la estructura esperada (hojas y columnas) | Bloquea |
 | El turno no se procesó antes (índice de turnos procesados) | Advierte; continuar requiere confirmación, que queda auditada |
+| El nivel de quien procesa permite ese turno (2026-11-29) | Bloquea. Mismas reglas que Viajes ([docs/03 §8.8](03-proceso-viajes.md)): el Operador solo el turno recién terminado; Auditor y Administrador cualquier turno ya terminado; el domingo en la noche cualquier nivel procesa el T3 del sábado, el T1 y el T2 del domingo, uno por uno o con un solo Lertek (y su Gorila) del sábado 23:00 al domingo 22:59:59, que da una sola salida `Incidencias T3-T2 <sábado> 2300.xlsx` |
+
+El redondeo al minuto dentro del turno (I-03) se aplica igual en el reporte del domingo completo: un evento a las 06:59:40 del domingo se queda en las 06:59, aunque las 07:00 también estén en el mismo archivo. Así el resultado es el mismo que si se procesaran los tres turnos por separado.
 
 ### 7.3 Efecto del turno en las reglas
 

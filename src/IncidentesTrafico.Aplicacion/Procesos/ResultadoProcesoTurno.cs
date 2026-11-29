@@ -5,7 +5,7 @@ namespace IncidentesTrafico.Aplicacion.Procesos;
 /// <summary>Resultado de procesar un turno. Si no es exitoso, <see cref="ErroresBloqueantes"/> explica por qué.</summary>
 public sealed record ResultadoProcesoTurno(
     bool Exitoso,
-    Turno? Turno,
+    IPeriodo? Turno,
     string? RutaSalida,
     string? RutaControl,
     int Registros,
@@ -18,10 +18,10 @@ public sealed record ResultadoProcesoTurno(
     /// <summary>El turno o el mismo reporte ya se procesó: hay que confirmar para repetirlo.</summary>
     public bool RequiereConfirmacion => !Exitoso && Previo is not null;
 
-    public static ResultadoProcesoTurno Fallido(Turno? turno, IReadOnlyList<string> errores) =>
+    public static ResultadoProcesoTurno Fallido(IPeriodo? turno, IReadOnlyList<string> errores) =>
         new(false, turno, null, null, 0, 0, errores, []);
 
-    public static ResultadoProcesoTurno YaProcesado(Turno turno, TurnoRegistrado previo) =>
+    public static ResultadoProcesoTurno YaProcesado(IPeriodo turno, TurnoRegistrado previo) =>
         new(false, turno, null, null, 0, 0, [previo.Describir()], [], previo);
 }
 

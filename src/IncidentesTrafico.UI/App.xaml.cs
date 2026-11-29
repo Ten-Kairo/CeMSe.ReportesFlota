@@ -150,6 +150,7 @@ public partial class App : Application
         servicios.AddTransient<ProcesarTurnoIncidencias>();
         servicios.AddTransient<RegistroTrabajo>();
         servicios.AddTransient<HistorialTurnos>();
+        servicios.AddTransient<CalendarioTurnos>();
         servicios.AddTransient<ConsultaAuditoria>();
         servicios.AddTransient<ConsultaUbicaciones>();
         servicios.AddTransient<AvisosAdministrador>();
@@ -171,6 +172,7 @@ public partial class App : Application
         servicios.AddTransient<ProcesoViajesVistaModelo>();
         servicios.AddTransient<ProcesoIncidenciasVistaModelo>();
         servicios.AddTransient<AuditoriaVistaModelo>();
+        servicios.AddTransient<CalendarioVistaModelo>();
         servicios.AddTransient<ArchivosProgramaVistaModelo>();
         servicios.AddSingleton(p => new ShellVistaModelo(
             p.GetRequiredService<Navegador>(), p.GetRequiredService<ContextoSesion>(),

@@ -5,7 +5,7 @@ namespace IncidentesTrafico.Dominio.Turnos;
 /// T1 07:00–14:59:59, T2 15:00–22:59:59, T3 (noche) 23:00–06:59:59 del día siguiente.
 /// La fecha operativa del turno de noche es el día en que empieza (D-T01).
 /// </summary>
-public sealed record Turno
+public sealed record Turno : IPeriodo
 {
     public const int Matutino = 1;
     public const int Vespertino = 2;
@@ -37,6 +37,13 @@ public sealed record Turno
     public DateTime UltimoMinuto => FinExclusivo.AddMinutes(-1);
 
     public bool Contiene(DateTime momento) => momento >= Inicio && momento < FinExclusivo;
+
+    IReadOnlyList<Turno> IPeriodo.Turnos => [this];
+
+    public string NombreBase => $"T{Numero} {Inicio.ToString("yyyy-MM-dd HHmm", System.Globalization.CultureInfo.InvariantCulture)}";
+
+    /// <summary>El turno inmediato anterior (el T3 del día anterior para un T1).</summary>
+    public Turno Anterior() => DeMomento(Inicio.AddSeconds(-1));
 
     public static Turno DeMomento(DateTime momento)
     {

@@ -205,6 +205,21 @@ Un viaje que cruza el cambio de turno aparece en dos reportes. Como los turnos s
 - Mismo contenido, tipos y formato que `Salida Viajes.xlsx`, con las reglas de la §3, pero con los **encabezados originales de la entrada** (V-07). Sin filas vacías (O-02).
 - Las hojas de control (Cambios, Errores, Resumen y cuadre) van en un **archivo aparte**, para que la salida conserve exactamente la estructura actual.
 - Nombre: `Viajes T<turno> <yyyy-MM-dd HHmm del inicio del turno>.xlsx`, por ejemplo `Viajes T3 2026-10-13 2300.xlsx` para el turno de noche del 13/10. Sigue la convención general del [plan de diseño](01-plan-diseno.md).
+- El reporte del domingo completo (§8.8) genera **una sola salida**: `Viajes T3-T2 <yyyy-MM-dd> 2300.xlsx`, con la fecha del sábado; por ejemplo `Viajes T3-T2 2026-11-28 2300.xlsx`.
+
+### 8.8 Quién procesa cada turno y el domingo completo (CA-02, 2026-11-29)
+
+| Nivel | Qué puede procesar |
+|---|---|
+| Operador | Solo el turno **recién terminado**: el inmediato anterior a la hora en que procesa. Por ejemplo, a las 15:30 solo el T1 de ese día |
+| Auditor y Administrador | **Cualquier turno ya terminado**, en especial los que se quedaron sin procesar (los muestra el Calendario de turnos) |
+| Cualquier nivel, **domingo en la noche** | Durante el T3 del domingo (domingo 23:00 a lunes 06:59): el T3 del sábado, el T1 y el T2 del domingo, porque esos turnos no tienen personal. Se pueden procesar **uno por uno** (tres archivos) o con **un solo reporte** del sábado 23:00:00 al domingo 22:59:59 |
+
+- El reporte de un solo archivo del domingo da una sola salida y deja anotados los tres turnos en el índice (§8.3), así el calendario los marca como hechos. El cuadre contra la fila `Total` se hace sobre el día completo.
+- El T3 del domingo termina el lunes a las 06:59:59; lo procesa normalmente el turno del lunes a las 07:00.
+- Fuera de la noche del domingo, un Operador no puede procesar el reporte de un solo archivo; un Auditor o un Administrador sí, como cualquier periodo ya terminado.
+- El **Calendario de turnos** (Auditor y Administrador) muestra cada día en verde si sus tres turnos se procesaron y en rojo si falta alguno ya terminado. Al elegir un día se ve quién procesó cada turno, cuándo y con qué archivo. Se arma con el índice de turnos procesados; la evidencia formal sigue siendo la auditoría.
+- No hay una sesión paralela de supervisión: para revisar o procesar turnos anteriores, el Operador cierra la sesión (o el programa) y entra el Auditor o el Administrador.
 
 ### 8.6 Relación con los archivos unificados
 

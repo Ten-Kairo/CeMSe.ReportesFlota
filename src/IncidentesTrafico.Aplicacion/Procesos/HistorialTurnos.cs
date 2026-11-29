@@ -1,5 +1,6 @@
 using System.Globalization;
 using IncidentesTrafico.Aplicacion.Seguridad;
+using IncidentesTrafico.Dominio.Seguridad;
 using IncidentesTrafico.Dominio.Turnos;
 
 namespace IncidentesTrafico.Aplicacion.Procesos;
@@ -48,15 +49,18 @@ public sealed class HistorialTurnos(IIndiceTurnos indice, IHuellaArchivos huella
 {
     public string Huella(IReadOnlyList<string> entradas) => huellas.Calcular(entradas);
 
+    /// <summary>Nivel de quien procesa, para la política de turnos (null sin sesión).</summary>
+    public NivelAcceso? NivelSesion => contexto.Actual?.Usuario.Nivel;
+
     /// <summary>El registro anterior del mismo proceso y turno, o del mismo archivo de entrada; null si no hay.</summary>
-    public TurnoRegistrado? Previo(string proceso, Turno turno, string huella)
+    public TurnoRegistrado? Previo(string proceso, IPeriodo turno, string huella)
     {
         ArgumentNullException.ThrowIfNull(turno);
         try
         {
             return indice.Leer()
                 .Where(t => string.Equals(t.Proceso, proceso, StringComparison.OrdinalIgnoreCase))
-                .Where(t => t.InicioTurno == turno.Inicio || string.Equals(t.HashEntradas, huella, StringComparison.Ordinal))
+                .Where(t => turno.Turnos.Any(x => x.Inicio == t.InicioTurno) || string.Equals(t.HashEntradas, huella, StringComparison.Ordinal))
                 .OrderByDescending(t => t.Procesado)
                 .FirstOrDefault();
         }
@@ -68,14 +72,18 @@ public sealed class HistorialTurnos(IIndiceTurnos indice, IHuellaArchivos huella
 
     /// <summary>Anota el turno; si no se puede, lo dice en los avisos sin hacer fallar el proceso.</summary>
     public void Anotar(
-        string proceso, Turno turno, string? grupo, string huella, DateTime ahora, string rutaSalida, List<string> avisos)
+        string proceso, IPeriodo turno, string? grupo, string huella, DateTime ahora, string rutaSalida, List<string> avisos)
     {
         ArgumentNullException.ThrowIfNull(turno);
         ArgumentNullException.ThrowIfNull(avisos);
         try
         {
-            indice.Agregar(new TurnoRegistrado(
-                proceso, turno.Inicio, turno.ToString(), grupo, huella, contexto.Actual?.Usuario.NombreUsuario, ahora, rutaSalida));
+            // El bloque del domingo anota sus tres turnos, con el mismo archivo de salida.
+            foreach (var cubierto in turno.Turnos)
+            {
+                indice.Agregar(new TurnoRegistrado(
+                    proceso, cubierto.Inicio, cubierto.ToString(), grupo, huella, contexto.Actual?.Usuario.NombreUsuario, ahora, rutaSalida));
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

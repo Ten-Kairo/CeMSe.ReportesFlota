@@ -113,6 +113,79 @@
     </ScrollViewer>
   </DataTemplate>
 
+  <!-- Calendario de turnos (Auditor y Administrador) -->
+  <DataTemplate DataType="{x:Type vm:CalendarioVistaModelo}">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Calendario de turnos" Style="{StaticResource Titulo}" />
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+        <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding Procesos}" SelectedItem="{Binding ProcesoSeleccionado}" Width="140" />
+        <Button DockPanel.Dock="Right" Content="Recargar" Command="{Binding RecargarCommand}" Margin="8,0,0,0" />
+        <Button DockPanel.Dock="Right" Content="▶" Command="{Binding MesSiguienteCommand}" MinWidth="0" Margin="4,0,0,0" />
+        <Button DockPanel.Dock="Right" Content="◀" Command="{Binding MesAnteriorCommand}" MinWidth="0" />
+        <TextBlock Text="{Binding TituloMes}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Errores}" Style="{StaticResource Errores}"
+                 Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Resumen}" TextWrapping="Wrap" Margin="0,0,0,8" />
+      <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+        <TextBlock Text="Verde: los tres turnos procesados · Rojo: falta algún turno ya terminado · Gris: en curso o sin registro"
+                   Foreground="#555" TextWrapping="Wrap" />
+        <ItemsControl ItemsSource="{Binding Detalle}" Margin="0,8,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <StackPanel>
+        <ItemsControl ItemsSource="{Binding DiasSemana}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" HorizontalAlignment="Center" Foreground="#555" Margin="0,0,0,4" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ListBox ItemsSource="{Binding Celdas}" SelectedItem="{Binding CeldaSeleccionada}" BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem">
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+              <Setter Property="Padding" Value="2" />
+            </Style>
+          </ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Border BorderThickness="1" BorderBrush="#DDD" Height="58" Padding="4">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Estado}" Value="Completo"><Setter Property="Background" Value="#C8E6C9" /></DataTrigger>
+                      <DataTrigger Binding="{Binding Estado}" Value="Incompleto"><Setter Property="Background" Value="#FFCDD2" /></DataTrigger>
+                      <DataTrigger Binding="{Binding Estado}" Value="EnCurso"><Setter Property="Background" Value="#EEEEEE" /></DataTrigger>
+                      <DataTrigger Binding="{Binding Estado}" Value="SinRegistro"><Setter Property="Background" Value="#F7F7F7" /></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <StackPanel>
+                  <TextBlock Text="{Binding Numero}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Marcas}" FontSize="11" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </DockPanel>
+  </DataTemplate>
+
   <!-- Archivos del programa (solo Administrador) -->
   <DataTemplate DataType="{x:Type vm:ArchivosProgramaVistaModelo}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">

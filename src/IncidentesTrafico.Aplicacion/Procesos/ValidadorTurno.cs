@@ -1,5 +1,6 @@
 using System.Globalization;
 using IncidentesTrafico.Aplicacion.Puertos;
+using IncidentesTrafico.Dominio.Seguridad;
 using IncidentesTrafico.Dominio.Turnos;
 
 namespace IncidentesTrafico.Aplicacion.Procesos;
@@ -7,7 +8,12 @@ namespace IncidentesTrafico.Aplicacion.Procesos;
 /// <summary>Validaciones comunes a todos los procesos por turno (docs/03 §8.2, docs/04 §7.2).</summary>
 internal static class ValidadorTurno
 {
-    public static Turno? IdentificarTurno(MetadatosReporte metadatos, IReloj reloj, List<string> errores)
+    /// <summary>
+    /// El periodo del reporte: un turno exacto o el bloque del domingo (sábado 23:00 – domingo 22:59:59).
+    /// Valida que ya terminó y que el nivel de quien procesa lo permite (<see cref="PoliticaTurnos"/>).
+    /// </summary>
+    public static IPeriodo? IdentificarPeriodo(
+        MetadatosReporte metadatos, IReloj reloj, NivelAcceso? nivel, List<string> errores)
     {
         if (metadatos.ComienzoIntervalo is not { } comienzo || metadatos.FinIntervalo is not { } fin)
         {
@@ -15,21 +21,29 @@ internal static class ValidadorTurno
             return null;
         }
 
-        var turno = Turno.DesdeIntervalo(comienzo, fin);
-        if (turno is null)
+        IPeriodo? periodo = (IPeriodo?)Turno.DesdeIntervalo(comienzo, fin) ?? BloqueDominical.DesdeIntervalo(comienzo, fin);
+        if (periodo is null)
         {
             errores.Add($"El intervalo {Formato(comienzo)} – {Formato(fin)} no corresponde a un turno " +
-                        "(07:00–14:59:59, 15:00–22:59:59 o 23:00–06:59:59).");
+                        "(07:00–14:59:59, 15:00–22:59:59 o 23:00–06:59:59) ni al domingo completo (sábado 23:00 a domingo 22:59:59).");
             return null;
         }
 
-        if (reloj.Ahora < turno.FinExclusivo)
+        if (reloj.Ahora < periodo.FinExclusivo)
         {
-            errores.Add($"El turno {turno} todavía no termina (termina a las {Formato(turno.UltimoSegundo)}): " +
+            errores.Add($"El turno {periodo} todavía no termina (termina a las {Formato(periodo.FinExclusivo.AddSeconds(-1))}): " +
                         "el reporte estaría incompleto.");
         }
+        else if (nivel is null)
+        {
+            errores.Add("Inicia sesión para procesar.");
+        }
+        else if (PoliticaTurnos.MotivoParaNoProcesar(nivel.Value, periodo, reloj.Ahora) is { } motivo)
+        {
+            errores.Add(motivo);
+        }
 
-        return turno;
+        return periodo;
     }
 
     /// <summary>La carpeta de salida debe aceptar escritura (se comprueba antes de leer y procesar nada).</summary>

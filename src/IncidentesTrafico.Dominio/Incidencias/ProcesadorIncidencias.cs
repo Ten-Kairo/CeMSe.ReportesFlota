@@ -19,7 +19,7 @@ public static class ProcesadorIncidencias
     /// no sale del turno (I-03). Sin turno, el redondeo es el del SQL original (periodo libre).
     /// </param>
     public static ResultadoIncidencias Procesar(
-        IEnumerable<FilaLertek> filasLertek, IEnumerable<FilaGorila> filasGorila, Turno? turno = null)
+        IEnumerable<FilaLertek> filasLertek, IEnumerable<FilaGorila> filasGorila, IPeriodo? turno = null)
     {
         ArgumentNullException.ThrowIfNull(filasLertek);
         ArgumentNullException.ThrowIfNull(filasGorila);
@@ -181,12 +181,12 @@ public static class ProcesadorIncidencias
         public ErrorFila Error(Campo campo, string motivo) => new(Origen, NumeroFila, campo.Columna, campo.Valor, motivo);
     }
 
-    private sealed class Contexto(Turno? turno)
+    private sealed class Contexto(IPeriodo? turno)
     {
         private readonly Dictionary<(string Origen, string Tipo), int> _descartados = [];
         private int? _cantidadTotalLertek;
 
-        public Turno? Turno { get; } = turno;
+        public IPeriodo? Turno { get; } = turno;
 
         public List<PasoProceso> Pasos { get; } = [];
 

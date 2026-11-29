@@ -31,6 +31,7 @@ public sealed partial class PrincipalVistaModelo : ObservableObject
 
         if (sesion.Puede(Permiso.LeerAuditoria))
         {
+            Modulos.Add(new ModuloMenu("Calendario de turnos", fabrica.Crear<CalendarioVistaModelo>));
             Modulos.Add(new ModuloMenu("Auditoría", fabrica.Crear<AuditoriaVistaModelo>));
         }
 

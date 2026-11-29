@@ -6,7 +6,7 @@ namespace IncidentesTrafico.Aplicacion.Control;
 /// <summary>Contenido del archivo de control que acompaña a cada salida (Resumen, Errores, Advertencias).</summary>
 public sealed record ResumenControl(
     string Proceso,
-    Turno Turno,
+    IPeriodo Turno,
     IReadOnlyList<LineaResumen> Resumen,
     IReadOnlyList<ErrorFila> Errores,
     IReadOnlyList<ErrorFila> Advertencias);

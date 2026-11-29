@@ -39,7 +39,7 @@ public sealed class ProcesarTurnoViajes(
         }
 
         var errores = new List<string>();
-        var turno = ValidadorTurno.IdentificarTurno(reporte.Metadatos, reloj, errores);
+        var turno = ValidadorTurno.IdentificarPeriodo(reporte.Metadatos, reloj, historial.NivelSesion, errores);
         if (turno is null)
         {
             return ResultadoProcesoTurno.Fallido(null, errores);
@@ -99,13 +99,13 @@ public sealed class ProcesarTurnoViajes(
         return avisos;
     }
 
-    private static ResumenControl CrearResumen(Turno turno, MetadatosReporte metadatos, ResultadoViajes resultado)
+    private static ResumenControl CrearResumen(IPeriodo turno, MetadatosReporte metadatos, ResultadoViajes resultado)
     {
         var cuadre = resultado.Cuadre;
         var lineas = new List<LineaResumen>
         {
             new("Proceso", NombreProceso),
-            new("Turno", turno.ToString()),
+            new("Turno", $"{turno}"),
             new("Grupo", metadatos.Grupo ?? "—"),
             new("Filas de detalle en el reporte", Numero(resultado.FilasDetalle)),
             new("Filas resumen descartadas", Numero(resultado.FilasResumen)),

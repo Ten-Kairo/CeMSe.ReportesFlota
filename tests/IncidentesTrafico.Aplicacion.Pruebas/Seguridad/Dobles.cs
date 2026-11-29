@@ -162,7 +162,16 @@ internal sealed class IndiceEnMemoria : IIndiceTurnos, IHuellaArchivos, IPrefere
 
     public void GuardarCarpetaSalida(string proceso, string carpeta) => Carpetas[proceso] = carpeta;
 
-    public HistorialTurnos Historial(ContextoSesion? contexto = null) => new(this, this, contexto ?? new ContextoSesion());
+    /// <summary>Sin contexto, procesa un Administrador (puede cualquier turno ya terminado).</summary>
+    public HistorialTurnos Historial(ContextoSesion? contexto = null) => new(this, this, contexto ?? SesionDe(NivelAcceso.Administrador));
+
+    public static ContextoSesion SesionDe(NivelAcceso nivel)
+    {
+        var escenario = new Escenario();
+        escenario.Repositorio.Agregar("usuario", nivel, "Correcta-12345");
+        escenario.EntrarComo("usuario", "Correcta-12345");
+        return escenario.Contexto;
+    }
 }
 
 internal sealed class HoraEnMemoria : IRegistroHora

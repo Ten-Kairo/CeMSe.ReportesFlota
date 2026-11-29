@@ -16,7 +16,7 @@ public static class ProcesadorViajes
 
     /// <param name="filas">Filas de la hoja "Viajes", sin el encabezado.</param>
     /// <param name="turno">Turno del reporte; si se indica, se advierten viajes fuera de su intervalo.</param>
-    public static ResultadoViajes Procesar(IEnumerable<FilaReporteViajes> filas, Turno? turno = null)
+    public static ResultadoViajes Procesar(IEnumerable<FilaReporteViajes> filas, IPeriodo? turno = null)
     {
         ArgumentNullException.ThrowIfNull(filas);
 
@@ -29,7 +29,7 @@ public static class ProcesadorViajes
         return acumulador.Resultado();
     }
 
-    private static void Clasificar(FilaReporteViajes fila, Turno? turno, Acumulador acumulador)
+    private static void Clasificar(FilaReporteViajes fila, IPeriodo? turno, Acumulador acumulador)
     {
         if (PatronNumeroFila.EsDetalle(fila.Numero))
         {
@@ -50,7 +50,7 @@ public static class ProcesadorViajes
         }
     }
 
-    private static void ProcesarDetalle(FilaReporteViajes fila, Turno? turno, Acumulador acumulador)
+    private static void ProcesarDetalle(FilaReporteViajes fila, IPeriodo? turno, Acumulador acumulador)
     {
         acumulador.FilasDetalle++;
         var errores = new List<ErrorFila>();
@@ -104,7 +104,7 @@ public static class ProcesadorViajes
     }
 
     private static void AdvertirSiFueraDelTurno(
-        FilaReporteViajes fila, Turno? turno, DateTime inicio, DateTime fin, Acumulador acumulador)
+        FilaReporteViajes fila, IPeriodo? turno, DateTime inicio, DateTime fin, Acumulador acumulador)
     {
         if (turno is null)
         {

@@ -51,7 +51,11 @@ Reglas de dependencia:
 | `Turno` (record) | Turno de 8 h: `FechaOperativa` + `Numero` (1 matutino, 2 vespertino, 3 nocturno). Expone `Inicio`, `FinExclusivo`, `UltimoSegundo`, `UltimoMinuto`, `Contiene(momento)` |
 | `Turno.DeMomento(fecha)` | Turno al que pertenece un instante. Entre 00:00 y 06:59:59 devuelve el T3 **del día anterior** (D-T01) |
 | `Turno.DesdeIntervalo(comienzo, fin)` | Turno cuyo intervalo coincide **exactamente** con el del reporte (`23:00:00 – 06:59:59`), o `null` |
-| `NombreArchivoSalida` | `DeDatos(proceso, turno)` → `Viajes T3 2026-10-13 2300.xlsx`; `DeControl(...)` agrega ` control` |
+| `Turno.Anterior()` | El turno inmediato anterior (el T3 del día previo para un T1) |
+| `IPeriodo` | Lo que cubre un reporte: `Inicio`, `FinExclusivo`, `Turnos`, `Contiene`, `NombreBase`. Lo implementan `Turno` y `BloqueDominical`; los procesadores de Viajes e Incidencias reciben un `IPeriodo` |
+| `BloqueDominical` (record) | Sábado 23:00:00 a domingo 22:59:59: T3 del sábado, T1 y T2 del domingo (CA-02). `DesdeIntervalo(comienzo, fin)` lo reconoce en el reporte; `NombreBase` = `T3-T2 <sábado> 2300` |
+| `PoliticaTurnos` | `MotivoParaNoProcesar(nivel, periodo, ahora)`: null si se puede. Operador: solo `Turno.DeMomento(ahora).Anterior()`; Auditor y Administrador: cualquiera; **domingo en la noche** (`BloqueEnCurso(ahora)`, durante el T3 del domingo) cualquier nivel procesa el bloque o sus tres turnos. Que el periodo terminó se valida aparte |
+| `NombreArchivoSalida` | `DeDatos(proceso, periodo)` → `Viajes T3 2026-10-13 2300.xlsx` (bloque: `Viajes T3-T2 2026-11-28 2300.xlsx`); `DeControl(...)` agrega ` control` |
 
 ### 2.2 Conversiones — `Conversion/`
 
@@ -181,7 +185,7 @@ El parámetro `turno` cambia dos cosas:
 7. ResultadoProcesoTurno exitoso + Avisos (cuadre que no cuadra, filas excluidas, advertencias); Repetido si había Previo
 ```
 
-**Índice de turnos procesados** — `Procesos/HistorialTurnos.cs` (docs/03 §8.3). Puertos `IIndiceTurnos` (`Leer`, `Agregar`) y `IHuellaArchivos`. Cada `TurnoRegistrado` guarda proceso, inicio y texto del turno, grupo, huella de las entradas, usuario, fecha y archivo de salida. Si el índice no se puede leer, no hay aviso; si no se puede escribir, el turno se procesa igual con un aviso. Es una ayuda operativa: la evidencia formal es la auditoría, donde `TurnoProcesado` lleva `Repetido` y `ProcesadoAntes` cuando el usuario confirmó repetir.
+**Índice de turnos procesados** — `Procesos/HistorialTurnos.cs` (docs/03 §8.3). Con un `BloqueDominical`, `Previo` revisa sus tres turnos y `Anotar` escribe una entrada por turno con el mismo archivo de salida; `NivelSesion` da el nivel para la política de turnos. Puertos `IIndiceTurnos` (`Leer`, `Agregar`) y `IHuellaArchivos`. Cada `TurnoRegistrado` guarda proceso, inicio y texto del turno, grupo, huella de las entradas, usuario, fecha y archivo de salida. Si el índice no se puede leer, no hay aviso; si no se puede escribir, el turno se procesa igual con un aviso. Es una ayuda operativa: la evidencia formal es la auditoría, donde `TurnoProcesado` lleva `Repetido` y `ProcesadoAntes` cuando el usuario confirmó repetir.
 
 | Tipo | Contenido |
 |---|---|
@@ -192,6 +196,8 @@ El parámetro `turno` cambia dos cosas:
 Constantes de nombre de proceso: `ProcesarTurnoViajes.NombreProceso = "Viajes"` y `ProcesarTurnoIncidencias.NombreProceso = "Incidencias"`.
 
 **Registro del trabajo** — `Auditoria/RegistroTrabajo.cs`. `TurnoProcesado(proceso, resultado, entradas)` registra el evento `TurnoProcesado` solo si el resultado es exitoso, con el usuario de la sesión y la máquina. Detalle: proceso, turno, **nombres** de los archivos de entrada (sin carpeta), rutas de salida y de control, registros, filas con error y número de avisos. Nunca lleva contenido de celdas (D-08). Lo invoca la pantalla de proceso después de un turno exitoso.
+
+**Calendario de turnos** — `Procesos/CalendarioTurnos.cs` (CA-02). `Mes(proceso, año, mes)` → un `DiaCalendario` por día con sus tres `TurnoDelDia` (`Procesado` con su `TurnoRegistrado`, `Faltante`, `EnCurso`, `SinRegistro`) y el estado del día (`Completo` verde, `Incompleto` rojo, `EnCurso`, `SinRegistro`). Lee el índice de turnos; antes del primer turno procesado de ese proceso y en días futuros no exige nada. Solo Auditor y Administrador (`Permiso.LeerAuditoria`).
 
 **Consulta de la auditoría** — `Auditoria/ConsultaAuditoria.cs`. `Consultar()` exige `Permiso.LeerAuditoria` y la clave privada de auditoría de la sesión, lee con `ILectorAuditoria` y registra `AuditoriaConsultada`. Un error de E/S se devuelve como resultado fallido. `LecturaAuditoria.ConProblemas` cuenta los eventos no íntegros (borrados, alterados o dañados); `NoLegibles`, los que están en su lugar pero no se pueden descifrar con la clave actual (`EventoLeido.Legible = false`), como los de antes de una reinstalación.
 
@@ -414,6 +420,7 @@ Escribe el log y lo lee para la pantalla de Auditoría (`LectorAuditoriaArchivo`
 | `ProcesoTurnoVistaModelo` (base) | Carpeta de salida, `ReemplazarExistente`, `ProcesarCommand` asíncrono (`Task.Run`, `Procesando` deshabilita el botón), errores bloqueantes con el turno, resultado con rutas y `Avisos`. Si falta algo, lo explica sin llamar al caso de uso. La carpeta de salida empieza con la última usada en ese proceso (`IPreferencias`), que se guarda tras cada éxito. Si el resultado `RequiereConfirmacion`, pregunta con `IServicioDialogos.Confirmar` y, si se acepta, repite con `ConfirmarRepetido`. Tras un éxito llama a `RegistroTrabajo`. `IOException` o `UnauthorizedAccessException` (por ejemplo, un archivo abierto en Excel) se muestran como error |
 | `ProcesoViajesVistaModelo` | Menú "Viajes": elige el reporte del turno y ejecuta `ProcesarTurnoViajes` |
 | `ProcesoIncidenciasVistaModelo` | Menú "Incidencias": elige Lertek y Gorila y ejecuta `ProcesarTurnoIncidencias` |
+| `CalendarioVistaModelo` | Menú "Calendario de turnos" (Auditor y Administrador): proceso, mes con ◀ ▶, cuadrícula de lunes a domingo (`CeldaCalendario` con `T1 ✓  T2 ✗  T3 ✓`), resumen de turnos faltantes y detalle del día elegido (quién, cuándo, archivo). Verde = completo, rojo = falta algún turno terminado |
 | `AuditoriaVistaModelo` | Menú "Auditoría" (Auditor y Administrador). Solo lectura: eventos del más reciente al más antiguo (`FilaAuditoria`), resumen de integridad (en rojo solo si hay líneas borradas, alteradas o dañadas; los eventos de una instalación anterior se cuentan aparte, sin alarma, y su fila dice "Otra clave"), pendientes locales y ruta del log, búsqueda por texto, casilla "Solo con problemas" y `Recargar`. Las filas no íntegras se resaltan |
 
 El menú muestra "Viajes" e "Incidencias" a todo nivel con `Permiso.ProcesarArchivos`. En la UI, ambas pantallas comparten la plantilla `SalidaYResultadoProceso` de `PrincipalVistas.xaml`.
@@ -581,3 +588,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-23 | `CambioCarpetaAuditoria.Validar`: la pantalla revisa la carpeta antes de pedir confirmación y explica de inmediato por qué no sirve (§3.3, §5.1) |
 | 2026-11-23 | R-17: el Inicio del Administrador avisa de copias en conflicto de OneDrive (`AvisosAdministrador`, `CopiasEnConflictoOneDrive`) (§3.3, §4.3, §5.1) |
 | 2026-11-23 | R-05: al iniciar sesión se compara el reloj con la última hora vista y un atraso de más de 5 minutos queda en la auditoría como `RelojAtrasado` (`IRegistroHora`, `RegistroHoraLocal`) (§3.3, §4.5) |
+| 2026-11-29 | CA-02: qué turno puede procesar cada nivel (`PoliticaTurnos`), reporte del domingo completo en una sola salida (`IPeriodo`, `BloqueDominical`) y Calendario de turnos (`CalendarioTurnos`, `CalendarioVistaModelo`) (§2.1, §3.2, §5.1) |

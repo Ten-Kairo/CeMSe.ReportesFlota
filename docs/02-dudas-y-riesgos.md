@@ -123,6 +123,8 @@ Esfuerzo estimado: mediano. Lo más delicado es el log por máquina. Implica rev
 
 **Decisión (2026-11-23):** queda como propuesta futura; faltan definir casos de uso.
 
+**Implementado (2026-11-29)**, con estas definiciones del solicitante: Operador solo el turno recién terminado; Auditor y Administrador cualquier turno ya terminado; el domingo en la noche (T3 del domingo) cualquier nivel procesa del sábado 23:00 al domingo 22:59, en tres archivos o en **uno solo con una sola salida**. Sin sesión paralela de supervisión: el Operador cierra la sesión y entra el Auditor o el Administrador. Nuevo **Calendario de turnos** (verde/rojo por día) para Auditor y Administrador. Detalle en [docs/03 §8.8](03-proceso-viajes.md).
+
 Propuesta analizada (recomendada: A + C):
 
 | Punto | Opción | Regla |
@@ -187,4 +189,5 @@ Notas:
 | 2026-11-22 | D-32 | El ejecutable opera en una sola máquina autorizada |
 | 2026-11-23 | CA-01 | Varias máquinas con la misma carpeta de SharePoint: documentado como cambio de alcance; por ahora se mantiene una sola máquina |
 | 2026-11-23 | CA-02 | Turnos que puede procesar cada nivel (fuera de turno, domingo T3): propuesta futura, sin implementar |
+| 2026-11-29 | CA-02 | Implementado: Operador solo el turno recién terminado; Auditor/Administrador cualquier turno terminado; domingo en la noche el bloque del fin de semana en uno o tres archivos; Calendario de turnos |
 | 2026-11-23 | CA-03 | Bitácora e inicio de sesión en SQL: posible extensión futura; faltan casos de uso |

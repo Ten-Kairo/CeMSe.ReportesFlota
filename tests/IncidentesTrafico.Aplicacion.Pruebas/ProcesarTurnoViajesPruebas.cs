@@ -141,7 +141,48 @@ public class ProcesarTurnoViajesPruebas
         Assert.Contains(resultado.Avisos, a => a.Contains("índice", StringComparison.Ordinal));
     }
 
-    private sealed class Dobles(MetadatosReporte metadatos, DateTime ahora, string[]? existentes = null)
+    [Fact]
+    public void El_operador_no_procesa_un_turno_anterior_al_recien_terminado()
+    {
+        var unDiaDespues = DespuesDelTurno.AddDays(1);
+        var dobles = new Dobles(TurnoNoche, unDiaDespues) { Nivel = IncidentesTrafico.Dominio.Seguridad.NivelAcceso.Operador };
+
+        var resultado = dobles.Caso().Ejecutar(new SolicitudProcesoViajes("entrada.xlsx", Carpeta, false));
+
+        Assert.False(resultado.Exitoso);
+        Assert.Contains("Auditor o Administrador", Assert.Single(resultado.ErroresBloqueantes), StringComparison.Ordinal);
+        Assert.Null(dobles.Salida.Registros);
+
+        var conAuditor = new Dobles(TurnoNoche, unDiaDespues) { Nivel = IncidentesTrafico.Dominio.Seguridad.NivelAcceso.Auditor };
+        Assert.True(conAuditor.Caso().Ejecutar(new SolicitudProcesoViajes("entrada.xlsx", Carpeta, false)).Exitoso);
+    }
+
+    [Fact]
+    public void El_domingo_en_la_noche_el_operador_procesa_el_dia_completo_en_una_sola_salida()
+    {
+        // Reporte del sábado 28 a las 23:00 al domingo 29 a las 22:59:59, procesado el domingo a las 23:10.
+        var domingo = new MetadatosReporte("Viajes (Grupo)", "Nacional",
+            new DateTime(2026, 11, 28, 23, 0, 0), new DateTime(2026, 11, 29, 22, 59, 59));
+        FilaReporteViajes[] filas =
+        [
+            new(3, "1.1", "3132 REY CDC", "29/11/2026 10:17:43", "MByL Reynosa 1", "29/11/2026 10:34:05", "103 MOSCU", "0:16:22", "3.5"),
+            new(4, "-----", "Total", "-----", "-----", "-----", "-----", "0:16:22", "3.5"),
+        ];
+        var dobles = new Dobles(domingo, new DateTime(2026, 11, 29, 23, 10, 0), filas: filas)
+        {
+            Nivel = IncidentesTrafico.Dominio.Seguridad.NivelAcceso.Operador,
+        };
+
+        var resultado = dobles.Caso().Ejecutar(new SolicitudProcesoViajes("domingo.xlsx", Carpeta, false));
+
+        Assert.True(resultado.Exitoso, string.Join(" | ", resultado.ErroresBloqueantes));
+        Assert.Equal(Path.Combine(Carpeta, "Viajes T3-T2 2026-11-28 2300.xlsx"), resultado.RutaSalida);
+        Assert.Empty(resultado.Avisos); // el viaje de las 10:17 cae dentro del bloque
+        Assert.Equal(["T3 2026-11-28", "T1 2026-11-29", "T2 2026-11-29"], dobles.Indice.Turnos.Select(t => t.Turno));
+        Assert.All(dobles.Indice.Turnos, t => Assert.Equal(resultado.RutaSalida, t.ArchivoSalida));
+    }
+
+    private sealed class Dobles(MetadatosReporte metadatos, DateTime ahora, string[]? existentes = null, FilaReporteViajes[]? filas = null)
         : ILectorReporteViajes, IReloj, ISistemaArchivos
     {
         public string? ErrorLectura { get; init; }
@@ -160,13 +201,15 @@ public class ProcesarTurnoViajesPruebas
 
         public Seguridad.IndiceEnMemoria Indice { get; } = new();
 
-        public ProcesarTurnoViajes Caso() => new(this, Salida, Control, this, this, Indice.Historial());
+        public IncidentesTrafico.Dominio.Seguridad.NivelAcceso Nivel { get; init; } = IncidentesTrafico.Dominio.Seguridad.NivelAcceso.Administrador;
+
+        public ProcesarTurnoViajes Caso() => new(this, Salida, Control, this, this, Indice.Historial(Seguridad.IndiceEnMemoria.SesionDe(Nivel)));
 
         public ReporteViajes Leer(string ruta)
         {
             Leido = true;
             return ErrorLectura is null
-                ? new ReporteViajes(metadatos, Filas)
+                ? new ReporteViajes(metadatos, filas ?? Filas)
                 : throw new ArchivoEntradaInvalidoException(ErrorLectura);
         }
 

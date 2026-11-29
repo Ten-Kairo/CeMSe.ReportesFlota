@@ -44,6 +44,7 @@ internal sealed class Aplicacion : IFabricaVistaModelos
             nameof(ReautorizarMaquinaVistaModelo) => new ReautorizarMaquinaVistaModelo(Escenario.Usuarios, Flujo, Escenario.Entorno),
             nameof(PrincipalVistaModelo) => new PrincipalVistaModelo(Escenario.Contexto, Flujo, this),
             nameof(UsuariosVistaModelo) => new UsuariosVistaModelo(Escenario.Usuarios, Escenario.Contexto, Dialogos),
+            nameof(CalendarioVistaModelo) => new CalendarioVistaModelo(new global::IncidentesTrafico.Aplicacion.Procesos.CalendarioTurnos(new IndiceEnMemoria(), Escenario.Contexto, Escenario.Entorno), Escenario.Entorno),
             nameof(InicioVistaModelo) => new InicioVistaModelo(new AvisosAdministrador(Copias, Escenario.Contexto)),
             _ => throw new NotSupportedException(typeof(T).Name),
         };
@@ -171,7 +172,7 @@ public class FlujoAccesoPruebas
 
         var principal = Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
         // El Auditor no ve "Archivos del programa" (solo Administrador).
-        Assert.Equal(["Inicio", "Viajes", "Incidencias", "Auditoría", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
+        Assert.Equal(["Inicio", "Viajes", "Incidencias", "Calendario de turnos", "Auditoría", "Usuarios", "Mi contraseña"], principal.Modulos.Select(m => m.Titulo));
         Assert.Empty(login.Contrasena);
     }
 
