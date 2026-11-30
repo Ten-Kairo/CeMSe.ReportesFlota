@@ -55,6 +55,9 @@ public static class AccionesAuditoria
 
     /// <summary>Se abrió la carpeta compartida con un exe más antiguo que el que ya la usó.</summary>
     public const string VersionAnterior = "VersionAnterior";
+
+    /// <summary>Se estableció, cambió o vació la carpeta del exe más reciente.</summary>
+    public const string CarpetaActualizacionCambiada = "CarpetaActualizacionCambiada";
 }
 
 /// <summary>Arma y registra eventos con la fecha y la máquina actuales.</summary>

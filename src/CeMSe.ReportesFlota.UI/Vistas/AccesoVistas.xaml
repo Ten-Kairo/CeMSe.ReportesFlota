@@ -20,6 +20,15 @@
           </DockPanel>
         </StackPanel>
 
+        <TextBlock Text="Carpeta del exe más reciente (opcional)" Style="{StaticResource Etiqueta}" />
+        <TextBlock Style="{StaticResource Explicacion}" Margin="0,0,0,4"
+                   Text="Carpeta de SharePoint donde se dejará el exe más reciente. Cada máquina comparará su exe con ese y avisará si es distinto. Si se deja vacía, no se compara." />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Vaciar" Command="{Binding VaciarCarpetaExeCommand}" Margin="8,0,0,0" />
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirCarpetaExeCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding CarpetaExeReciente}" IsReadOnly="True" />
+        </DockPanel>
+
         <TextBlock Text="Usuario" Style="{StaticResource Etiqueta}" />
         <TextBox Text="{Binding NombreUsuario, UpdateSourceTrigger=PropertyChanged}" />
         <TextBlock Text="Nombre completo" Style="{StaticResource Etiqueta}" />

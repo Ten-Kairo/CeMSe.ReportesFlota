@@ -28,6 +28,22 @@ public sealed partial class PrimerUsoVistaModelo(
     [ObservableProperty]
     private bool _confirmaReinstalacion;
 
+    /// <summary>Opcional: carpeta de SharePoint donde se dejará el exe más reciente para que cada máquina se compare.</summary>
+    [ObservableProperty]
+    private string _carpetaExeReciente = string.Empty;
+
+    [RelayCommand]
+    private void ElegirCarpetaExe()
+    {
+        if (dialogos.SeleccionarCarpeta("Carpeta de SharePoint donde se dejará el exe más reciente") is { } elegida)
+        {
+            CarpetaExeReciente = elegida;
+        }
+    }
+
+    [RelayCommand]
+    private void VaciarCarpetaExe() => CarpetaExeReciente = string.Empty;
+
     /// <summary>Solo se pide la carpeta si todavía no existe config.json.</summary>
     public bool RequiereCarpeta { get; } = configuracionInicial.FaltaConfiguracion;
 
@@ -48,7 +64,8 @@ public sealed partial class PrimerUsoVistaModelo(
     private void Crear()
     {
         var resultado = configuracionInicial.CrearPrimerAdministrador(new SolicitudPrimerAdministrador(
-            RequiereCarpeta ? Carpeta : null, NombreUsuario, NombreCompleto, Contrasena, Confirmacion, ConfirmaReinstalacion));
+            RequiereCarpeta ? Carpeta : null, NombreUsuario, NombreCompleto, Contrasena, Confirmacion, ConfirmaReinstalacion,
+            string.IsNullOrWhiteSpace(CarpetaExeReciente) ? null : CarpetaExeReciente));
         Contrasena = Confirmacion = string.Empty;
         if (Mostrar(resultado))
         {

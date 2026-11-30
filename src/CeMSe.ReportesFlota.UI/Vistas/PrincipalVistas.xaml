@@ -316,6 +316,15 @@
           <Button Content="Actualizar" Command="{Binding RecargarCommand}" />
           <Button Content="Cambiar carpeta de auditoría…" Command="{Binding CambiarCarpetaAuditoriaCommand}" Margin="8,0,0,0" />
         </StackPanel>
+        <TextBlock Text="Carpeta del exe más reciente (opcional)" FontWeight="SemiBold" Margin="0,16,0,2" />
+        <TextBlock Style="{StaticResource Explicacion}"
+                   Text="Carpeta de SharePoint donde dejas el exe más reciente. Al entrar, cada máquina compara su exe con ese (SHA-256) y avisa si es distinto. Vacía la carpeta para dejar de comparar." />
+        <TextBlock Text="{Binding CarpetaExeReciente}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding EstadoExeReciente}" TextWrapping="Wrap" Foreground="#555" Margin="0,2,0,0" />
+        <StackPanel Style="{StaticResource Botones}">
+          <Button Content="Elegir carpeta…" Command="{Binding ElegirCarpetaExeCommand}" />
+          <Button Content="Vaciar" Command="{Binding VaciarCarpetaExeCommand}" Margin="8,0,0,0" />
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </DataTemplate>

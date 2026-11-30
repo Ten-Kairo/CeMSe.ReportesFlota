@@ -10,9 +10,14 @@ namespace CeMSe.ReportesFlota.Presentacion.VistaModelos;
 /// </summary>
 public sealed class InicioVistaModelo : ObservableObject
 {
-    public InicioVistaModelo(AvisosAdministrador avisos, AvisoVersion? version = null)
+    public InicioVistaModelo(AvisosAdministrador avisos, AvisoVersion? version = null, ActualizacionExe? actualizacion = null)
     {
         ArgumentNullException.ThrowIfNull(avisos);
+        if (actualizacion?.Revisar().Aviso is { } avisoExe)
+        {
+            Avisos.Add(avisoExe);
+        }
+
         if (version?.Obtener() is { } avisoVersion)
         {
             Avisos.Add(avisoVersion);

@@ -11,7 +11,8 @@ public sealed record SolicitudPrimerAdministrador(
     string NombreCompleto,
     string Contrasena,
     string Confirmacion,
-    bool ConfirmaReinstalacion = false);
+    bool ConfirmaReinstalacion = false,
+    string? CarpetaExeReciente = null);
 
 /// <summary>Arranque y asistente de primer uso (D-28, docs/01 §6.3).</summary>
 public sealed class ConfiguracionInicial(
@@ -21,7 +22,8 @@ public sealed class ConfiguracionInicial(
     IReloj reloj,
     ISistemaArchivos sistemaArchivos,
     IRegistroAuditoria auditoria,
-    IRepositorioFlotillas flotillas)
+    IRepositorioFlotillas flotillas,
+    ActualizacionExe? actualizacion = null)
 {
     public const string NombreArchivoUsuarios = "usuarios.sec";
     private const string AutorInicial = "(configuración inicial)";
@@ -82,6 +84,11 @@ public sealed class ConfiguracionInicial(
             }
         }
 
+        if (actualizacion?.Validar(solicitud.CarpetaExeReciente) is { Exitoso: false } carpetaExe)
+        {
+            errores.AddRange(carpetaExe.Errores.Select(e => $"Carpeta del exe más reciente: {e}"));
+        }
+
         if (errores.Count > 0)
         {
             return Resultado.Fallido<ClaveRecuperacion>(errores);
@@ -128,6 +135,12 @@ public sealed class ConfiguracionInicial(
             var clave = repositorio.Inicializar(
                 administrador, solicitud.Contrasena, equipo.NombreMaquina, reemplazaInstalacionPrevia: previa is not null);
             CrearCatalogoFlotillas();
+            if (!string.IsNullOrWhiteSpace(solicitud.CarpetaExeReciente))
+            {
+                // Opcional: si no se puede guardar, el Administrador la establece después en "Archivos del programa".
+                actualizacion?.Cambiar(solicitud.CarpetaExeReciente, configuracionInicial: true);
+            }
+
             return Resultado.Con(clave);
         }
         catch (Exception ex) when (ex is EscrituraFallidaException or ArchivoUsuariosInvalidoException)

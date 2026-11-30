@@ -37,14 +37,82 @@ public sealed partial class ArchivosProgramaVistaModelo : FormularioVistaModelo
     private readonly ConsultaUbicaciones _consulta;
     private readonly CambioCarpetaAuditoria _cambioAuditoria;
     private readonly IServicioDialogos _dialogos;
+    private readonly ActualizacionExe? _actualizacion;
 
     public ArchivosProgramaVistaModelo(
-        ConsultaUbicaciones consulta, CambioCarpetaAuditoria cambioAuditoria, IServicioDialogos dialogos)
+        ConsultaUbicaciones consulta, CambioCarpetaAuditoria cambioAuditoria, IServicioDialogos dialogos,
+        ActualizacionExe? actualizacion = null)
     {
         _consulta = consulta;
         _cambioAuditoria = cambioAuditoria;
         _dialogos = dialogos;
+        _actualizacion = actualizacion;
         Recargar();
+    }
+
+    /// <summary>Carpeta del exe más reciente, o "Sin establecer" (entonces no se compara el exe).</summary>
+    [ObservableProperty]
+    private string _carpetaExeReciente = string.Empty;
+
+    /// <summary>Resultado de comparar este exe con el de esa carpeta.</summary>
+    [ObservableProperty]
+    private string _estadoExeReciente = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(VaciarCarpetaExeCommand))]
+    private bool _hayCarpetaExe;
+
+    [RelayCommand]
+    private void ElegirCarpetaExe()
+    {
+        if (_actualizacion is null || _dialogos.SeleccionarCarpeta("Carpeta de SharePoint donde se dejará el exe más reciente") is not { } carpeta)
+        {
+            return;
+        }
+
+        Limpiar();
+        if (!Mostrar(_actualizacion.Validar(carpeta)))
+        {
+            return;
+        }
+
+        var resultado = _actualizacion.Cambiar(carpeta);
+        Recargar();
+        if (Mostrar(resultado))
+        {
+            Mensaje = $"Cada máquina comparará su exe con el de {carpeta}.";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HayCarpetaExe))]
+    private void VaciarCarpetaExe()
+    {
+        if (_actualizacion is null || !_dialogos.Confirmar("Carpeta del exe más reciente",
+                "Las máquinas dejarán de comparar su exe con el de la carpeta. ¿Continuar?"))
+        {
+            return;
+        }
+
+        var resultado = _actualizacion.Cambiar(null);
+        Recargar();
+        if (Mostrar(resultado))
+        {
+            Mensaje = "Se quitó la carpeta del exe más reciente.";
+        }
+    }
+
+    private void MostrarActualizacion()
+    {
+        var revision = _actualizacion?.Revisar();
+        HayCarpetaExe = revision?.Carpeta is not null;
+        CarpetaExeReciente = revision?.Carpeta ?? "Sin establecer: no se compara el exe.";
+        EstadoExeReciente = revision?.Estado switch
+        {
+            EstadoActualizacion.AlDia => $"Este exe es idéntico al de la carpeta (versión {revision.VersionCarpeta ?? "?"}).",
+            EstadoActualizacion.Distinto => revision.Aviso!,
+            EstadoActualizacion.SinExeEnCarpeta => revision.Aviso ?? $"No se encontró {ActualizacionExe.NombreExe} en la carpeta.",
+            _ => string.Empty,
+        };
     }
 
     /// <summary>Mueve el log de auditoría a otra carpeta (por ejemplo, una de SharePoint solo para auditoría).</summary>
@@ -83,6 +151,7 @@ public sealed partial class ArchivosProgramaVistaModelo : FormularioVistaModelo
     private void Recargar()
     {
         Limpiar();
+        MostrarActualizacion();
         Ubicaciones.Clear();
         var resultado = _consulta.Listar();
         if (Mostrar(resultado))

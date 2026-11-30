@@ -165,6 +165,9 @@ public partial class App : Application
         servicios.AddTransient<ConsultaUbicaciones>();
         servicios.AddTransient<AvisosAdministrador>();
         servicios.AddTransient<AvisoVersion>();
+        servicios.AddSingleton<IConfiguracionActualizacion, ConfiguracionActualizacionArchivo>();
+        servicios.AddSingleton<IInspectorExe, InspectorExe>();
+        servicios.AddTransient<ActualizacionExe>();
         servicios.AddSingleton<IRegistroVersiones, RegistroVersionesArchivo>();
         servicios.AddTransient<CambioCarpetaAuditoria>();
 
