@@ -23,6 +23,7 @@ public enum EstadoVehiculo
     EnBodegaOciosa,
     EnBodega,
     EnViajeLargo,
+    MasDeCincoDiasFuera,
     EnRuta,
     SinUbicacion,
     SinGps,
@@ -46,6 +47,7 @@ public static class UbicacionUnidad
 
     public static readonly TimeSpan LimiteOciosa = TimeSpan.FromDays(3);
     public static readonly TimeSpan LimiteViajeLargo = TimeSpan.FromDays(2);
+    public static readonly TimeSpan LimiteFueraDeBase = TimeSpan.FromDays(5);
 
     /// <summary>Estado de vehículo (docs/06 §6c), en el orden de la tabla.</summary>
     public static EstadoVehiculo Estado(LugarUnidad lugar, EstadoEquipo gps, TimeSpan? dentroDeBase, TimeSpan? fueraDeBase) => lugar switch
@@ -55,7 +57,9 @@ public static class UbicacionUnidad
         LugarUnidad.SinGps => EstadoVehiculo.SinGps,
         _ when gps is EstadoEquipo.SinFuncionar or EstadoEquipo.NoInstalado => EstadoVehiculo.RevisarEquipoGps,
         LugarUnidad.EnBodega => dentroDeBase > LimiteOciosa ? EstadoVehiculo.EnBodegaOciosa : EstadoVehiculo.EnBodega,
-        LugarUnidad.EnRuta => fueraDeBase is null || fueraDeBase > LimiteViajeLargo ? EstadoVehiculo.EnViajeLargo : EstadoVehiculo.EnRuta,
+        LugarUnidad.EnRuta => fueraDeBase is null || fueraDeBase > LimiteFueraDeBase ? EstadoVehiculo.MasDeCincoDiasFuera
+            : fueraDeBase > LimiteViajeLargo ? EstadoVehiculo.EnViajeLargo
+            : EstadoVehiculo.EnRuta,
         _ => EstadoVehiculo.SinUbicacion,
     };
 
@@ -67,6 +71,7 @@ public static class UbicacionUnidad
         EstadoVehiculo.EnBodegaOciosa => "En bodega, ociosa",
         EstadoVehiculo.EnBodega => "En bodega",
         EstadoVehiculo.EnViajeLargo => "En viaje largo",
+        EstadoVehiculo.MasDeCincoDiasFuera => "Más de 5 días fuera de base",
         EstadoVehiculo.EnRuta => "En ruta",
         EstadoVehiculo.SinUbicacion => "Sin ubicación",
         _ => "Sin GPS",

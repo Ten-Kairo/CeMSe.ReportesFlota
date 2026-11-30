@@ -60,7 +60,9 @@ public class UbicacionUnidadPruebas
     [InlineData(LugarUnidad.EnBodega, EstadoEquipo.RevisarEquipo, null, null, EstadoVehiculo.EnBodega)] // sin entrada
     [InlineData(LugarUnidad.EnRuta, EstadoEquipo.Funcionando, null, 2.01, EstadoVehiculo.EnViajeLargo)]
     [InlineData(LugarUnidad.EnRuta, EstadoEquipo.Funcionando, null, 2.0, EstadoVehiculo.EnRuta)]
-    [InlineData(LugarUnidad.EnRuta, EstadoEquipo.Funcionando, null, null, EstadoVehiculo.EnViajeLargo)] // más de 8 semanas
+    [InlineData(LugarUnidad.EnRuta, EstadoEquipo.Funcionando, null, null, EstadoVehiculo.MasDeCincoDiasFuera)] // más de 8 semanas
+    [InlineData(LugarUnidad.EnRuta, EstadoEquipo.Funcionando, null, 5.0, EstadoVehiculo.EnViajeLargo)]
+    [InlineData(LugarUnidad.EnRuta, EstadoEquipo.Funcionando, null, 5.01, EstadoVehiculo.MasDeCincoDiasFuera)]
     [InlineData(LugarUnidad.EnRuta, EstadoEquipo.SinFuncionar, null, 9.0, EstadoVehiculo.RevisarEquipoGps)]
     [InlineData(LugarUnidad.SinUbicacion, EstadoEquipo.Funcionando, null, null, EstadoVehiculo.SinUbicacion)]
     [InlineData(LugarUnidad.SinGps, EstadoEquipo.NoInstalado, null, null, EstadoVehiculo.SinGps)]
@@ -91,6 +93,6 @@ public class UbicacionUnidadPruebas
         Assert.Equal(25, r.Registros.Single(x => x.Unidad == 4133).FueraDeBase!.Value.Days);
         var u4134 = r.Registros.Single(x => x.Unidad == 4134);
         Assert.True(u4134.MasDeOchoSemanasFuera);
-        Assert.Equal(EstadoVehiculo.EnViajeLargo, u4134.EstadoVehiculo);
+        Assert.Equal(EstadoVehiculo.MasDeCincoDiasFuera, u4134.EstadoVehiculo);
     }
 }

@@ -80,7 +80,8 @@ Una columna que resume la ubicación, el tiempo dentro o fuera de base y el GPS.
 | Revisar equipo GPS | El GPS está **Sin funcionar** o **No instalado** (regla de §6b, depende solo del GPS) |
 | En bodega, ociosa | En bodega **más de 3 días** |
 | En bodega | En bodega 3 días o menos, o sin entrada en el reporte de bodega |
-| En viaje largo | En ruta y fuera de base **más de 2 días** (incluye "Más de 8 semanas fuera de base") |
+| En viaje largo | En ruta y fuera de base **más de 2 días y hasta 5 días** |
+| Más de 5 días fuera de base | En ruta y fuera de base **más de 5 días**, incluidas las que no tienen salida en el reporte ("Más de 8 semanas fuera de base") (2026-11-29) |
 | En ruta | En ruta 2 días o menos |
 | Sin ubicación | El GPS reporta sin ubicación |
 | Sin GPS | La unidad solo tiene cámara |
