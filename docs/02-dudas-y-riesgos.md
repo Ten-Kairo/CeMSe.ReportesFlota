@@ -194,3 +194,7 @@ Notas:
 | 2026-11-29 | CA-01 | Implementado: varias máquinas autorizadas con la misma carpeta; bitácora e índice por máquina |
 | 2026-11-29 | CA-02 | Implementado: Operador solo el turno recién terminado; Auditor/Administrador cualquier turno terminado; domingo en la noche el bloque del fin de semana en uno o tres archivos; Calendario de turnos |
 | 2026-11-23 | CA-03 | Bitácora e inicio de sesión en SQL: posible extensión futura; faltan casos de uso |
+
+## Cambio de nombre a CeMSe Reportes de Flota (2026-11-29)
+
+El primer `CeMSe.ReportesFlota.exe` que abre `usuarios.sec` lo convierte al formato nuevo. Desde ese momento las máquinas que sigan con `IncidentesTrafico.exe` muestran "formato desconocido" y no pueden entrar. **Se debe reemplazar el exe en todas las máquinas el mismo día.** `config.json` no cambia (no contiene el nombre de la aplicación).

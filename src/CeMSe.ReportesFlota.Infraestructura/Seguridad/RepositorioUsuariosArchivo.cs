@@ -20,8 +20,10 @@ public sealed class RepositorioUsuariosArchivo(
     /// <summary>Recomendación OWASP para PBKDF2-SHA256.</summary>
     public const int IteracionesRecomendadas = 600_000;
 
-    // Formato y clave conservan el nombre anterior de la aplicación: cambiarlos dejaría ilegibles los usuarios.sec existentes.
-    private const string Formato = "IncidentesTrafico.Usuarios";
+    private const string Formato = "CeMSe.ReportesFlota.Usuarios";
+
+    /// <summary>Formato de cuando la aplicación se llamaba IncidentesTrafico: se lee y se convierte al nuevo al abrirlo.</summary>
+    private const string FormatoAnterior = "IncidentesTrafico.Usuarios";
     private const int VersionFormato = 1;
     private const int BytesClaveRecuperacion = 20;
 
@@ -29,7 +31,9 @@ public sealed class RepositorioUsuariosArchivo(
     /// Clave fija de la aplicación para que el archivo no sea legible a simple vista.
     /// Es solo ofuscación: la protección real son los hashes, las firmas y las claves envueltas.
     /// </summary>
-    internal static readonly byte[] ClaveOfuscacion = SHA256.HashData(Encoding.UTF8.GetBytes("IncidentesTrafico/usuarios.sec/v1"));
+    internal static readonly byte[] ClaveOfuscacion = SHA256.HashData(Encoding.UTF8.GetBytes("CeMSe.ReportesFlota/usuarios.sec/v1"));
+
+    internal static readonly byte[] ClaveOfuscacionAnterior = SHA256.HashData(Encoding.UTF8.GetBytes("IncidentesTrafico/usuarios.sec/v1"));
 
     public bool Existe() => RutaConfigurada() is { } ruta && File.Exists(ruta);
 
@@ -253,18 +257,40 @@ public sealed class RepositorioUsuariosArchivo(
         try
         {
             var exterior = Json.Leer<ExteriorDto>(bytes);
-            if (exterior.Formato != Formato || exterior.Version != VersionFormato)
+            var anterior = exterior.Formato == FormatoAnterior;
+            if ((exterior.Formato != Formato && !anterior) || exterior.Version != VersionFormato)
             {
                 throw new ArchivoUsuariosInvalidoException("El archivo de usuarios tiene un formato desconocido.");
             }
 
-            var interior = Cripto.Abrir(ClaveOfuscacion, exterior.Contenido)
+            var interior = Cripto.Abrir(anterior ? ClaveOfuscacionAnterior : ClaveOfuscacion, exterior.Contenido)
                 ?? throw new ArchivoUsuariosInvalidoException("El archivo de usuarios está dañado o fue alterado.");
-            return new Crudo(ruta, Convert.ToHexString(SHA256.HashData(bytes)), Json.Leer<ArchivoDto>(interior));
+            var archivo = Json.Leer<ArchivoDto>(interior);
+            var version = Convert.ToHexString(SHA256.HashData(bytes));
+            return new Crudo(ruta, anterior ? Convertir(ruta, version, archivo) : version, archivo);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or NotSupportedException)
         {
             throw new ArchivoUsuariosInvalidoException("El archivo de usuarios está dañado.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Reescribe un usuarios.sec del formato anterior con el formato nuevo. El contenido firmado no cambia (mismas cuentas,
+    /// firmas y claves); solo la envoltura exterior. Si no se puede (otra máquina lo cambió, sin acceso), se sigue usando el
+    /// anterior y se intenta la próxima vez.
+    /// </summary>
+    /// <returns>La versión (huella) del archivo tal como quedó.</returns>
+    private static string Convertir(string ruta, string versionLeida, ArchivoDto archivo)
+    {
+        try
+        {
+            Escribir(ruta, versionLeida, archivo);
+            return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ruta)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ConflictoArchivoUsuariosException or EscrituraFallidaException)
+        {
+            return versionLeida;
         }
     }
 

@@ -326,7 +326,8 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 **Formato de `usuarios.sec`** (`FormatoArchivoUsuarios.cs`):
 
 ```
-ExteriorDto { formato: "IncidentesTrafico.Usuarios", version: 1, contenido: AES-GCM(clave fija) }
+ExteriorDto { formato: "CeMSe.ReportesFlota.Usuarios", version: 1, contenido: AES-GCM(clave fija) }
+  (se lee también el formato anterior "IncidentesTrafico.Usuarios", con su clave, y se reescribe en el nuevo al abrirlo)
   └─ ArchivoDto
        ├─ estructura:   { datos: base64(EstructuraDto), firma: RSA-PSS del Administrador }
        │     EstructuraDto: revision, modificado, modificadoPor, maquinaAutorizada,
@@ -618,3 +619,4 @@ dotnet publish src/CeMSe.ReportesFlota.UI -c Release -o dist/CeMSe.ReportesFlota
 | 2026-11-29 | La pantalla de Salud de equipo resume también unidades en bodega, ociosas y con más de 5 días fuera de base (`SaludEquipoVistaModelo`) |
 | 2026-11-29 | La aplicación se renombra **CeMSe Reportes de Flota**: carpetas, proyectos, namespaces y solución pasan de `IncidentesTrafico.*` a `CeMSe.ReportesFlota.*`; el exe es `CeMSe.ReportesFlota.exe` y el título "CeMSe Reportes de Flota v…". `EstadoLocal.DelUsuario` llama a `MigrarCarpetaAnterior`, que mueve `%LOCALAPPDATA%\IncidentesTrafico` a `%LOCALAPPDATA%\CeMSe.ReportesFlota` (o solo los archivos que falten, sin sobrescribir). El formato y la clave de ofuscación de `usuarios.sec` conservan el texto "IncidentesTrafico" para que los archivos existentes sigan abriendo |
 | 2026-11-29 | Nombre definitivo **CeMSe Reportes de Flota** (`CeMSe.ReportesFlota.*`, exe `CeMSe.ReportesFlota.exe`), en lugar del intermedio CeMSe Control de Flota. `EstadoLocal.NombresCarpetasAnteriores` = `CeMSe.ControlFlota` e `IncidentesTrafico`: `MigrarCarpetaAnterior` mueve las dos a `%LOCALAPPDATA%\CeMSe.ReportesFlota` |
+| 2026-11-29 | `usuarios.sec` pasa al formato `CeMSe.ReportesFlota.Usuarios` con su propia clave de ofuscación. `RepositorioUsuariosArchivo` sigue leyendo `IncidentesTrafico.Usuarios` (`FormatoAnterior`, `ClaveOfuscacionAnterior`) y lo reescribe en el nuevo al abrirlo (`Convertir`, con la misma comprobación de conflictos); el contenido firmado no cambia. Riesgo: un `IncidentesTrafico.exe` ya no abre el archivo convertido, así que hay que actualizar el exe en todas las máquinas a la vez (docs/02) |

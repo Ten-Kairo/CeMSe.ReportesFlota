@@ -211,6 +211,25 @@ public sealed class RepositorioUsuariosArchivoPruebas : IDisposable
     }
 
     [Fact]
+    public void Un_archivo_del_formato_IncidentesTrafico_se_abre_y_se_convierte_al_formato_nuevo()
+    {
+        var ruta = RutaArchivo(_carpeta);
+        var exterior = Json.Leer<ExteriorDto>(File.ReadAllBytes(ruta));
+        var interior = Cripto.Abrir(RepositorioUsuariosArchivo.ClaveOfuscacion, exterior.Contenido)!;
+        var anterior = new ExteriorDto("IncidentesTrafico.Usuarios", 1, Cripto.Sellar(RepositorioUsuariosArchivo.ClaveOfuscacionAnterior, interior));
+        File.WriteAllBytes(ruta, Json.Bytes(anterior)); // como lo dejó IncidentesTrafico.exe
+
+        var archivo = _repositorio.Cargar();
+
+        Assert.Equal("admin", Assert.Single(archivo.Cuentas).Usuario.NombreUsuario);
+        Assert.Equal("CeMSe.ReportesFlota.Usuarios", Json.Leer<ExteriorDto>(File.ReadAllBytes(ruta)).Formato);
+        using var llaves = _repositorio.Verificar(_repositorio.Cargar(), _admin.Id, ContrasenaAdmin);
+        Assert.NotNull(llaves); // mismas cuentas, firmas y contraseñas
+        AplicarComoAdmin(new AutorizarMaquina("admin", "PC-NUEVA")); // y se puede seguir guardando sin conflicto
+        Assert.Contains("PC-NUEVA", _repositorio.Cargar().MaquinasAutorizadas);
+    }
+
+    [Fact]
     public void Guardar_sobre_una_version_vieja_es_un_conflicto()
     {
         var vieja = _repositorio.Cargar();
