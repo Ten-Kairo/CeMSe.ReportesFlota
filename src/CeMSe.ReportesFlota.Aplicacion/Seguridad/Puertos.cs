@@ -61,6 +61,17 @@ public interface IRegistroHora
 public interface IEquipo
 {
     string NombreMaquina { get; }
+
+    /// <summary>Versión del exe que se está usando (MAYOR.MENOR.PARCHE).</summary>
+    string VersionAplicacion => "0.0.0";
+}
+
+/// <summary>La versión más reciente del exe que ha usado la carpeta compartida (archivo junto a usuarios.sec).</summary>
+public interface IRegistroVersiones
+{
+    string? MasReciente();
+
+    void Registrar(string version);
 }
 
 public interface IConfiguracion

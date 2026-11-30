@@ -20,6 +20,7 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 - [Proceso Viajes](docs/03-proceso-viajes.md): reglas de Viajes, procesamiento por turno y quién procesa cada turno.
 - [Proceso Incidencias](docs/04-proceso-incidencias.md): Lertek + Gorila, reglas deducidas del script SQL.
 - [Documentación técnica](docs/05-documentacion-tecnica.md): cómo está construido el código, dónde vive cada regla y cómo extenderlo. Se actualiza con cada cambio de código.
+- [Cambios por versión](CHANGELOG.md): qué trae cada versión del exe.
 - [Proceso Salud de equipo](docs/06-proceso-salud-equipo.md): unión de GPS y cámaras, estados, catálogo de flotillas, unidades dentro y fuera de base, estado de vehículo e ideas para reportes en Power BI.
 
 ## Estado
@@ -60,6 +61,12 @@ dotnet test
 dotnet publish src/CeMSe.ReportesFlota.UI -c Release -o dist/CeMSe.ReportesFlota
 ```
 
-El resultado es un único `dist/CeMSe.ReportesFlota/CeMSe.ReportesFlota.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada. Al publicar también se copia a `Ejecutable/CeMSe.ReportesFlota.exe` en la raíz del repositorio (carpeta fuera de git). Versión actual: **1.2.0** (`Directory.Build.props`).
+Para entregar una versión nueva se usa el script, que corre las pruebas, sube el número, actualiza el [CHANGELOG](CHANGELOG.md), publica el exe y crea la etiqueta `vX.Y.Z` en GitHub (Mayor: obliga a actualizar todas las máquinas; Menor: algo nuevo compatible; Parche: corrección):
+
+```powershell
+.\publicar.ps1 -Incremento Menor -Notas "Cambio 1", "Cambio 2"
+```
+
+El resultado es un único `dist/CeMSe.ReportesFlota/CeMSe.ReportesFlota.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada. Al publicar también se copia a `Ejecutable/CeMSe.ReportesFlota.exe` en la raíz del repositorio (carpeta fuera de git). Versión actual: ver `Directory.Build.props` y el [CHANGELOG](CHANGELOG.md). La Auditoría muestra qué versión usa cada máquina al iniciar sesión, y un exe más antiguo que el que ya usó la carpeta avisa al usuario que lo actualice.
 
 > Hasta la versión 1.2.0 la aplicación se llamaba **IncidentesTrafico** (`IncidentesTrafico.exe`). El exe nuevo conserva el `config.json` y los archivos de la carpeta compartida; convierte `usuarios.sec` al formato nuevo al abrirlo (por eso hay que actualizar el exe en todas las máquinas a la vez) y al arrancar mueve solo `%LOCALAPPDATA%\IncidentesTrafico` (y `CeMSe.ControlFlota`, un nombre intermedio que duró unas horas) a `%LOCALAPPDATA%\CeMSe.ReportesFlota`.

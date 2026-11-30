@@ -229,6 +229,8 @@ internal sealed class EntornoFalso : IEquipo, IReloj, IConfiguracion, ISistemaAr
 {
     public string NombreMaquina { get; set; } = "PC-OPER-03";
 
+    public string VersionAplicacion { get; set; } = "2.0.0";
+
     public DateTime Ahora { get; set; } = new(2026, 11, 22, 10, 0, 0);
 
     public ConfiguracionAplicacion? Configuracion { get; set; } = new(@"C:\SharePoint\usuarios.sec", null);

@@ -4,12 +4,20 @@ using CeMSe.ReportesFlota.Aplicacion.Seguridad;
 
 namespace CeMSe.ReportesFlota.Presentacion.VistaModelos;
 
-/// <summary>Pantalla de inicio dentro de la sesión. Al Administrador le muestra los avisos pendientes.</summary>
+/// <summary>
+/// Pantalla de inicio dentro de la sesión. A todos les avisa si su exe es más antiguo que el que ya usó la carpeta;
+/// al Administrador, además, los avisos pendientes.
+/// </summary>
 public sealed class InicioVistaModelo : ObservableObject
 {
-    public InicioVistaModelo(AvisosAdministrador avisos)
+    public InicioVistaModelo(AvisosAdministrador avisos, AvisoVersion? version = null)
     {
         ArgumentNullException.ThrowIfNull(avisos);
+        if (version?.Obtener() is { } avisoVersion)
+        {
+            Avisos.Add(avisoVersion);
+        }
+
         foreach (var aviso in avisos.Obtener())
         {
             Avisos.Add(aviso);

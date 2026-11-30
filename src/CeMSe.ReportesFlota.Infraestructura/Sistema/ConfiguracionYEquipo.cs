@@ -40,4 +40,7 @@ public sealed class ConfiguracionArchivo(string ruta) : IConfiguracion
 public sealed class EquipoLocal : IEquipo
 {
     public string NombreMaquina => Environment.MachineName;
+
+    public string VersionAplicacion { get; } =
+        (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0)).ToString(3);
 }

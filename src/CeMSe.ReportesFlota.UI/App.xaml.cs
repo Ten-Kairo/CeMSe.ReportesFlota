@@ -164,6 +164,8 @@ public partial class App : Application
         servicios.AddTransient<ExportacionAuditoria>();
         servicios.AddTransient<ConsultaUbicaciones>();
         servicios.AddTransient<AvisosAdministrador>();
+        servicios.AddTransient<AvisoVersion>();
+        servicios.AddSingleton<IRegistroVersiones, RegistroVersionesArchivo>();
         servicios.AddTransient<CambioCarpetaAuditoria>();
 
         // Presentación

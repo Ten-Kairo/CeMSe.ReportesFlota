@@ -507,11 +507,17 @@ Crear el archivo tarda ≈1 s y `usuarios.sec` pesa ≈50 KB con dos usuarios.
 
 | Archivo | Contenido |
 |---|---|
-| `Directory.Build.props` | `Nullable`, `ImplicitUsings`, `LangVersion latest`, `AnalysisLevel latest-recommended`, versión 0.1.0; en Release, `DebugType embedded` |
+| `Directory.Build.props` | `Nullable`, `ImplicitUsings`, `LangVersion latest`, `AnalysisLevel latest-recommended`, `<Version>` (la única fuente del número de versión; la sube `publicar.ps1`); en Release, `DebugType embedded` |
+| `publicar.ps1` | Publica una versión: árbol limpio, pruebas, sube `<Version>` (`-Incremento Mayor/Menor/Parche` o `-Version X.Y.Z`), agrega las notas a `CHANGELOG.md` y una línea al §11, publica el exe, comprueba su versión, hace el commit "Versión X.Y.Z", la etiqueta `vX.Y.Z` y los sube (salvo `-SinSubir`) |
+| `CHANGELOG.md` | Cambios por versión en palabras del solicitante; el script inserta cada versión debajo de la marca `<!-- versiones -->` |
 | `global.json` | SDK 10.0.100 con `rollForward: latestFeature` |
 | `.editorconfig` | UTF-8, 4 espacios, `namespace` de archivo, `I` para interfaces, `_camelCase` para campos privados. En `tests/`, se permiten guiones bajos en los nombres (CA1707) |
 | `Dominio.csproj`, `Aplicacion.csproj` | `TreatWarningsAsErrors`: cualquier aviso del analizador rompe la compilación |
-| `UI.csproj` (Release) | `win-x64`, `SelfContained`, `PublishSingleFile`, `IncludeNativeLibrariesForSelfExtract`, `EnableCompressionInSingleFile` |
+| `UI.csproj` (Release) | `win-x64`, `SelfContained`, `PublishSingleFile`, `IncludeNativeLibrariesForSelfExtract`, `EnableCompressionInSingleFile`; target `CopiarAEjecutable` (copia el exe a `Ejecutable\`) |
+
+**Versionado semántico.** MAYOR: obliga a actualizar todas las máquinas a la vez o cambia el formato de archivos compartidos (por ejemplo, `usuarios.sec`). MENOR: proceso, pantalla, columna o regla nueva compatible. PARCHE: corrección sin cambio de reglas.
+
+**Versión en uso.** `IEquipo.VersionAplicacion` (`EquipoLocal`: versión del exe, MAYOR.MENOR.PARCHE) va en el detalle `Version` de cada `InicioSesion`, así la Auditoría muestra qué versión usa cada máquina. `AvisoVersion` (Aplicacion/Seguridad) la compara con `version-mas-reciente.txt` junto a `usuarios.sec` (`IRegistroVersiones`, `RegistroVersionesArchivo`): si el exe es más nuevo la registra; si es más antiguo, Inicio muestra a cualquier nivel que debe actualizarlo y queda el evento `VersionAnterior` (`Version`, `VersionMasReciente`). Un problema al leer o escribir ese archivo no impide trabajar.
 
 ```powershell
 dotnet test
@@ -622,3 +628,4 @@ dotnet publish src/CeMSe.ReportesFlota.UI -c Release -o dist/CeMSe.ReportesFlota
 | 2026-11-29 | Nombre definitivo **CeMSe Reportes de Flota** (`CeMSe.ReportesFlota.*`, exe `CeMSe.ReportesFlota.exe`), en lugar del intermedio CeMSe Control de Flota. `EstadoLocal.NombresCarpetasAnteriores` = `CeMSe.ControlFlota` e `IncidentesTrafico`: `MigrarCarpetaAnterior` mueve las dos a `%LOCALAPPDATA%\CeMSe.ReportesFlota` |
 | 2026-11-29 | `usuarios.sec` pasa al formato `CeMSe.ReportesFlota.Usuarios` con su propia clave de ofuscación. `RepositorioUsuariosArchivo` sigue leyendo `IncidentesTrafico.Usuarios` (`FormatoAnterior`, `ClaveOfuscacionAnterior`) y lo reescribe en el nuevo al abrirlo (`Convertir`, con la misma comprobación de conflictos); el contenido firmado no cambia. Riesgo: un `IncidentesTrafico.exe` ya no abre el archivo convertido, así que hay que actualizar el exe en todas las máquinas a la vez (docs/02) |
 | 2026-11-29 | El código de migración de nombre (carpetas de `%LOCALAPPDATA%` y formato anterior de `usuarios.sec`) queda marcado como `TEMPORAL` y anotado en §10 para eliminarlo cuando todas las máquinas usen el exe nuevo |
+| 2026-11-29 | Versionado: `publicar.ps1` y `CHANGELOG.md` (§7); versión del exe en el evento `InicioSesion` (`IEquipo.VersionAplicacion`); aviso de exe más antiguo (`AvisoVersion`, `IRegistroVersiones`, `RegistroVersionesArchivo`, `version-mas-reciente.txt`, evento `VersionAnterior`) en Inicio (`InicioVistaModelo`) |

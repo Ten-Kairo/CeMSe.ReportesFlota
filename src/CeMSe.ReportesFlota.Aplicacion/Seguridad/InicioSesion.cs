@@ -170,7 +170,8 @@ public sealed class InicioSesion(
         }
         else
         {
-            _eventos.Registrar(AccionesAuditoria.InicioSesion, usuario, ("Nivel", Permisos.Nombre(cuenta.Usuario.Nivel)));
+            _eventos.Registrar(AccionesAuditoria.InicioSesion, usuario,
+                ("Nivel", Permisos.Nombre(cuenta.Usuario.Nivel)), ("Version", equipo.VersionAplicacion));
         }
 
         if (!maquinaAutorizada && !esAdministrador)

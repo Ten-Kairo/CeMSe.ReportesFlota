@@ -52,6 +52,9 @@ public static class AccionesAuditoria
 
     /// <summary>Al entrar, el reloj de la PC marcaba una hora anterior a la última vista (R-05).</summary>
     public const string RelojAtrasado = "RelojAtrasado";
+
+    /// <summary>Se abrió la carpeta compartida con un exe más antiguo que el que ya la usó.</summary>
+    public const string VersionAnterior = "VersionAnterior";
 }
 
 /// <summary>Arma y registra eventos con la fecha y la máquina actuales.</summary>
