@@ -39,7 +39,10 @@ public class CalendarioTurnosPruebas
         Assert.Equal(EstadoDia.Incompleto, dias[10].Estado);  // día 11
         Assert.Equal(EstadoTurno.Faltante, dias[10].Turnos[1].Estado);
         Assert.Equal(EstadoDia.EnCurso, dias[11].Estado);     // día 12: T1 hecho, T2 y T3 sin terminar
+        Assert.Equal([EstadoTurno.Procesado, EstadoTurno.EnCurso, EstadoTurno.PorOcurrir], dias[11].Turnos.Select(t => t.Estado));
+        Assert.Equal(EstadoTurno.SinRegistro, dias[8].Turnos[0].Estado);
         Assert.Equal(EstadoDia.SinRegistro, dias[20].Estado); // día 21, futuro
+        Assert.All(dias[20].Turnos, t => Assert.Equal(EstadoTurno.PorOcurrir, t.Estado));
         Assert.Equal("oper", dias[9].Turnos[0].Registro!.Usuario);
     }
 

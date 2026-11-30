@@ -218,7 +218,7 @@ Un viaje que cruza el cambio de turno aparece en dos reportes. Como los turnos s
 - El reporte de un solo archivo del domingo da una sola salida y deja anotados los tres turnos en el índice (§8.3), así el calendario los marca como hechos. El cuadre contra la fila `Total` se hace sobre el día completo.
 - El T3 del domingo termina el lunes a las 06:59:59; lo procesa normalmente el turno del lunes a las 07:00.
 - Fuera de la noche del domingo, un Operador no puede procesar el reporte de un solo archivo; un Auditor o un Administrador sí, como cualquier periodo ya terminado.
-- El **Calendario de turnos** (Auditor y Administrador), compacto como el de la barra de tareas de Windows 11, muestra cada día en verde si sus tres turnos se procesaron y en rojo si falta alguno ya terminado. Al elegir un día se ve quién procesó cada turno, cuándo y con qué archivo. Se arma con el índice de turnos procesados; la evidencia formal sigue siendo la auditoría.
+- El **Calendario de turnos** (Auditor y Administrador), compacto como el de la barra de tareas de Windows 11, muestra cada día como un cuadro con tres secciones, una por turno (T1, T2, T3): verde si el turno se procesó, rojo si ya terminó y falta, gris si todavía no ocurre (o está en curso); sin color si es anterior al primer turno procesado. Al elegir un día se ve quién procesó cada turno, cuándo y con qué archivo. Se arma con el índice de turnos procesados; la evidencia formal sigue siendo la auditoría.
 - No hay una sesión paralela de supervisión: para revisar o procesar turnos anteriores, el Operador cierra la sesión (o el programa) y entra el Auditor o el Administrador.
 
 ### 8.6 Relación con los archivos unificados

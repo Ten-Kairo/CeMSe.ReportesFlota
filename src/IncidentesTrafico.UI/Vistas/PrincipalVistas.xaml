@@ -199,23 +199,40 @@
               </ListBox.ItemContainerStyle>
               <ListBox.ItemTemplate>
                 <DataTemplate>
-                  <Border Width="32" Height="32" CornerRadius="16">
-                    <Border.Style>
-                      <Style TargetType="Border">
-                        <Setter Property="Background" Value="Transparent" />
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding Estado}" Value="Completo"><Setter Property="Background" Value="#A5D6A7" /></DataTrigger>
-                          <DataTrigger Binding="{Binding Estado}" Value="Incompleto"><Setter Property="Background" Value="#EF9A9A" /></DataTrigger>
-                          <DataTrigger Binding="{Binding Estado}" Value="EnCurso"><Setter Property="Background" Value="#E0E0E0" /></DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </Border.Style>
+                  <!-- Cuadro del día: número arriba y tres secciones (T1, T2, T3) con el color de cada turno -->
+                  <Grid Width="34" Height="34">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="*" />
+                      <RowDefinition Height="10" />
+                    </Grid.RowDefinitions>
                     <TextBlock Text="{Binding Numero}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
-                  </Border>
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding Turnos}" Margin="1,0,1,1">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Margin="0.5,0" CornerRadius="1">
+                            <Border.Style>
+                              <Style TargetType="Border">
+                                <Setter Property="Background" Value="#F2F2F2" />
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding Estado}" Value="Procesado"><Setter Property="Background" Value="#66BB6A" /></DataTrigger>
+                                  <DataTrigger Binding="{Binding Estado}" Value="Faltante"><Setter Property="Background" Value="#E57373" /></DataTrigger>
+                                  <DataTrigger Binding="{Binding Estado}" Value="EnCurso"><Setter Property="Background" Value="#BDBDBD" /></DataTrigger>
+                                  <DataTrigger Binding="{Binding Estado}" Value="PorOcurrir"><Setter Property="Background" Value="#BDBDBD" /></DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Border.Style>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
-            <TextBlock Text="Verde: 3 turnos procesados · Rojo: falta alguno · Gris: hoy"
+            <TextBlock Text="Cada día: T1 · T2 · T3. Verde: procesado · Rojo: falta · Gris: todavía no ocurre"
                        FontSize="11" Foreground="#666" TextWrapping="Wrap" Margin="0,6,0,0" />
           </StackPanel>
         </Border>

@@ -16,8 +16,11 @@ public enum EstadoTurno
     /// <summary>Todavía no termina.</summary>
     EnCurso,
 
-    /// <summary>Antes del primer turno procesado de ese proceso (no se exige) o que todavía no empieza.</summary>
+    /// <summary>Antes del primer turno procesado de ese proceso (no se exige).</summary>
     SinRegistro,
+
+    /// <summary>Todavía no empieza.</summary>
+    PorOcurrir,
 }
 
 public enum EstadoDia
@@ -93,7 +96,7 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
             return new TurnoDelDia(turno, EstadoTurno.Procesado, registro);
         }
 
-        var estado = ahora < turno.Inicio ? EstadoTurno.SinRegistro // todavía no empieza
+        var estado = ahora < turno.Inicio ? EstadoTurno.PorOcurrir
             : ahora < turno.FinExclusivo ? EstadoTurno.EnCurso
             : primero is null || turno.Inicio < primero ? EstadoTurno.SinRegistro
             : EstadoTurno.Faltante;

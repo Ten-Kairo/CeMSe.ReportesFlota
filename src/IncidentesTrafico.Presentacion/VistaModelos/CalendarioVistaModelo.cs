@@ -15,6 +15,9 @@ public sealed record CeldaCalendario(DiaCalendario? Dia)
 
     public EstadoDia? Estado => Dia?.Estado;
 
+    /// <summary>Las tres secciones del cuadro (T1, T2, T3), cada una con el color de su estado.</summary>
+    public IReadOnlyList<TurnoDelDia> Turnos => Dia?.Turnos ?? [];
+
     /// <summary>"T1 ✓  T2 ✗  T3 ✓": ✓ procesado, ✗ faltante, … en curso, – sin registro.</summary>
     public string Marcas => Dia is null ? string.Empty : string.Join("  ", Dia.Turnos.Select(t => $"T{t.Turno.Numero} {Marca(t.Estado)}"));
 
@@ -22,7 +25,7 @@ public sealed record CeldaCalendario(DiaCalendario? Dia)
     {
         EstadoTurno.Procesado => "✓",
         EstadoTurno.Faltante => "✗",
-        EstadoTurno.EnCurso => "…",
+        EstadoTurno.EnCurso or EstadoTurno.PorOcurrir => "…",
         _ => "–",
     };
 }
@@ -138,6 +141,7 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
     {
         EstadoTurno.Faltante => "no se procesó (lo procesa un Auditor o Administrador)",
         EstadoTurno.EnCurso => "todavía no termina",
+        EstadoTurno.PorOcurrir => "todavía no empieza",
         _ => "sin registro (antes de empezar a usar la aplicación)",
     };
 }
