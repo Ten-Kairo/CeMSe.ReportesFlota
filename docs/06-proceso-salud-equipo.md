@@ -61,12 +61,44 @@ Tercer reporte del mismo proceso: "Utilizacion de flotilla" de 8 semanas (`… B
 | Ubicación de la unidad | ✔ (2026-11-29) Columna nueva a partir de `Ubicación` del GPS: geocerca que empieza con "MByL" → **En bodega**; ubicación que empieza con la palabra **"TALLER" en mayúsculas** (por ejemplo `TALLER LOS CABOS`, unidad 3382 CAB) → **En taller**; ubicación que empieza con **"Corralon"** (con o sin acento, en mayúsculas o minúsculas) → **En corralón**; cualquier otra (dirección, ruta o geocerca de cliente) → **En ruta** (2026-11-29); `-----` o vacía → **Sin ubicación**; unidad sin GPS → **Sin GPS**. Se mira solo el **inicio** del texto: la 3508 OBR está en una calle llamada "Talleres" y queda **En ruta**. Otra columna muestra el nombre de la geocerca solo si es bodega, taller o corralón. Las direcciones y las geocercas de clientes (que traen nombres de personas) **no** se copian a la salida |
 | Días dentro de base | ✔ (2026-11-29) Solo para unidades **En bodega**: hora del proceso − **entrada a bodega más reciente** del reporte "Unidades sin movimiento" (aunque esa estancia ya se haya cerrado), formato `n d, n h, n m`, columna "Dias dentro de base". Si la unidad no tiene ninguna entrada en el reporte de bodega: "Sin entrada en el reporte de bodega" (130 de 219 en la muestra) |
 | Unidades sin GPS ni cámara | Se desprecian |
-| Hoja "Unidades fuera de base" | No se analiza por ahora (2026-11-29) |
+| Hoja "Unidades fuera de base" | ✔ (2026-11-29) Se usa para saber **cuánto tiempo lleva fuera de base** una unidad (viaje largo, o detenida en un taller por falla mecánica o en un corralón por un siniestro). Columnas `Numero vehiculo`, `Salida de base`. Para toda unidad con GPS que **no** esté En bodega: hora del proceso − **salida de base más reciente**, columna "Días fuera de base". Si no tiene salida en el reporte (que cubre 8 semanas): **"Más de 8 semanas fuera de base"** |
 | "Revisar equipo GPS" | ✔ Depende **solo del GPS**: el reporte de bodega sale de los datos del GPS y las cámaras suelen apagarse con el motor |
 | Procesamiento | ✔ Los tres reportes se descargan y procesan **juntos, siempre**; la hora del proceso debe ser cercana a la del reporte de bodega |
-| Columna y reglas de "Estado de vehiculo" | **Pendiente** |
+| Columna y reglas de "Estado de vehículo" | ✔ (2026-11-29) Ver §6c |
+| Bajas de unidades | **Fuera de alcance**: no hay lista de unidades en baja y los reportes no lo indican. Ver idea I-05 en §6d |
 | Flotillas | ✔ Ver §8 (2026-11-29) |
 | Última posición en geocerca "MByL …" como confirmación | Propuesta, sin decidir. Requiere leer la columna "Ubicación" del GPS (solo para saber si es una bodega; nunca se copia a la salida) |
+
+## 6c. Estado de vehículo (2026-11-29)
+
+Una columna que resume la ubicación, el tiempo dentro o fuera de base y el GPS. Se evalúa en este orden:
+
+| Estado de vehículo | Cuándo |
+|---|---|
+| Detenida en taller | Ubicación **En taller**; la columna "Bodega, taller o corralón" señala el taller de su última ubicación |
+| Detenida en corralón | Ubicación **En corralón**; la misma columna señala el corralón |
+| Revisar equipo GPS | El GPS está **Sin funcionar** o **No instalado** (regla de §6b, depende solo del GPS) |
+| En bodega, ociosa | En bodega **más de 3 días** |
+| En bodega | En bodega 3 días o menos, o sin entrada en el reporte de bodega |
+| En viaje largo | En ruta y fuera de base **más de 2 días** (incluye "Más de 8 semanas fuera de base") |
+| En ruta | En ruta 2 días o menos |
+| Sin ubicación | El GPS reporta sin ubicación |
+| Sin GPS | La unidad solo tiene cámara |
+
+"Posible baja" **no** se considera (ver §6b).
+
+## 6d. Ideas para reportes futuros (2026-11-29, sin implementar)
+
+Los resúmenes por flotilla y región se harán en **Power BI** a partir del archivo de salida; la integración con Power BI está fuera de alcance por ahora. Ideas que el archivo de salida ya permite o que se podrían agregar:
+
+| ID | Idea |
+|---|---|
+| I-01 | Por flotilla, dirección, región y plaza: cuántas unidades hay en bodega, en ruta, en taller y en corralón, y cuántas en cada estado de vehículo |
+| I-02 | Promedio y máximo de días fuera de base y dentro de base por flotilla; las 10 unidades que más tiempo llevan detenidas (taller, corralón, ociosas) |
+| I-03 | **Contradicciones entre reportes**, como columna "Revisar" sin cambiar los estados: GPS "En bodega" con una salida de base más reciente que su última entrada; cámara que reporta y GPS que no (falla del GPS, no de la unidad) |
+| I-04 | Mismo formato para todos los tiempos (`n días, n horas, n minutos`) y una columna con los **días como número** para filtrar y ordenar en Excel y Power BI |
+| I-05 | **Inventario de unidades** mantenido en la aplicación igual que el catálogo de flotillas (pantalla, reemplazo desde Excel, auditoría), donde se indique qué unidades están en baja o en proceso de baja; con él se podrían excluir o marcar en el reporte |
+| I-06 | Histórico: guardar cada salida con su hora para ver en Power BI la evolución de unidades ociosas, detenidas y equipos sin funcionar |
 
 ## 8. Catálogo de flotillas (2026-11-29)
 

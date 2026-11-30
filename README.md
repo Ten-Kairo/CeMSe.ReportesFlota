@@ -20,7 +20,7 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 - [Proceso Viajes](docs/03-proceso-viajes.md): reglas de Viajes, procesamiento por turno y quién procesa cada turno.
 - [Proceso Incidencias](docs/04-proceso-incidencias.md): Lertek + Gorila, reglas deducidas del script SQL.
 - [Documentación técnica](docs/05-documentacion-tecnica.md): cómo está construido el código, dónde vive cada regla y cómo extenderlo. Se actualiza con cada cambio de código.
-- [Proceso Salud de equipo](docs/06-proceso-salud-equipo.md): unión de GPS y cámaras, estados, catálogo de flotillas y unidades sin movimiento.
+- [Proceso Salud de equipo](docs/06-proceso-salud-equipo.md): unión de GPS y cámaras, estados, catálogo de flotillas, unidades dentro y fuera de base, estado de vehículo e ideas para reportes en Power BI.
 
 ## Estado
 
