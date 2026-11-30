@@ -1,0 +1,463 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:CeMSe.ReportesFlota.Presentacion.VistaModelos;assembly=CeMSe.ReportesFlota.Presentacion"
+                    xmlns:r="clr-namespace:CeMSe.ReportesFlota.UI.Recursos">
+
+  <!-- Pantalla principal: menú según el nivel -->
+  <DataTemplate DataType="{x:Type vm:PrincipalVistaModelo}">
+    <DockPanel>
+      <Border DockPanel.Dock="Left" Width="200" BorderBrush="#DDD" BorderThickness="0,0,1,0" Padding="0,0,12,0">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock Text="{Binding Usuario}" TextWrapping="Wrap" Foreground="#555" Margin="0,0,0,8" />
+            <Button Content="Cerrar sesión" Command="{Binding CerrarSesionCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+          <ListBox ItemsSource="{Binding Modulos}" SelectedItem="{Binding ModuloSeleccionado}"
+                   DisplayMemberPath="Titulo" BorderThickness="0" FontSize="14" />
+        </DockPanel>
+      </Border>
+      <ContentControl Content="{Binding Contenido}" Margin="20,0,0,0" />
+    </DockPanel>
+  </DataTemplate>
+
+  <!-- Inicio -->
+  <DataTemplate DataType="{x:Type vm:InicioVistaModelo}">
+    <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+      <TextBlock Text="CeMSe Reportes de Flota" Style="{StaticResource Titulo}" />
+      <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Explicacion}" FontSize="14" />
+      <Border BorderBrush="#E0A800" Background="#FFF8E1" BorderThickness="1" Padding="12" Margin="0,8,0,0"
+              Visibility="{Binding HayAvisos, Converter={StaticResource VisibleSi}}">
+        <StackPanel>
+          <TextBlock Text="Avisos para el Administrador" FontWeight="SemiBold" Margin="0,0,0,4" />
+          <ItemsControl ItemsSource="{Binding Avisos}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" Margin="0,2" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- Partes comunes de las pantallas de proceso: carpeta de salida, ejecución y resultado -->
+  <DataTemplate x:Key="SalidaYResultadoProceso">
+    <StackPanel>
+      <TextBlock Text="Carpeta de salida (local, de red o de SharePoint sincronizada)" Style="{StaticResource Etiqueta}" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirCarpetaSalidaCommand}" Margin="8,0,0,0" />
+        <TextBox Text="{Binding CarpetaSalida}" IsReadOnly="True" />
+      </DockPanel>
+      <CheckBox Content="Reemplazar la salida si ya existe para ese turno" IsChecked="{Binding ReemplazarExistente}" Margin="0,12,0,0" />
+
+      <StackPanel Style="{StaticResource Botones}">
+        <Button Content="Procesar turno" Command="{Binding ProcesarCommand}" IsDefault="True" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                  Visibility="{Binding Procesando, Converter={StaticResource VisibleSi}}">
+        <ProgressBar IsIndeterminate="True" Width="160" Height="12" />
+        <TextBlock Text="Procesando… puede tardar unos segundos con archivos grandes." Margin="8,0,0,0" />
+      </StackPanel>
+
+      <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                 Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+      <StackPanel Visibility="{Binding HayResultado, Converter={StaticResource VisibleSi}}" Margin="0,12,0,0">
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
+        <TextBox Text="{Binding Resultado, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Margin="0,4,0,0" />
+        <ItemsControl ItemsSource="{Binding Avisos}" Margin="0,8,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" Foreground="#8A5A00" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- Proceso de Viajes -->
+  <DataTemplate DataType="{x:Type vm:ProcesoViajesVistaModelo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="{Binding Titulo}" Style="{StaticResource Titulo}" />
+        <TextBlock Text="{Binding Explicacion}" Style="{StaticResource Explicacion}" />
+        <TextBlock Text="Reporte de Viajes" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirReporteCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaReporte}" IsReadOnly="True" />
+        </DockPanel>
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SalidaYResultadoProceso}" IsTabStop="False" />
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- Proceso de Incidencias -->
+  <DataTemplate DataType="{x:Type vm:ProcesoIncidenciasVistaModelo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="{Binding Titulo}" Style="{StaticResource Titulo}" />
+        <TextBlock Text="{Binding Explicacion}" Style="{StaticResource Explicacion}" />
+        <TextBlock Text="Reporte de Lertek" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirLertekCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaLertek}" IsReadOnly="True" />
+        </DockPanel>
+        <TextBlock Text="Lista de alarmas de Gorila" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirGorilaCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaGorila}" IsReadOnly="True" />
+        </DockPanel>
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SalidaYResultadoProceso}" IsTabStop="False" />
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- Salud de equipo: GPS + cámaras, en cualquier momento -->
+  <DataTemplate DataType="{x:Type vm:SaludEquipoVistaModelo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+        <TextBlock Text="Salud de equipo" Style="{StaticResource Titulo}" />
+        <TextBlock Style="{StaticResource Explicacion}"
+                   Text="Une el último reporte de los GPS y de las cámaras, y calcula cuánto lleva cada equipo sin reportar respecto de la hora del proceso. Se puede ejecutar en cualquier momento." />
+        <TextBlock Text="Reporte de GPS (Nacional … Ultima Posicion)" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirGpsCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaGps}" IsReadOnly="True" />
+        </DockPanel>
+        <TextBlock Text="Reporte de cámaras (La última información en línea)" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirCamarasCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaCamaras}" IsReadOnly="True" />
+        </DockPanel>
+        <TextBlock Text="Reporte de utilización de flotilla (Bodegas MByL, unidades sin movimiento / fuera de base)" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirBodegaCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaBodega}" IsReadOnly="True" />
+        </DockPanel>
+        <TextBlock Text="Carpeta de salida (local, de red o de SharePoint sincronizada)" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirCarpetaSalidaCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding CarpetaSalida}" IsReadOnly="True" />
+        </DockPanel>
+        <CheckBox Content="Reemplazar la salida si ya existe (mismo minuto)" IsChecked="{Binding ReemplazarExistente}" Margin="0,12,0,0" />
+        <StackPanel Style="{StaticResource Botones}">
+          <Button Content="Generar reporte" Command="{Binding ProcesarCommand}" IsDefault="True" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding Procesando, Converter={StaticResource VisibleSi}}">
+          <ProgressBar IsIndeterminate="True" Width="160" Height="12" />
+          <TextBlock Text="Procesando…" Margin="8,0,0,0" />
+        </StackPanel>
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <StackPanel Visibility="{Binding HayResultado, Converter={StaticResource VisibleSi}}" Margin="0,12,0,0">
+          <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
+          <TextBox Text="{Binding Resultado, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Margin="0,4,0,0" />
+          <ItemsControl ItemsSource="{Binding Avisos}" Margin="0,8,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" Foreground="#8A5A00" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- Calendario de turnos (Auditor y Administrador): compacto, del tamaño del calendario de la barra de tareas de Windows 11 -->
+  <DataTemplate DataType="{x:Type vm:CalendarioVistaModelo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel HorizontalAlignment="Left">
+        <TextBlock Text="Calendario de turnos" Style="{StaticResource Titulo}" />
+        <Border Width="300" BorderBrush="#DDD" BorderThickness="1" CornerRadius="8" Padding="10">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,6">
+              <Button DockPanel.Dock="Right" Content="&#xE70D;" FontFamily="Segoe MDL2 Assets" Command="{Binding MesSiguienteCommand}"
+                      MinWidth="0" Width="28" Height="28" Padding="0" Background="Transparent" BorderThickness="0" ToolTip="Mes siguiente" />
+              <Button DockPanel.Dock="Right" Content="&#xE70E;" FontFamily="Segoe MDL2 Assets" Command="{Binding MesAnteriorCommand}"
+                      MinWidth="0" Width="28" Height="28" Padding="0" Background="Transparent" BorderThickness="0" ToolTip="Mes anterior" />
+              <TextBlock Text="{Binding TituloMes}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <ComboBox ItemsSource="{Binding Procesos}" SelectedItem="{Binding ProcesoSeleccionado}" Margin="0,0,0,6" />
+            <ItemsControl ItemsSource="{Binding DiasSemana}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontSize="11" Foreground="#666" Margin="0,0,0,2" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ListBox ItemsSource="{Binding Celdas}" SelectedItem="{Binding CeldaSeleccionada}" BorderThickness="0"
+                     Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                  <Setter Property="Padding" Value="1" />
+                  <Setter Property="HorizontalContentAlignment" Value="Center" />
+                  <Setter Property="ToolTip" Value="{Binding Marcas}" />
+                </Style>
+              </ListBox.ItemContainerStyle>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <!-- Cuadro del día: número arriba y tres secciones (T1, T2, T3) con el color de cada turno -->
+                  <Grid Width="34" Height="34">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="*" />
+                      <RowDefinition Height="10" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{Binding Numero}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding Turnos}" Margin="1,0,1,1">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Margin="0.5,0" CornerRadius="1">
+                            <Border.Style>
+                              <Style TargetType="Border">
+                                <Setter Property="Background" Value="#F2F2F2" />
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding Estado}" Value="Procesado"><Setter Property="Background" Value="#66BB6A" /></DataTrigger>
+                                  <DataTrigger Binding="{Binding Estado}" Value="Faltante"><Setter Property="Background" Value="#E57373" /></DataTrigger>
+                                  <DataTrigger Binding="{Binding Estado}" Value="EnCurso"><Setter Property="Background" Value="#BDBDBD" /></DataTrigger>
+                                  <DataTrigger Binding="{Binding Estado}" Value="PorOcurrir"><Setter Property="Background" Value="#BDBDBD" /></DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Border.Style>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="Cada día: T1 · T2 · T3. Verde: procesado · Rojo: falta · Gris: todavía no ocurre"
+                       FontSize="11" Foreground="#666" TextWrapping="Wrap" Margin="0,6,0,0" />
+          </StackPanel>
+        </Border>
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <TextBlock Text="{Binding Resumen}" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Margin="0,10,0,0" />
+        <ItemsControl ItemsSource="{Binding Detalle}" MaxWidth="520" HorizontalAlignment="Left" Margin="0,8,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- Flotillas (Auditor y Administrador) -->
+  <DataTemplate DataType="{x:Type vm:FlotillasVistaModelo}">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Flotillas" Style="{StaticResource Titulo}" />
+      <TextBlock DockPanel.Dock="Top" Text="{Binding Resumen}" Style="{StaticResource Explicacion}" />
+      <StackPanel DockPanel.Dock="Bottom">
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
+        <StackPanel Style="{StaticResource Botones}">
+          <Button Content="Recargar" Command="{Binding RecargarCommand}" />
+          <Button Content="Reemplazar desde Excel…" Command="{Binding ReemplazarCommand}" Margin="8,0,0,0"
+                  Visibility="{Binding PuedeReemplazar, Converter={StaticResource VisibleSi}}" />
+        </StackPanel>
+      </StackPanel>
+      <DataGrid ItemsSource="{Binding Flotillas}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                GridLinesVisibility="Horizontal" MaxWidth="820" HorizontalAlignment="Left">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Clave" Binding="{Binding Clave}" Width="90" />
+          <DataGridTextColumn Header="Flotilla" Binding="{Binding Nombre}" Width="*" />
+          <DataGridTextColumn Header="Dirección" Binding="{Binding Direccion}" Width="110" />
+          <DataGridTextColumn Header="Región" Binding="{Binding Region}" Width="110" />
+          <DataGridTextColumn Header="Plaza" Binding="{Binding Plaza}" Width="140" />
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+  </DataTemplate>
+
+  <!-- Archivos del programa (solo Administrador) -->
+  <DataTemplate DataType="{x:Type vm:ArchivosProgramaVistaModelo}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+        <TextBlock Text="Archivos del programa" Style="{StaticResource Titulo}" />
+        <TextBlock Style="{StaticResource Explicacion}"
+                   Text="Carpetas donde la aplicación guarda sus archivos. No modifiques ni borres nada a mano: usuarios.sec y la auditoría están firmados y encadenados, y cualquier cambio se detecta como alteración." />
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <ItemsControl ItemsSource="{Binding Ubicaciones}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border BorderBrush="#DDD" BorderThickness="0,0,0,1" Padding="0,8">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Abrir carpeta" Command="{Binding AbrirCommand}"
+                          VerticalAlignment="Center" Margin="12,0,0,0" />
+                  <StackPanel>
+                    <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Contenido}" TextWrapping="Wrap" Foreground="#555" />
+                    <TextBox Text="{Binding Ruta, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                             FontFamily="Consolas" Background="Transparent" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Estado}" Foreground="#B00020" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
+        <StackPanel Style="{StaticResource Botones}">
+          <Button Content="Actualizar" Command="{Binding RecargarCommand}" />
+          <Button Content="Cambiar carpeta de auditoría…" Command="{Binding CambiarCarpetaAuditoriaCommand}" Margin="8,0,0,0" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DataTemplate>
+
+  <!-- Auditoría: solo lectura -->
+  <DataTemplate DataType="{x:Type vm:AuditoriaVistaModelo}">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Auditoría" Style="{StaticResource Titulo}" />
+      <StackPanel DockPanel.Dock="Top">
+        <TextBlock Text="{Binding Resumen}" TextWrapping="Wrap" Margin="0,0,0,8">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding HayProblemas}" Value="True">
+                  <Setter Property="Foreground" Value="#B00020" />
+                  <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
+        <DockPanel Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Content="Exportar a Excel…" Command="{Binding ExportarCommand}" Margin="8,0,0,0" />
+          <Button DockPanel.Dock="Right" Content="Recargar" Command="{Binding RecargarCommand}" Margin="8,0,0,0" />
+          <CheckBox DockPanel.Dock="Right" Content="Solo con problemas" IsChecked="{Binding SoloConProblemas}"
+                    VerticalAlignment="Center" Margin="12,0,0,0" />
+          <TextBlock DockPanel.Dock="Left" Text="Buscar:" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <TextBox Text="{Binding Filtro, UpdateSourceTrigger=PropertyChanged}" />
+        </DockPanel>
+      </StackPanel>
+      <DataGrid ItemsSource="{Binding Filas}" IsReadOnly="True" AutoGenerateColumns="False" SelectionMode="Single"
+                HeadersVisibility="Column" GridLinesVisibility="Horizontal">
+        <DataGrid.RowStyle>
+          <Style TargetType="DataGridRow">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Integro}" Value="False">
+                <Setter Property="Background" Value="#FDECEA" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </DataGrid.RowStyle>
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="#" Binding="{Binding Secuencia}" />
+          <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha}" />
+          <DataGridTextColumn Header="Acción" Binding="{Binding Accion}" />
+          <DataGridTextColumn Header="Usuario" Binding="{Binding Usuario}" />
+          <DataGridTextColumn Header="Máquina" Binding="{Binding Maquina}" />
+          <DataGridTextColumn Header="Integridad" Binding="{Binding Integridad}" />
+          <DataGridTextColumn Header="Detalle" Binding="{Binding Detalle}" Width="*">
+            <DataGridTextColumn.ElementStyle>
+              <Style TargetType="TextBlock">
+                <Setter Property="TextWrapping" Value="Wrap" />
+              </Style>
+            </DataGridTextColumn.ElementStyle>
+          </DataGridTextColumn>
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+  </DataTemplate>
+
+  <!-- Usuarios: el Auditor solo ve la lista; el Administrador tiene los paneles de acciones -->
+  <DataTemplate DataType="{x:Type vm:UsuariosVistaModelo}">
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Usuarios" Style="{StaticResource Titulo}" />
+      <StackPanel DockPanel.Dock="Bottom">
+        <GroupBox Header="Máquinas autorizadas (misma carpeta compartida)" Padding="8" Margin="0,8,0,0" HorizontalAlignment="Left" MinWidth="360">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Quitar" Command="{Binding QuitarMaquinaCommand}" VerticalAlignment="Top" Margin="8,0,0,0"
+                    Visibility="{Binding PuedeAdministrar, Converter={StaticResource VisibleSi}}" />
+            <ListBox ItemsSource="{Binding Maquinas}" SelectedItem="{Binding MaquinaSeleccionada}" MaxHeight="110" />
+          </DockPanel>
+        </GroupBox>
+        <TextBlock Text="Para agregar una máquina, un Administrador inicia sesión en ella y la autoriza." Foreground="#666" Margin="0,4,0,0" />
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
+      </StackPanel>
+
+      <ScrollViewer DockPanel.Dock="Right" Width="300" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto"
+                    Visibility="{Binding PuedeAdministrar, Converter={StaticResource VisibleSi}}">
+        <StackPanel>
+          <GroupBox Header="Nuevo usuario" Padding="8">
+            <StackPanel>
+              <TextBlock Text="Usuario" Style="{StaticResource Etiqueta}" />
+              <TextBox Text="{Binding NuevoNombreUsuario, UpdateSourceTrigger=PropertyChanged}" />
+              <TextBlock Text="Nombre completo" Style="{StaticResource Etiqueta}" />
+              <TextBox Text="{Binding NuevoNombreCompleto, UpdateSourceTrigger=PropertyChanged}" />
+              <TextBlock Text="Nivel" Style="{StaticResource Etiqueta}" />
+              <ComboBox ItemsSource="{Binding Niveles}" SelectedItem="{Binding NuevoNivel}" />
+              <TextBlock Text="Contraseña temporal" Style="{StaticResource Etiqueta}" />
+              <PasswordBox r:AyudaContrasena.Contrasena="{Binding NuevaContrasena}" />
+              <TextBlock Text="Confirmación" Style="{StaticResource Etiqueta}" />
+              <PasswordBox r:AyudaContrasena.Contrasena="{Binding NuevaConfirmacion}" />
+              <Button Content="Crear" Command="{Binding CrearCommand}" Margin="0,12,0,0" HorizontalAlignment="Left" />
+            </StackPanel>
+          </GroupBox>
+
+          <GroupBox Header="Usuario seleccionado" Padding="8" Margin="0,12,0,0">
+            <StackPanel>
+              <TextBlock Text="{Binding TextoSeleccion}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,4" />
+              <TextBlock Text="Nuevo nivel" Style="{StaticResource Etiqueta}" />
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Cambiar" Command="{Binding CambiarNivelCommand}" Margin="8,0,0,0" MinWidth="0" />
+                <ComboBox ItemsSource="{Binding Niveles}" SelectedItem="{Binding NivelParaSeleccionado}" />
+              </DockPanel>
+              <TextBlock Text="Contraseña temporal" Style="{StaticResource Etiqueta}" />
+              <PasswordBox r:AyudaContrasena.Contrasena="{Binding ContrasenaTemporal}" />
+              <TextBlock Text="Confirmación" Style="{StaticResource Etiqueta}" />
+              <PasswordBox r:AyudaContrasena.Contrasena="{Binding ConfirmacionTemporal}" />
+              <Button Content="Restablecer contraseña" Command="{Binding RestablecerContrasenaCommand}"
+                      Margin="0,8,0,0" HorizontalAlignment="Left" />
+              <Button Content="{Binding TextoBotonEstado}" Command="{Binding CambiarEstadoCommand}"
+                      Margin="0,12,0,0" HorizontalAlignment="Left" />
+            </StackPanel>
+          </GroupBox>
+        </StackPanel>
+      </ScrollViewer>
+
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+          <Button DockPanel.Dock="Right" Content="Recargar" Command="{Binding RecargarCommand}" Margin="8,0,0,0" />
+          <CheckBox DockPanel.Dock="Right" Content="Mostrar inactivos" IsChecked="{Binding MostrarInactivos}"
+                    VerticalAlignment="Center" Margin="12,0,0,0" />
+          <TextBlock DockPanel.Dock="Left" Text="Buscar:" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <TextBox Text="{Binding Filtro, UpdateSourceTrigger=PropertyChanged}" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Resumen}" Foreground="#555" Margin="0,0,0,8" />
+        <DataGrid ItemsSource="{Binding Filas}" SelectedItem="{Binding Seleccionado}" IsReadOnly="True"
+                  AutoGenerateColumns="False" SelectionMode="Single" HeadersVisibility="Column" GridLinesVisibility="Horizontal">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Usuario" Binding="{Binding NombreUsuario}" />
+            <DataGridTextColumn Header="Nombre completo" Binding="{Binding NombreCompleto}" Width="*" />
+            <DataGridTextColumn Header="Nivel" Binding="{Binding NivelTexto}" />
+            <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" />
+            <DataGridTextColumn Header="Creado por" Binding="{Binding CreadoPor}" />
+            <DataGridTextColumn Header="Creado" Binding="{Binding Creado}" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </DockPanel>
+    </DockPanel>
+  </DataTemplate>
+</ResourceDictionary>

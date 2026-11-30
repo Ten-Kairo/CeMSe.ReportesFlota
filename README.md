@@ -1,4 +1,4 @@
-# CeMSe Control de Flota
+# CeMSe Reportes de Flota
 
 Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y unir los reportes de Excel de tráfico (Viajes e Incidencias por turno) y revisar la salud de los equipos GPS y cámaras y la ubicación de cada unidad de la flota. Lleva una auditoría cifrada de quién hizo qué y cuándo. Se distribuye como un `.exe` portable, sin instalación.
 
@@ -40,11 +40,11 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 
 ```
 src/
-  CeMSe.ControlFlota.Dominio/          Reglas de negocio (turnos, conversiones, Viajes, Incidencias, Salud de equipo, flotillas, niveles). C# puro.
-  CeMSe.ControlFlota.Aplicacion/       Casos de uso (procesos, calendario, flotillas, usuarios, auditoría); interfaces (puertos).
-  CeMSe.ControlFlota.Infraestructura/  Excel (ClosedXML), archivo de usuarios cifrado y firmado, auditoría, catálogos, config.json.
-  CeMSe.ControlFlota.Presentacion/     VistaModelos (CommunityToolkit.Mvvm), sin referencia a WPF.
-  CeMSe.ControlFlota.UI/               WPF: vistas y arranque. Genera CeMSe.ControlFlota.exe.
+  CeMSe.ReportesFlota.Dominio/          Reglas de negocio (turnos, conversiones, Viajes, Incidencias, Salud de equipo, flotillas, niveles). C# puro.
+  CeMSe.ReportesFlota.Aplicacion/       Casos de uso (procesos, calendario, flotillas, usuarios, auditoría); interfaces (puertos).
+  CeMSe.ReportesFlota.Infraestructura/  Excel (ClosedXML), archivo de usuarios cifrado y firmado, auditoría, catálogos, config.json.
+  CeMSe.ReportesFlota.Presentacion/     VistaModelos (CommunityToolkit.Mvvm), sin referencia a WPF.
+  CeMSe.ReportesFlota.UI/               WPF: vistas y arranque. Genera CeMSe.ReportesFlota.exe.
 tests/                                Pruebas xUnit por proyecto.
 ```
 
@@ -57,9 +57,9 @@ dotnet test
 ```
 
 ```powershell
-dotnet publish src/CeMSe.ControlFlota.UI -c Release -o dist/CeMSe.ControlFlota
+dotnet publish src/CeMSe.ReportesFlota.UI -c Release -o dist/CeMSe.ReportesFlota
 ```
 
-El resultado es un único `dist/CeMSe.ControlFlota/CeMSe.ControlFlota.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada. Al publicar también se copia a `Ejecutable/CeMSe.ControlFlota.exe` en la raíz del repositorio (carpeta fuera de git). Versión actual: **1.2.0** (`Directory.Build.props`).
+El resultado es un único `dist/CeMSe.ReportesFlota/CeMSe.ReportesFlota.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada. Al publicar también se copia a `Ejecutable/CeMSe.ReportesFlota.exe` en la raíz del repositorio (carpeta fuera de git). Versión actual: **1.2.0** (`Directory.Build.props`).
 
-> Hasta la versión 1.2.0 la aplicación se llamaba **IncidentesTrafico** (`IncidentesTrafico.exe`). El exe nuevo conserva el `config.json` y los archivos de la carpeta compartida, y al arrancar mueve solo `%LOCALAPPDATA%\IncidentesTrafico` a `%LOCALAPPDATA%\CeMSe.ControlFlota`.
+> Hasta la versión 1.2.0 la aplicación se llamaba **IncidentesTrafico** (`IncidentesTrafico.exe`). El exe nuevo conserva el `config.json` y los archivos de la carpeta compartida, y al arrancar mueve solo `%LOCALAPPDATA%\IncidentesTrafico` (y `CeMSe.ControlFlota`, un nombre intermedio que duró unas horas) a `%LOCALAPPDATA%\CeMSe.ReportesFlota`.

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CeMSe.ReportesFlota.Aplicacion.Pruebas" />
+    <InternalsVisibleTo Include="CeMSe.ReportesFlota.Presentacion.Pruebas" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CeMSe.ReportesFlota.Dominio\CeMSe.ReportesFlota.Dominio.csproj" />
+  </ItemGroup>
+
+</Project>

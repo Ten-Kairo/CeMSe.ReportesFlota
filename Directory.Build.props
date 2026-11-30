@@ -5,8 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
-    <Company>CeMSe.ControlFlota</Company>
-    <Product>CeMSe.ControlFlota</Product>
+    <Company>CeMSe.ReportesFlota</Company>
+    <Product>CeMSe.ReportesFlota</Product>
     <Version>1.2.0</Version>
     <NeutralLanguage>es-MX</NeutralLanguage>
   </PropertyGroup>

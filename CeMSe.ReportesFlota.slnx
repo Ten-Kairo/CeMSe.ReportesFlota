@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CeMSe.ReportesFlota.Aplicacion/CeMSe.ReportesFlota.Aplicacion.csproj" />
+    <Project Path="src/CeMSe.ReportesFlota.Dominio/CeMSe.ReportesFlota.Dominio.csproj" />
+    <Project Path="src/CeMSe.ReportesFlota.Infraestructura/CeMSe.ReportesFlota.Infraestructura.csproj" />
+    <Project Path="src/CeMSe.ReportesFlota.Presentacion/CeMSe.ReportesFlota.Presentacion.csproj" />
+    <Project Path="src/CeMSe.ReportesFlota.UI/CeMSe.ReportesFlota.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CeMSe.ReportesFlota.Aplicacion.Pruebas/CeMSe.ReportesFlota.Aplicacion.Pruebas.csproj" />
+    <Project Path="tests/CeMSe.ReportesFlota.Dominio.Pruebas/CeMSe.ReportesFlota.Dominio.Pruebas.csproj" />
+    <Project Path="tests/CeMSe.ReportesFlota.Infraestructura.Pruebas/CeMSe.ReportesFlota.Infraestructura.Pruebas.csproj" />
+    <Project Path="tests/CeMSe.ReportesFlota.Presentacion.Pruebas/CeMSe.ReportesFlota.Presentacion.Pruebas.csproj" />
+  </Folder>
+</Solution>

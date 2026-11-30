@@ -1,4 +1,4 @@
-# Plan de diseño — CeMSe.ControlFlota
+# Plan de diseño — CeMSe.ReportesFlota
 
 > Estado: **v0.3** (2026-11-22). Incorpora las respuestas a D-01…D-11, D-19, D-23, D-24, D-27, D-29 y D-32 (una sola máquina).
 > Las reglas de validación se definirán cuando lleguen los Excel de ejemplo.
@@ -47,24 +47,24 @@ Aplicación de escritorio **portable** para Windows 11 que opera en **una sola m
 ### Publicación portable
 
 ```
-dotnet publish src/CeMSe.ControlFlota.UI -c Release -r win-x64 --self-contained true ^
+dotnet publish src/CeMSe.ReportesFlota.UI -c Release -r win-x64 --self-contained true ^
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
 Contenido de la distribución:
 
 ```
-CeMSe.ControlFlota\
-  CeMSe.ControlFlota.exe        ← único ejecutable
+CeMSe.ReportesFlota\
+  CeMSe.ReportesFlota.exe        ← único ejecutable
   config.json                  ← rutas: archivo de usuarios, carpeta de logs, reglas
   reglas\*.json                ← perfiles de reglas firmados
 ```
 
-La app no escribe en el registro, en `%ProgramData%` ni en `Program Files`. Lo que necesite localmente va a `%LOCALAPPDATA%\CeMSe.ControlFlota\`, que se puede escribir sin permisos de administrador.
+La app no escribe en el registro, en `%ProgramData%` ni en `Program Files`. Lo que necesite localmente va a `%LOCALAPPDATA%\CeMSe.ReportesFlota\`, que se puede escribir sin permisos de administrador.
 
 > Se asume que un `.exe` sin firmar se puede ejecutar en la máquina (D-29). Se valida antes de la entrega (riesgo R-14).
 >
-> Respaldo: se guarda una copia de `CeMSe.ControlFlota.exe`, `config.json` y `reglas\` en SharePoint, para restaurar rápido si la máquina falla (R-22).
+> Respaldo: se guarda una copia de `CeMSe.ReportesFlota.exe`, `config.json` y `reglas\` en SharePoint, para restaurar rápido si la máquina falla (R-22).
 
 ---
 
@@ -116,20 +116,20 @@ Reglas del patrón:
 ### Estructura de la solución
 
 ```
-CeMSe.ControlFlota.sln
+CeMSe.ReportesFlota.sln
 src/
-  CeMSe.ControlFlota.Dominio/
-  CeMSe.ControlFlota.Aplicacion/
-  CeMSe.ControlFlota.Infraestructura/
-  CeMSe.ControlFlota.Presentacion/        # VistaModelos y modelos de presentación (sin referencia a WPF)
+  CeMSe.ReportesFlota.Dominio/
+  CeMSe.ReportesFlota.Aplicacion/
+  CeMSe.ReportesFlota.Infraestructura/
+  CeMSe.ReportesFlota.Presentacion/        # VistaModelos y modelos de presentación (sin referencia a WPF)
     VistaModelos/  Modelos/  Servicios/  # Servicios = interfaces como IServicioDialogos
-  CeMSe.ControlFlota.UI/                  # WPF: proyecto ejecutable
+  CeMSe.ReportesFlota.UI/                  # WPF: proyecto ejecutable
     Vistas/  Servicios/  Recursos/  Convertidores/
 tests/
-  CeMSe.ControlFlota.Dominio.Pruebas/
-  CeMSe.ControlFlota.Aplicacion.Pruebas/
-  CeMSe.ControlFlota.Infraestructura.Pruebas/
-  CeMSe.ControlFlota.Presentacion.Pruebas/
+  CeMSe.ReportesFlota.Dominio.Pruebas/
+  CeMSe.ReportesFlota.Aplicacion.Pruebas/
+  CeMSe.ReportesFlota.Infraestructura.Pruebas/
+  CeMSe.ReportesFlota.Presentacion.Pruebas/
 config/
   reglas/
 docs/
@@ -195,7 +195,7 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 ```json
 {
   "versionReglas": "0.1.0",
-  "perfil": "CeMSe.ControlFlota-General",
+  "perfil": "CeMSe.ReportesFlota-General",
   "columnas": [
     {
       "nombre": "Kilometro",
@@ -224,7 +224,7 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 ### 5.1 Login
 
 ```
-┌─ CeMSe.ControlFlota ─────────────────────┐
+┌─ CeMSe.ReportesFlota ─────────────────────┐
 │                                         │
 │   Usuario     [________________]        │
 │   Contraseña  [________________]        │
@@ -242,7 +242,7 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 ### 5.2 Ventana principal (menú según nivel)
 
 ```
-┌─ CeMSe.ControlFlota v1.0 ─────────────────────────────────────────────────┐
+┌─ CeMSe.ReportesFlota v1.0 ─────────────────────────────────────────────────┐
 │ ▸ Procesar archivos │                                                    │
 │ ▸ Auditoría    (A)  │       (contenido del módulo seleccionado)          │
 │ ▸ Usuarios     (A)  │                                                    │
@@ -261,7 +261,7 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 ```
  ① Archivos  ›  ② Columnas  ›  ③ Validación  ›  ④ Resultado
 
- Perfil de reglas: [ CeMSe.ControlFlota-General v0.1.0 ▼ ]
+ Perfil de reglas: [ CeMSe.ReportesFlota-General v0.1.0 ▼ ]
  [ Agregar archivos… ]   (o arrastrar aquí)
 
  Archivo                    Hojas  Filas   Estado
@@ -279,7 +279,7 @@ Los archivos originales **nunca se modifican**. La salida se escribe primero a u
 ### 5.4 Auditoría (Administrador y Auditor)
 
 ```
- Log: C:\Users\…\SharePoint\…\CeMSe.ControlFlota\auditoria.alog
+ Log: C:\Users\…\SharePoint\…\CeMSe.ReportesFlota\auditoria.alog
  Desde [01/11/2026]  Hasta [22/11/2026]  Usuario [Todos ▼]  Acción [Todas ▼]
 
  Fecha/hora         Usuario   Máquina      Acción              Detalle

@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>CeMSe.ReportesFlota</AssemblyName>
+    <RootNamespace>CeMSe.ReportesFlota.UI</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Publicación portable: un solo .exe autocontenido, sin instalación (D-01, D-06) -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- Después de publicar, deja una copia del .exe en <raíz del repositorio>\Ejecutable (no se versiona) -->
+  <Target Name="CopiarAEjecutable" AfterTargets="Publish" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <CarpetaEjecutable>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\Ejecutable'))</CarpetaEjecutable>
+    </PropertyGroup>
+    <MakeDir Directories="$(CarpetaEjecutable)" />
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).exe" DestinationFolder="$(CarpetaEjecutable)" SkipUnchangedFiles="false" />
+    <Message Importance="high" Text="Ejecutable copiado a $(CarpetaEjecutable)\$(AssemblyName).exe" />
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CeMSe.ReportesFlota.Presentacion\CeMSe.ReportesFlota.Presentacion.csproj" />
+    <ProjectReference Include="..\CeMSe.ReportesFlota.Infraestructura\CeMSe.ReportesFlota.Infraestructura.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+  </ItemGroup>
+
+</Project>
