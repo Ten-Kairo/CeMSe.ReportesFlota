@@ -22,6 +22,8 @@ public sealed class RepositorioUsuariosArchivo(
 
     private const string Formato = "CeMSe.ReportesFlota.Usuarios";
 
+    // TEMPORAL (migración de nombre, 2026-11-29): FormatoAnterior, ClaveOfuscacionAnterior y Convertir se eliminan cuando
+    // todos los usuarios.sec estén convertidos al formato nuevo. Ver docs/05 §10.
     /// <summary>Formato de cuando la aplicación se llamaba IncidentesTrafico: se lee y se convierte al nuevo al abrirlo.</summary>
     private const string FormatoAnterior = "IncidentesTrafico.Usuarios";
     private const int VersionFormato = 1;

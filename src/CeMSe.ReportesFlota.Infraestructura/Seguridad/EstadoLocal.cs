@@ -15,6 +15,8 @@ public sealed class EstadoLocal(string carpeta)
 
     public const string NombreCarpeta = "CeMSe.ReportesFlota";
 
+    // TEMPORAL (migración de nombre, 2026-11-29): NombresCarpetasAnteriores, MigrarCarpetaAnterior y MigrarDesde se eliminan
+    // cuando todas las máquinas hayan abierto CeMSe.ReportesFlota.exe al menos una vez. Ver docs/05 §10.
     /// <summary>Carpetas de los nombres anteriores: IncidentesTrafico (hasta la 1.2.0) y CeMSe.ControlFlota (nombre intermedio).</summary>
     public static readonly IReadOnlyList<string> NombresCarpetasAnteriores = ["CeMSe.ControlFlota", "IncidentesTrafico"];
 

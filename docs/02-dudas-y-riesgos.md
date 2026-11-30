@@ -198,3 +198,5 @@ Notas:
 ## Cambio de nombre a CeMSe Reportes de Flota (2026-11-29)
 
 El primer `CeMSe.ReportesFlota.exe` que abre `usuarios.sec` lo convierte al formato nuevo. Desde ese momento las máquinas que sigan con `IncidentesTrafico.exe` muestran "formato desconocido" y no pueden entrar. **Se debe reemplazar el exe en todas las máquinas el mismo día.** `config.json` no cambia (no contiene el nombre de la aplicación).
+
+La lectura del formato y de las carpetas anteriores es **temporal**: se elimina cuando todas las máquinas hayan abierto el exe nuevo (docs/05 §10). Antes de cada implementación grande se pregunta si ya se puede quitar.
