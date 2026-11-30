@@ -18,6 +18,16 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
 
+  <!-- Después de publicar, deja una copia del .exe en <raíz del repositorio>\Ejecutable (no se versiona) -->
+  <Target Name="CopiarAEjecutable" AfterTargets="Publish" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <CarpetaEjecutable>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\Ejecutable'))</CarpetaEjecutable>
+    </PropertyGroup>
+    <MakeDir Directories="$(CarpetaEjecutable)" />
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).exe" DestinationFolder="$(CarpetaEjecutable)" SkipUnchangedFiles="false" />
+    <Message Importance="high" Text="Ejecutable copiado a $(CarpetaEjecutable)\$(AssemblyName).exe" />
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\IncidentesTrafico.Presentacion\IncidentesTrafico.Presentacion.csproj" />
     <ProjectReference Include="..\IncidentesTrafico.Infraestructura\IncidentesTrafico.Infraestructura.csproj" />

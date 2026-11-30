@@ -7,7 +7,7 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <Company>IncidentesTrafico</Company>
     <Product>IncidentesTrafico</Product>
-    <Version>0.1.0</Version>
+    <Version>1.2.0</Version>
     <NeutralLanguage>es-MX</NeutralLanguage>
   </PropertyGroup>
 

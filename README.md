@@ -58,4 +58,4 @@ dotnet test
 dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 ```
 
-El resultado es un único `dist/IncidentesTrafico/IncidentesTrafico.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada.
+El resultado es un único `dist/IncidentesTrafico/IncidentesTrafico.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada. Al publicar también se copia a `Ejecutable/IncidentesTrafico.exe` en la raíz del repositorio (carpeta fuera de git). Versión actual: **1.2.0** (`Directory.Build.props`).
