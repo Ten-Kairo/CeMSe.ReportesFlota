@@ -9,6 +9,7 @@
       3. Agrega la versión con sus notas a CHANGELOG.md y una línea al historial de docs/05.
       4. Publica el exe (Release, win-x64, un solo archivo); el target CopiarAEjecutable lo deja en Ejecutable\.
       5. Hace el commit "Versión X.Y.Z" y la etiqueta vX.Y.Z, y los sube (salvo -SinSubir).
+      6. Crea el release vX.Y.Z en GitHub con el exe descargable (publicar-release.ps1), salvo -SinSubir.
 
     Qué número subir:
       Mayor  - obliga a actualizar todas las máquinas a la vez o cambia el formato de archivos compartidos.
@@ -108,6 +109,8 @@ if (-not $SinSubir) {
     Paso 'Subiendo a GitHub'
     Invocar-Git push origin HEAD
     Invocar-Git push origin "v$Version"
+    Paso "Release v$Version en GitHub con el exe"
+    & (Join-Path $PSScriptRoot 'publicar-release.ps1') -Version $Version
 }
 
 Write-Host "Listo: versión $Version en $exe" -ForegroundColor Green

@@ -51,7 +51,7 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 | Salud de equipo (GPS + cámaras) y catálogo de flotillas | ✔ Hecho |
 | Unidades dentro y fuera de base y estado de vehículo | ✔ Hecho, probado con el exe y los reportes del 26/11 |
 | Integración con Power BI, inventario de unidades (bajas) | Fuera de alcance por ahora; ideas en [docs/06 §6d](docs/06-proceso-salud-equipo.md) |
-| Versionado y actualización del exe (script de publicación, CHANGELOG, versión en la bitácora, carpeta del exe más reciente) | ✔ Hecho; versión actual **2.1.0** |
+| Versionado y actualización del exe (script de publicación, releases con el exe, CHANGELOG, versión en la bitácora, carpeta del exe más reciente) | ✔ Hecho; versión actual **2.1.2** |
 | Pendientes técnicos | Depuración de la auditoría, lector de CSV (en espera de ejemplos), bloqueo para administradores simultáneos, quitar el código temporal de migración de nombre cuando todas las máquinas usen el exe nuevo |
 
 ## Estructura
@@ -90,7 +90,8 @@ El resultado es un único `dist/CeMSe.ReportesFlota/CeMSe.ReportesFlota.exe` (au
 
 ## Versiones y actualización del exe
 
-- Versión actual: **2.1.0** (`Directory.Build.props`; cambios en el [CHANGELOG](CHANGELOG.md); etiquetas `vX.Y.Z` en GitHub).
+- Versión actual: **2.1.2** (`Directory.Build.props`; cambios en el [CHANGELOG](CHANGELOG.md)).
+- **Descarga:** cada versión tiene su `CeMSe.ReportesFlota.exe` y su código fuente en [Releases](https://github.com/Ten-Kairo/CeMSe.ReportesFlota/releases). `publicar.ps1` crea el release al publicar; para crear o actualizar el de una versión ya publicada: `.\publicar-release.ps1 -Version X.Y.Z`.
 - La Auditoría registra qué versión usa cada máquina al iniciar sesión. Un exe más antiguo que el que ya usó la carpeta compartida avisa que se debe actualizar.
 - Opcional: el Administrador establece una carpeta de SharePoint donde deja el exe más reciente (en la configuración inicial o en "Archivos del programa"). Al entrar, cada máquina compara su exe con ese por SHA-256 y avisa si es distinto. Si se vacía, no se compara.
 - Para actualizar una máquina: cerrar la aplicación y reemplazar el exe junto a `config.json`.

@@ -509,6 +509,7 @@ Crear el archivo tarda ≈1 s y `usuarios.sec` pesa ≈50 KB con dos usuarios.
 |---|---|
 | `Directory.Build.props` | `Nullable`, `ImplicitUsings`, `LangVersion latest`, `AnalysisLevel latest-recommended`, `<Version>` (la única fuente del número de versión; la sube `publicar.ps1`); en Release, `DebugType embedded` |
 | `publicar.ps1` | Publica una versión: árbol limpio, pruebas, sube `<Version>` (`-Incremento Mayor/Menor/Parche` o `-Version X.Y.Z`), agrega las notas a `CHANGELOG.md` y una línea al §11, publica el exe, comprueba su versión, hace el commit "Versión X.Y.Z", la etiqueta `vX.Y.Z` y los sube (salvo `-SinSubir`) |
+| `publicar-release.ps1` | Crea el release `vX.Y.Z` en GitHub (GitHub CLI) con `Ejecutable\CeMSe.ReportesFlota.exe` adjunto, después de comprobar que el exe es de esa versión; las notas salen de la sección de la versión en `CHANGELOG.md`. Si el release ya existe, reemplaza el exe. `publicar.ps1` lo llama al final, salvo con `-SinSubir`. GitHub agrega el código fuente de la etiqueta |
 | `CHANGELOG.md` | Cambios por versión en palabras del solicitante; el script inserta cada versión debajo de la marca `<!-- versiones -->` |
 | `global.json` | SDK 10.0.100 con `rollForward: latestFeature` |
 | `.editorconfig` | UTF-8, 4 espacios, `namespace` de archivo, `I` para interfaces, `_camelCase` para campos privados. En `tests/`, se permiten guiones bajos en los nombres (CA1707) |
@@ -638,3 +639,4 @@ dotnet publish src/CeMSe.ReportesFlota.UI -c Release -o dist/CeMSe.ReportesFlota
 | 2026-11-29 | Versión **2.1.1** publicada con `publicar.ps1` (cambios en CHANGELOG.md) |
 | 2026-11-29 | Depuración en Visual Studio: `CeMSe.ReportesFlota.UI` va primero en `CeMSe.ReportesFlota.slnx` (proyecto de inicio para Ejecutar/F5) y tiene `Properties\launchSettings.json` con el perfil "CeMSe Reportes de Flota" (§7) |
 | 2026-11-29 | Versión **2.1.2** publicada con `publicar.ps1` (cambios en CHANGELOG.md) |
+| 2026-11-29 | Releases en GitHub: `publicar-release.ps1` (exe descargable y notas del CHANGELOG por versión) y `publicar.ps1` lo llama al final; release `v2.1.2` creado sin cambiar la versión (§7) |
