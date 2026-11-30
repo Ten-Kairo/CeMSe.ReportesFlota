@@ -10,6 +10,13 @@ Cada versión se publica con `publicar.ps1`, que agrega aquí sus notas. En GitH
 
 <!-- versiones -->
 
+## [2.1.1] - 2026-11-29
+
+- Los cuadros de mensaje bloquean la pantalla de atrás hasta que se responden.
+- Mi contraseña: el resultado sale junto al botón y tras un error solo se borra lo que hay que volver a escribir.
+- Usuarios y Archivos del programa: los mensajes salen junto a la sección que los provocó.
+- Inicio: el recuadro de avisos se titula Avisos; Flotillas avisa al cancelar el reemplazo; Salud de equipo explica mejor un reporte de cámaras equivocado.
+
 ## [2.1.0] - 2026-11-29
 
 - Carpeta opcional del exe más reciente: el Administrador la establece en la configuración inicial o en Archivos del programa, y la puede vaciar.
