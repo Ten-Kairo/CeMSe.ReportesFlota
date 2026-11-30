@@ -13,6 +13,22 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 - **Turnos**: el Operador procesa el turno recién terminado; el Auditor y el Administrador, cualquier turno ya terminado. El domingo en la noche cualquier nivel procesa del sábado 23:00 al domingo 22:59, en tres archivos o en uno solo.
 - **Salud de equipo**: un equipo está *Funcionando* si reportó hace 3 días o menos, *Revisar equipo* si hace más de 3 y menos de 5, *Sin funcionar* si hace 5 o más y *No instalado* si no hay datos. La unidad es *Óptima* solo si sus dos equipos reportaron hace menos de 5 días. La flotilla, dirección, región y plaza salen del catálogo de flotillas, que el Auditor y el Administrador mantienen desde la aplicación. Con el reporte de utilización de flotilla se calcula cuánto lleva cada unidad dentro o fuera de base y su **estado de vehículo**: detenida en taller o corralón, revisar equipo GPS, en bodega (ociosa si pasa de 3 días), en viaje largo (más de 2 y hasta 5 días fuera), más de 5 días fuera de base o en ruta. Los resúmenes por flotilla y región se harán en Power BI a partir del archivo de salida.
 
+## Pantallas
+
+| Pantalla | Quién la ve | Qué hace |
+|---|---|---|
+| Configuración inicial | Primer uso | Carpeta de SharePoint para `usuarios.sec`, primer Administrador y, opcional, la carpeta del exe más reciente |
+| Iniciar sesión / Recuperar acceso | Todos | Entrada con usuario y contraseña; clave de recuperación si nadie recuerda la del Administrador |
+| Inicio | Todos | Avisos: exe distinto del de la carpeta del exe más reciente, exe más antiguo que el que ya usó la carpeta, copias en conflicto de OneDrive (Administrador) |
+| Viajes, Incidencias | Todos | Procesan un turno (o el bloque del domingo) y guardan la salida y su archivo de control |
+| Salud de equipo | Todos | GPS + cámaras + utilización de flotilla → `Salud de equipo <fecha hora>.xlsx` |
+| Calendario de turnos | Auditor, Administrador | Por día, un cuadro con un color por turno: procesado, faltante o por ocurrir |
+| Auditoría | Auditor, Administrador | Bitácora cifrada con filtros, revisión de la cadena y exportación a Excel |
+| Flotillas | Auditor, Administrador | Catálogo de flotillas; reemplazo completo desde Excel |
+| Usuarios | Administrador (el Auditor solo consulta) | Altas, niveles, contraseñas temporales, activar o desactivar, máquinas autorizadas |
+| Archivos del programa | Administrador | Dónde está cada archivo, carpeta de auditoría y carpeta del exe más reciente |
+| Mi contraseña | Todos | Cambio de la contraseña propia |
+
 ## Documentación
 
 - [Plan de diseño](docs/01-plan-diseno.md): arquitectura, flujo, interfaz, seguridad y auditoría.
@@ -35,7 +51,8 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 | Salud de equipo (GPS + cámaras) y catálogo de flotillas | ✔ Hecho |
 | Unidades dentro y fuera de base y estado de vehículo | ✔ Hecho, probado con el exe y los reportes del 26/11 |
 | Integración con Power BI, inventario de unidades (bajas) | Fuera de alcance por ahora; ideas en [docs/06 §6d](docs/06-proceso-salud-equipo.md) |
-| Pendientes técnicos | Depuración de la auditoría, lector de CSV (en espera de ejemplos), bloqueo para administradores simultáneos |
+| Versionado y actualización del exe (script de publicación, CHANGELOG, versión en la bitácora, carpeta del exe más reciente) | ✔ Hecho; versión actual **2.1.0** |
+| Pendientes técnicos | Depuración de la auditoría, lector de CSV (en espera de ejemplos), bloqueo para administradores simultáneos, quitar el código temporal de migración de nombre cuando todas las máquinas usen el exe nuevo |
 
 ## Estructura
 
@@ -67,6 +84,13 @@ Para entregar una versión nueva se usa el script, que corre las pruebas, sube e
 .\publicar.ps1 -Incremento Menor -Notas "Cambio 1", "Cambio 2"
 ```
 
-El resultado es un único `dist/CeMSe.ReportesFlota/CeMSe.ReportesFlota.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada. Al publicar también se copia a `Ejecutable/CeMSe.ReportesFlota.exe` en la raíz del repositorio (carpeta fuera de git). Versión actual: ver `Directory.Build.props` y el [CHANGELOG](CHANGELOG.md). La Auditoría muestra qué versión usa cada máquina al iniciar sesión, y un exe más antiguo que el que ya usó la carpeta avisa al usuario que lo actualice. Opcionalmente, el Administrador establece una carpeta de SharePoint donde deja el exe más reciente (en la configuración inicial o en "Archivos del programa"); cada máquina compara su exe con ese por SHA-256 y avisa si es distinto.
+El resultado es un único `dist/CeMSe.ReportesFlota/CeMSe.ReportesFlota.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada. Al publicar también se copia a `Ejecutable/CeMSe.ReportesFlota.exe` en la raíz del repositorio (carpeta fuera de git).
+
+## Versiones y actualización del exe
+
+- Versión actual: **2.1.0** (`Directory.Build.props`; cambios en el [CHANGELOG](CHANGELOG.md); etiquetas `vX.Y.Z` en GitHub).
+- La Auditoría registra qué versión usa cada máquina al iniciar sesión. Un exe más antiguo que el que ya usó la carpeta compartida avisa que se debe actualizar.
+- Opcional: el Administrador establece una carpeta de SharePoint donde deja el exe más reciente (en la configuración inicial o en "Archivos del programa"). Al entrar, cada máquina compara su exe con ese por SHA-256 y avisa si es distinto. Si se vacía, no se compara.
+- Para actualizar una máquina: cerrar la aplicación y reemplazar el exe junto a `config.json`.
 
 > Hasta la versión 1.2.0 la aplicación se llamaba **IncidentesTrafico** (`IncidentesTrafico.exe`). El exe nuevo conserva el `config.json` y los archivos de la carpeta compartida; convierte `usuarios.sec` al formato nuevo al abrirlo (por eso hay que actualizar el exe en todas las máquinas a la vez) y al arrancar mueve solo `%LOCALAPPDATA%\IncidentesTrafico` (y `CeMSe.ControlFlota`, un nombre intermedio que duró unas horas) a `%LOCALAPPDATA%\CeMSe.ReportesFlota`.
