@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "CeMSe Reportes de Flota": {
+      "commandName": "Project",
+      "nativeDebugging": false
+    }
+  }
+}

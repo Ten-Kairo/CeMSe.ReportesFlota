@@ -1,10 +1,11 @@
 <Solution>
+  <!-- La aplicación va primero: Visual Studio la toma como proyecto de inicio para el botón Ejecutar (F5). -->
+  <Project Path="src/CeMSe.ReportesFlota.UI/CeMSe.ReportesFlota.UI.csproj" />
   <Folder Name="/src/">
     <Project Path="src/CeMSe.ReportesFlota.Aplicacion/CeMSe.ReportesFlota.Aplicacion.csproj" />
     <Project Path="src/CeMSe.ReportesFlota.Dominio/CeMSe.ReportesFlota.Dominio.csproj" />
     <Project Path="src/CeMSe.ReportesFlota.Infraestructura/CeMSe.ReportesFlota.Infraestructura.csproj" />
     <Project Path="src/CeMSe.ReportesFlota.Presentacion/CeMSe.ReportesFlota.Presentacion.csproj" />
-    <Project Path="src/CeMSe.ReportesFlota.UI/CeMSe.ReportesFlota.UI.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CeMSe.ReportesFlota.Aplicacion.Pruebas/CeMSe.ReportesFlota.Aplicacion.Pruebas.csproj" />

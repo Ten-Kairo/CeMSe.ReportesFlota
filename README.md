@@ -74,6 +74,8 @@ Requiere el SDK de .NET 10. Las pruebas de aceptación usan la carpeta `Ejemplos
 dotnet test
 ```
 
+En Visual Studio se abre `CeMSe.ReportesFlota.slnx` y se depura con el botón Ejecutar (F5): el proyecto de inicio es `CeMSe.ReportesFlota.UI`. Al depurar, el exe corre desde `src/CeMSe.ReportesFlota.UI/bin/Debug/net10.0-windows/`, que tiene su propio `config.json`.
+
 ```powershell
 dotnet publish src/CeMSe.ReportesFlota.UI -c Release -o dist/CeMSe.ReportesFlota
 ```
