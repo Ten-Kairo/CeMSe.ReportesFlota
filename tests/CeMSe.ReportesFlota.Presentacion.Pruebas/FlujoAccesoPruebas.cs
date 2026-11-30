@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CeMSe.ReportesFlota.Aplicacion.Procesos;
 using CeMSe.ReportesFlota.Aplicacion.Pruebas.Seguridad;
 using CeMSe.ReportesFlota.Aplicacion.Seguridad;
 using CeMSe.ReportesFlota.Dominio.Seguridad;
@@ -227,6 +228,39 @@ public class FlujoAccesoPruebas
         cambio.GuardarCommand.Execute(null);
 
         Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
+        Assert.Contains("temporal", cambio.Indicacion, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Mi_contrasena_solo_borra_lo_que_hay_que_volver_a_escribir_y_avisa_junto_al_boton()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("jperez", NivelAcceso.Operador, Clave);
+        app.Escenario.EntrarComo("jperez", Clave);
+        var cambio = new CambioContrasenaVistaModelo(app.Escenario.Contrasena, app.Flujo);
+
+        cambio.Actual = Clave;
+        cambio.Nueva = "MiNueva-123456";
+        cambio.Confirmacion = "OtraCosa-123456";
+        cambio.GuardarCommand.Execute(null);
+        Assert.Equal((Clave, "MiNueva-123456", ""), (cambio.Actual, cambio.Nueva, cambio.Confirmacion)); // solo la confirmación
+
+        cambio.Actual = "equivocada-123";
+        cambio.Confirmacion = "MiNueva-123456";
+        cambio.GuardarCommand.Execute(null);
+        Assert.Equal(("", "MiNueva-123456", "MiNueva-123456"), (cambio.Actual, cambio.Nueva, cambio.Confirmacion)); // solo la actual
+
+        cambio.Actual = Clave;
+        cambio.Nueva = cambio.Confirmacion = "corta";
+        cambio.GuardarCommand.Execute(null);
+        Assert.Equal((Clave, "", ""), (cambio.Actual, cambio.Nueva, cambio.Confirmacion)); // la nueva no sirve
+
+        cambio.Nueva = cambio.Confirmacion = "MiNueva-123456";
+        cambio.GuardarCommand.Execute(null);
+        Assert.False(cambio.HayErrores);
+        Assert.Equal("Contraseña actualizada.", cambio.Mensaje);
+        Assert.Equal(("", "", ""), (cambio.Actual, cambio.Nueva, cambio.Confirmacion));
+        Assert.Empty(cambio.Indicacion);
     }
 
     [Fact]
@@ -420,6 +454,48 @@ public class ArchivosProgramaVistaModeloPruebas
         {
             Assert.Contains("usuarios-PC-OPER-03.sec", inicio.Avisos[0], StringComparison.Ordinal);
         }
+    }
+
+    private sealed class ActualizacionFalsa : IConfiguracionActualizacion, IInspectorExe, IHuellaArchivos
+    {
+        public string? Guardada { get; set; }
+
+        public string? Carpeta() => Guardada;
+
+        public void Guardar(string? carpeta) => Guardada = carpeta;
+
+        public string? RutaPropia() => @"C:\Programas\CeMSe.ReportesFlota.exe";
+
+        public string? Version(string ruta) => "2.1.0";
+
+        public string Calcular(IReadOnlyList<string> rutas) => "AAA";
+    }
+
+    [Fact]
+    public void Los_mensajes_de_la_carpeta_del_exe_van_en_su_seccion_y_no_arriba()
+    {
+        var app = new Aplicacion();
+        app.Escenario.Repositorio.Agregar("admin", NivelAcceso.Administrador, Clave);
+        app.Escenario.EntrarComo("admin", Clave);
+        var falsa = new ActualizacionFalsa();
+        var actualizacion = new ActualizacionExe(falsa, falsa, falsa, app.Escenario.Entorno, app.Escenario.Contexto,
+            app.Escenario.Auditoria, app.Escenario.Entorno, app.Escenario.Entorno);
+        var vm = new ArchivosProgramaVistaModelo(new ConsultaUbicaciones(new UbicacionesFalsas(), app.Escenario.Contexto), CambioAuditoria(app), app.Dialogos, actualizacion);
+
+        app.Dialogos.Carpeta = @"C:\SharePoint\Ejecutable";
+        vm.ElegirCarpetaExeCommand.Execute(null);
+        Assert.StartsWith("Listo", vm.MensajeExe, StringComparison.Ordinal);
+        Assert.Empty(vm.Mensaje);
+
+        app.Escenario.Entorno.ProblemaCarpeta = "No se puede escribir en la carpeta.";
+        vm.ElegirCarpetaExeCommand.Execute(null);
+        Assert.Equal("No se puede escribir en la carpeta.", vm.ErroresExe);
+        Assert.False(vm.HayErrores);
+
+        app.Dialogos.RespuestaConfirmar = true;
+        vm.VaciarCarpetaExeCommand.Execute(null);
+        Assert.Contains("Se quitó", vm.MensajeExe, StringComparison.Ordinal);
+        Assert.False(vm.HayErroresExe);
     }
 
     [Fact]

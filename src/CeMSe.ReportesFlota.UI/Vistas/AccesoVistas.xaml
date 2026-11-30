@@ -145,7 +145,7 @@
   <DataTemplate DataType="{x:Type vm:CambioContrasenaVistaModelo}">
     <StackPanel MaxWidth="420" HorizontalAlignment="Left">
       <TextBlock Text="Cambiar contraseña" Style="{StaticResource Titulo}" />
-      <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Explicacion}" />
+      <TextBlock Text="{Binding Indicacion}" Style="{StaticResource Explicacion}" />
       <TextBlock Text="Contraseña actual" Style="{StaticResource Etiqueta}" />
       <PasswordBox r:AyudaContrasena.Contrasena="{Binding Actual}" />
       <TextBlock Text="Contraseña nueva (mínimo 10 caracteres)" Style="{StaticResource Etiqueta}" />
@@ -154,6 +154,7 @@
       <PasswordBox r:AyudaContrasena.Contrasena="{Binding Confirmacion}" />
       <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
                  Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+      <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
       <StackPanel Style="{StaticResource Botones}">
         <Button Content="Guardar" Command="{Binding GuardarCommand}" IsDefault="True" />
         <Button Content="Cerrar sesión" Command="{Binding CerrarSesionCommand}"

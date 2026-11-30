@@ -71,6 +71,7 @@ public sealed partial class FlotillasVistaModelo : FormularioVistaModelo
         if (!_dialogos.Confirmar("Flotillas",
                 $"Se reemplazará el catálogo actual ({Flotillas.Count} flotillas) por el de \"{Path.GetFileName(ruta)}\" ({nuevas.Count} flotillas). ¿Continuar?"))
         {
+            Mensaje = "Reemplazo cancelado: el catálogo no cambió.";
             return;
         }
 

@@ -101,7 +101,18 @@ public sealed class LectorReporteCamaras : ILectorReporteCamaras
         var nombre = Path.GetFileName(ruta);
         using var libro = LibroExcel.Abrir(ruta);
         var hoja = libro.Worksheets.First();
-        var columnas = LibroExcel.UbicarColumnas(hoja, [Matricula, Flota, UltimoEnLinea], nombre);
+        Dictionary<string, int> columnas;
+        try
+        {
+            columnas = LibroExcel.UbicarColumnas(hoja, [Matricula, Flota, UltimoEnLinea], nombre);
+        }
+        catch (ArchivoEntradaInvalidoException ex)
+        {
+            // Se lee la primera hoja: con otro reporte, decir qué columnas faltan en "Content" confunde.
+            throw new ArchivoEntradaInvalidoException(
+                $"\"{nombre}\" no parece el reporte de cámaras (\"La última información en línea\"): no tiene las columnas " +
+                $"{Matricula}, {Flota} y {UltimoEnLinea}. ¿Es el archivo correcto?", ex);
+        }
         return LibroExcel.FilasDeDatos(hoja)
             .Select(f => (Fila: f.RowNumber(), Matricula: LibroExcel.Texto(f.Cell(columnas[Matricula]))?.Trim(),
                 Flota: LibroExcel.Texto(f.Cell(columnas[Flota])), Ultimo: LibroExcel.Texto(f.Cell(columnas[UltimoEnLinea]))))

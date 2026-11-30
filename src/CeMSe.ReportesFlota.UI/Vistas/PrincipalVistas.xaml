@@ -28,7 +28,7 @@
       <Border BorderBrush="#E0A800" Background="#FFF8E1" BorderThickness="1" Padding="12" Margin="0,8,0,0"
               Visibility="{Binding HayAvisos, Converter={StaticResource VisibleSi}}">
         <StackPanel>
-          <TextBlock Text="Avisos para el Administrador" FontWeight="SemiBold" Margin="0,0,0,4" />
+          <TextBlock Text="Avisos" FontWeight="SemiBold" Margin="0,0,0,4" />
           <ItemsControl ItemsSource="{Binding Avisos}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
@@ -325,6 +325,9 @@
           <Button Content="Elegir carpeta…" Command="{Binding ElegirCarpetaExeCommand}" />
           <Button Content="Vaciar" Command="{Binding VaciarCarpetaExeCommand}" Margin="8,0,0,0" />
         </StackPanel>
+        <TextBlock Text="{Binding ErroresExe}" Style="{StaticResource Errores}" Margin="0,8,0,0"
+                   Visibility="{Binding HayErroresExe, Converter={StaticResource VisibleSi}}" />
+        <TextBlock Text="{Binding MensajeExe}" Style="{StaticResource Exito}" Margin="0,8,0,0" />
       </StackPanel>
     </ScrollViewer>
   </DataTemplate>
@@ -392,6 +395,12 @@
   <DataTemplate DataType="{x:Type vm:UsuariosVistaModelo}">
     <DockPanel>
       <TextBlock DockPanel.Dock="Top" Text="Usuarios" Style="{StaticResource Titulo}" />
+      <!-- Resultado de la última acción, arriba y a todo lo ancho: se ve desde la lista y desde los paneles -->
+      <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}" Margin="0"
+                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
+        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" Margin="0" />
+      </StackPanel>
       <StackPanel DockPanel.Dock="Bottom">
         <GroupBox Header="Máquinas autorizadas (misma carpeta compartida)" Padding="8" Margin="0,8,0,0" HorizontalAlignment="Left" MinWidth="360">
           <DockPanel>
@@ -401,9 +410,6 @@
           </DockPanel>
         </GroupBox>
         <TextBlock Text="Para agregar una máquina, un Administrador inicia sesión en ella y la autoriza." Foreground="#666" Margin="0,4,0,0" />
-        <TextBlock Text="{Binding Errores}" Style="{StaticResource Errores}"
-                   Visibility="{Binding HayErrores, Converter={StaticResource VisibleSi}}" />
-        <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Exito}" />
       </StackPanel>
 
       <ScrollViewer DockPanel.Dock="Right" Width="300" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto"

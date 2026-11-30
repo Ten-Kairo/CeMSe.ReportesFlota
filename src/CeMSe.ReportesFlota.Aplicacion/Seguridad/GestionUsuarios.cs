@@ -216,6 +216,8 @@ public sealed class GestionUsuarios(
 public sealed class GestionContrasena(
     IRepositorioUsuarios repositorio, ContextoSesion contexto, IRegistroAuditoria auditoria, IEquipo equipo, IReloj reloj)
 {
+    public const string MensajeActualIncorrecta = "La contraseña actual no es correcta.";
+
     private readonly RegistradorEventos _eventos = new(auditoria, equipo, reloj);
 
     public ResultadoOperacion CambiarPropia(string actual, string nueva, string confirmacion)
@@ -242,7 +244,7 @@ public sealed class GestionContrasena(
             using var llaves = repositorio.Verificar(archivo, sesion.Usuario.Id, actual);
             if (llaves is null)
             {
-                return ResultadoOperacion.Fallido("La contraseña actual no es correcta.");
+                return ResultadoOperacion.Fallido(MensajeActualIncorrecta);
             }
 
             repositorio.CambiarContrasenaPropia(archivo, llaves, nueva);

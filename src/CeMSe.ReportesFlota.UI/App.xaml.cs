@@ -63,7 +63,7 @@ public partial class App : Application
         {
             log.Error("Error no controlado en la interfaz", e.Exception);
             e.Handled = true; // la sesión y los datos siguen; el usuario puede reintentar
-            MessageBox.Show(
+            ServicioDialogosWpf.Mensaje(
                 "Ocurrió un error inesperado. La operación no se completó, pero la aplicación sigue abierta." +
                 $"{Environment.NewLine}{Environment.NewLine}El detalle quedó en el log técnico:{Environment.NewLine}{log.Carpeta}" +
                 $"{Environment.NewLine}{Environment.NewLine}{e.Exception.Message}",

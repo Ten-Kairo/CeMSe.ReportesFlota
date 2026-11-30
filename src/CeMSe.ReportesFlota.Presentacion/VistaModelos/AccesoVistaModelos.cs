@@ -187,21 +187,41 @@ public sealed partial class CambioContrasenaVistaModelo(GestionContrasena gestio
     [ObservableProperty]
     private bool _esObligatorio;
 
+    /// <summary>Indicación fija arriba del formulario (contraseña temporal); el resultado va junto al botón en <see cref="FormularioVistaModelo.Mensaje"/>.</summary>
+    [ObservableProperty]
+    private string _indicacion = string.Empty;
+
     public void HacerObligatorio()
     {
         EsObligatorio = true;
-        Mensaje = "Tu contraseña es temporal. Elige una nueva para continuar.";
+        Indicacion = "Tu contraseña es temporal. Elige una nueva para continuar.";
     }
 
     [RelayCommand]
     private void Guardar()
     {
+        Limpiar();
         var resultado = gestion.CambiarPropia(Actual, Nueva, Confirmacion);
-        Actual = Nueva = Confirmacion = string.Empty;
         if (!Mostrar(resultado))
         {
+            // Solo se borra lo que hay que volver a escribir.
+            if (resultado.Errores.Contains(GestionContrasena.MensajeActualIncorrecta))
+            {
+                Actual = string.Empty;
+            }
+            else if (resultado.Errores.Count == 1 && resultado.Errores[0] == ValidacionesUsuario.MensajeConfirmacionDistinta)
+            {
+                Confirmacion = string.Empty;
+            }
+            else
+            {
+                Nueva = Confirmacion = string.Empty;
+            }
+
             return;
         }
+
+        Actual = Nueva = Confirmacion = string.Empty;
 
         if (EsObligatorio)
         {

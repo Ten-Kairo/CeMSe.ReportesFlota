@@ -175,9 +175,11 @@ public sealed class ConfiguracionInicial(
     }
 }
 
-internal static class ValidacionesUsuario
+public static class ValidacionesUsuario
 {
-    public static List<string> ValidarAlta(string? nombreUsuario, string? nombreCompleto, string? contrasena, string? confirmacion)
+    public const string MensajeConfirmacionDistinta = "La confirmación no coincide con la contraseña.";
+
+    internal static List<string> ValidarAlta(string? nombreUsuario, string? nombreCompleto, string? contrasena, string? confirmacion)
     {
         var errores = new List<string>(PoliticaNombreUsuario.Validar(nombreUsuario));
         if (string.IsNullOrWhiteSpace(nombreCompleto))
@@ -189,12 +191,12 @@ internal static class ValidacionesUsuario
         return errores;
     }
 
-    public static List<string> ValidarContrasenaNueva(string? contrasena, string? confirmacion, string? nombreUsuario)
+    internal static List<string> ValidarContrasenaNueva(string? contrasena, string? confirmacion, string? nombreUsuario)
     {
         var errores = new List<string>(PoliticaContrasena.Validar(contrasena, nombreUsuario));
         if (!string.Equals(contrasena, confirmacion, StringComparison.Ordinal))
         {
-            errores.Add("La confirmación no coincide con la contraseña.");
+            errores.Add(MensajeConfirmacionDistinta);
         }
 
         return errores;

@@ -62,6 +62,22 @@ public sealed partial class ArchivosProgramaVistaModelo : FormularioVistaModelo
     [NotifyCanExecuteChangedFor(nameof(VaciarCarpetaExeCommand))]
     private bool _hayCarpetaExe;
 
+    /// <summary>Errores de la sección de la carpeta del exe: se muestran en esa sección, no arriba de la pantalla.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HayErroresExe))]
+    private string _erroresExe = string.Empty;
+
+    [ObservableProperty]
+    private string _mensajeExe = string.Empty;
+
+    public bool HayErroresExe => ErroresExe.Length > 0;
+
+    private bool MostrarExe(ResultadoOperacion resultado)
+    {
+        ErroresExe = string.Join(Environment.NewLine, resultado.Errores);
+        return resultado.Exitoso;
+    }
+
     [RelayCommand]
     private void ElegirCarpetaExe()
     {
@@ -70,17 +86,17 @@ public sealed partial class ArchivosProgramaVistaModelo : FormularioVistaModelo
             return;
         }
 
-        Limpiar();
-        if (!Mostrar(_actualizacion.Validar(carpeta)))
+        MensajeExe = string.Empty;
+        if (!MostrarExe(_actualizacion.Validar(carpeta)))
         {
             return;
         }
 
         var resultado = _actualizacion.Cambiar(carpeta);
         Recargar();
-        if (Mostrar(resultado))
+        if (MostrarExe(resultado))
         {
-            Mensaje = $"Cada máquina comparará su exe con el de {carpeta}.";
+            MensajeExe = "Listo: cada máquina comparará su exe con el de esta carpeta al entrar.";
         }
     }
 
@@ -93,11 +109,12 @@ public sealed partial class ArchivosProgramaVistaModelo : FormularioVistaModelo
             return;
         }
 
+        MensajeExe = string.Empty;
         var resultado = _actualizacion.Cambiar(null);
         Recargar();
-        if (Mostrar(resultado))
+        if (MostrarExe(resultado))
         {
-            Mensaje = "Se quitó la carpeta del exe más reciente.";
+            MensajeExe = "Se quitó la carpeta del exe más reciente: ya no se compara el exe.";
         }
     }
 
