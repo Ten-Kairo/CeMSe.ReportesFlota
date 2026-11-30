@@ -10,6 +10,10 @@ Cada versión se publica con `publicar.ps1`, que agrega aquí sus notas. En GitH
 
 <!-- versiones -->
 
+## [2.1.2] - 2026-11-29
+
+- Visual Studio: la aplicación es el proyecto de inicio, así se depura con el botón Ejecutar (F5).
+
 ## [2.1.1] - 2026-11-29
 
 - Los cuadros de mensaje bloquean la pantalla de atrás hasta que se responden.
