@@ -152,6 +152,9 @@ public sealed partial class SaludEquipoVistaModelo(
         var optimas = datos.Registros.Count(r => r.EstadoGeneral == EstadoGeneral.Optimo);
         Resultado =
             $"{datos.Registros.Count:N0} unidad(es): {optimas:N0} en estado Óptimo y {datos.Registros.Count - optimas:N0} sujetas a revisión." +
+            $"{Environment.NewLine}{datos.Registros.Count(r => r.Lugar == LugarUnidad.EnBodega):N0} en bodega " +
+            $"({datos.Registros.Count(r => r.EstadoVehiculo == EstadoVehiculo.EnBodegaOciosa):N0} ociosas), " +
+            $"{datos.Registros.Count(r => r.EstadoVehiculo == EstadoVehiculo.MasDeCincoDiasFuera):N0} con más de 5 días fuera de base." +
             $"{Environment.NewLine}Salida: {resultado.RutaSalida}";
         foreach (var aviso in resultado.Avisos)
         {
