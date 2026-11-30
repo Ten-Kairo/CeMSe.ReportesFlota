@@ -1,6 +1,6 @@
-# IncidentesTrafico
+# CeMSe Control de Flota
 
-Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y unir los reportes de Excel de tráfico. Lleva una auditoría cifrada de quién hizo qué y cuándo. Se distribuye como un `.exe` portable, sin instalación.
+Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y unir los reportes de Excel de tráfico (Viajes e Incidencias por turno) y revisar la salud de los equipos GPS y cámaras y la ubicación de cada unidad de la flota. Lleva una auditoría cifrada de quién hizo qué y cuándo. Se distribuye como un `.exe` portable, sin instalación.
 
 ## Procesos
 
@@ -8,10 +8,10 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 |---|---|---|---|
 | **Viajes** | Reporte de Viajes del turno | `Viajes T<turno> <fecha hora>.xlsx` + archivo de control | Por turno |
 | **Incidencias** | Lertek + Gorila del turno | `Incidencias T<turno> <fecha hora>.xlsx` + archivo de control | Por turno |
-| **Salud de equipo** | Último reporte de GPS ("Nacional … Ultima Posicion") + último reporte de cámaras ("La última información en línea") + utilización de flotilla ("Bodegas MByL", unidades sin movimiento) | `Salud de equipo <fecha hora>.xlsx`: un renglón por unidad con su flotilla, cuánto lleva cada equipo sin reportar, estado del GPS, de la cámara y estado general, ubicación (bodega, taller, corralón, en ruta) y días dentro de base; hoja Resumen | En cualquier momento |
+| **Salud de equipo** | Último reporte de GPS ("Nacional … Ultima Posicion") + último reporte de cámaras ("La última información en línea") + utilización de flotilla ("Bodegas MByL", unidades sin movimiento) | `Salud de equipo <fecha hora>.xlsx`: un renglón por unidad con su flotilla, cuánto lleva cada equipo sin reportar, estado del GPS, de la cámara y estado general, ubicación (bodega, taller, corralón, en ruta), días dentro y fuera de base y estado de vehículo; hoja Resumen | En cualquier momento |
 
 - **Turnos**: el Operador procesa el turno recién terminado; el Auditor y el Administrador, cualquier turno ya terminado. El domingo en la noche cualquier nivel procesa del sábado 23:00 al domingo 22:59, en tres archivos o en uno solo.
-- **Salud de equipo**: un equipo está *Funcionando* si reportó hace 3 días o menos, *Revisar equipo* si hace más de 3 y menos de 5, *Sin funcionar* si hace 5 o más y *No instalado* si no hay datos. La unidad es *Óptima* solo si sus dos equipos reportaron hace menos de 5 días. La flotilla, dirección, región y plaza salen del catálogo de flotillas, que el Auditor y el Administrador mantienen desde la aplicación. Pendiente: el estado de vehículo.
+- **Salud de equipo**: un equipo está *Funcionando* si reportó hace 3 días o menos, *Revisar equipo* si hace más de 3 y menos de 5, *Sin funcionar* si hace 5 o más y *No instalado* si no hay datos. La unidad es *Óptima* solo si sus dos equipos reportaron hace menos de 5 días. La flotilla, dirección, región y plaza salen del catálogo de flotillas, que el Auditor y el Administrador mantienen desde la aplicación. Con el reporte de utilización de flotilla se calcula cuánto lleva cada unidad dentro o fuera de base y su **estado de vehículo**: detenida en taller o corralón, revisar equipo GPS, en bodega (ociosa si pasa de 3 días), en viaje largo (más de 2 y hasta 5 días fuera), más de 5 días fuera de base o en ruta. Los resúmenes por flotilla y región se harán en Power BI a partir del archivo de salida.
 
 ## Documentación
 
@@ -32,17 +32,19 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 | 2. Auditoría cifrada (pantalla, exportación a Excel, eventos de seguridad) | ✔ Hecha; falta la depuración de más de 6 meses |
 | Pantallas de proceso, calendario de turnos y archivos del programa | ✔ Hechas |
 | Salud de equipo (GPS + cámaras) y catálogo de flotillas | ✔ Hecho |
-| Unidades sin movimiento (bodega): ubicación y días dentro de base | ✔ Hecho; el estado de vehículo, en definición |
+| Unidades dentro y fuera de base y estado de vehículo | ✔ Hecho, probado con el exe y los reportes del 26/11 |
+| Integración con Power BI, inventario de unidades (bajas) | Fuera de alcance por ahora; ideas en [docs/06 §6d](docs/06-proceso-salud-equipo.md) |
+| Pendientes técnicos | Depuración de la auditoría, lector de CSV (en espera de ejemplos), bloqueo para administradores simultáneos |
 
 ## Estructura
 
 ```
 src/
-  IncidentesTrafico.Dominio/          Reglas de negocio (turnos, conversiones, Viajes, Incidencias, Salud de equipo, flotillas, niveles). C# puro.
-  IncidentesTrafico.Aplicacion/       Casos de uso (procesos, calendario, flotillas, usuarios, auditoría); interfaces (puertos).
-  IncidentesTrafico.Infraestructura/  Excel (ClosedXML), archivo de usuarios cifrado y firmado, auditoría, catálogos, config.json.
-  IncidentesTrafico.Presentacion/     VistaModelos (CommunityToolkit.Mvvm), sin referencia a WPF.
-  IncidentesTrafico.UI/               WPF: vistas y arranque. Genera IncidentesTrafico.exe.
+  CeMSe.ControlFlota.Dominio/          Reglas de negocio (turnos, conversiones, Viajes, Incidencias, Salud de equipo, flotillas, niveles). C# puro.
+  CeMSe.ControlFlota.Aplicacion/       Casos de uso (procesos, calendario, flotillas, usuarios, auditoría); interfaces (puertos).
+  CeMSe.ControlFlota.Infraestructura/  Excel (ClosedXML), archivo de usuarios cifrado y firmado, auditoría, catálogos, config.json.
+  CeMSe.ControlFlota.Presentacion/     VistaModelos (CommunityToolkit.Mvvm), sin referencia a WPF.
+  CeMSe.ControlFlota.UI/               WPF: vistas y arranque. Genera CeMSe.ControlFlota.exe.
 tests/                                Pruebas xUnit por proyecto.
 ```
 
@@ -55,7 +57,9 @@ dotnet test
 ```
 
 ```powershell
-dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
+dotnet publish src/CeMSe.ControlFlota.UI -c Release -o dist/CeMSe.ControlFlota
 ```
 
-El resultado es un único `dist/IncidentesTrafico/IncidentesTrafico.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada. Al publicar también se copia a `Ejecutable/IncidentesTrafico.exe` en la raíz del repositorio (carpeta fuera de git). Versión actual: **1.2.0** (`Directory.Build.props`).
+El resultado es un único `dist/CeMSe.ControlFlota/CeMSe.ControlFlota.exe` (autocontenido, win-x64) que se ejecuta sin instalar nada. Al publicar también se copia a `Ejecutable/CeMSe.ControlFlota.exe` en la raíz del repositorio (carpeta fuera de git). Versión actual: **1.2.0** (`Directory.Build.props`).
+
+> Hasta la versión 1.2.0 la aplicación se llamaba **IncidentesTrafico** (`IncidentesTrafico.exe`). El exe nuevo conserva el `config.json` y los archivos de la carpeta compartida, y al arrancar mueve solo `%LOCALAPPDATA%\IncidentesTrafico` a `%LOCALAPPDATA%\CeMSe.ControlFlota`.

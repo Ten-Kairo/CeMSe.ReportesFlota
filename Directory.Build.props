@@ -5,8 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
-    <Company>IncidentesTrafico</Company>
-    <Product>IncidentesTrafico</Product>
+    <Company>CeMSe.ControlFlota</Company>
+    <Product>CeMSe.ControlFlota</Product>
     <Version>1.2.0</Version>
     <NeutralLanguage>es-MX</NeutralLanguage>
   </PropertyGroup>

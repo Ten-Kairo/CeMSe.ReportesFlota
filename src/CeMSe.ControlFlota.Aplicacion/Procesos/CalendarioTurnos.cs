@@ -1,0 +1,112 @@
+using CeMSe.ControlFlota.Aplicacion.Puertos;
+using CeMSe.ControlFlota.Aplicacion.Seguridad;
+using CeMSe.ControlFlota.Dominio.Seguridad;
+using CeMSe.ControlFlota.Dominio.Turnos;
+
+namespace CeMSe.ControlFlota.Aplicacion.Procesos;
+
+public enum EstadoTurno
+{
+    /// <summary>Está en el índice de turnos procesados.</summary>
+    Procesado,
+
+    /// <summary>Ya terminó y no se procesó: lo debe procesar un Auditor o Administrador.</summary>
+    Faltante,
+
+    /// <summary>Todavía no termina.</summary>
+    EnCurso,
+
+    /// <summary>Antes del primer turno procesado de ese proceso (no se exige).</summary>
+    SinRegistro,
+
+    /// <summary>Todavía no empieza.</summary>
+    PorOcurrir,
+}
+
+public enum EstadoDia
+{
+    /// <summary>Los tres turnos se procesaron (verde).</summary>
+    Completo,
+
+    /// <summary>Falta al menos un turno ya terminado (rojo).</summary>
+    Incompleto,
+
+    /// <summary>Hoy, o días con turnos aún en curso y nada faltante.</summary>
+    EnCurso,
+
+    /// <summary>Antes de que empezara a usarse el proceso, o días futuros.</summary>
+    SinRegistro,
+}
+
+/// <param name="Registro">Quién lo procesó, cuándo y con qué archivo (null si no está procesado).</param>
+public sealed record TurnoDelDia(Turno Turno, EstadoTurno Estado, TurnoRegistrado? Registro);
+
+public sealed record DiaCalendario(DateOnly Fecha, EstadoDia Estado, IReadOnlyList<TurnoDelDia> Turnos);
+
+/// <summary>
+/// Calendario de turnos de un proceso (CA-02): por día operativo, si sus tres turnos se procesaron.
+/// Sale del índice de turnos procesados, que es rápido de leer; la evidencia formal sigue siendo la auditoría.
+/// Solo Auditor y Administrador.
+/// </summary>
+public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contexto, IReloj reloj)
+{
+    public ResultadoOperacion<IReadOnlyList<DiaCalendario>> Mes(string proceso, int anio, int mes)
+    {
+        if (contexto.Actual?.Puede(Permiso.LeerAuditoria) != true)
+        {
+            return Resultado.Fallido<IReadOnlyList<DiaCalendario>>("Solo el Auditor y el Administrador ven el calendario de turnos.");
+        }
+
+        List<TurnoRegistrado> registros;
+        try
+        {
+            registros = indice.Leer()
+                .Where(r => string.Equals(r.Proceso, proceso, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Resultado.Fallido<IReadOnlyList<DiaCalendario>>(
+                $"No se pudo leer el índice de turnos procesados: {ex.Message}");
+        }
+
+        var porInicio = registros
+            .GroupBy(r => r.InicioTurno)
+            .ToDictionary(g => g.Key, g => g.OrderBy(r => r.Procesado).First()); // el primero que lo procesó
+        var primero = registros.Count == 0 ? (DateTime?)null : registros.Min(r => r.InicioTurno);
+        var ahora = reloj.Ahora;
+
+        var dias = new List<DiaCalendario>();
+        for (var fecha = new DateOnly(anio, mes, 1); fecha.Month == mes; fecha = fecha.AddDays(1))
+        {
+            var turnos = new[] { Turno.Matutino, Turno.Vespertino, Turno.Nocturno }
+                .Select(n => new Turno(fecha, n))
+                .Select(t => Estado(t, porInicio.GetValueOrDefault(t.Inicio), primero, ahora))
+                .ToList();
+            dias.Add(new DiaCalendario(fecha, EstadoDelDia(turnos), turnos));
+        }
+
+        return Resultado.Con<IReadOnlyList<DiaCalendario>>(dias);
+    }
+
+    private static TurnoDelDia Estado(Turno turno, TurnoRegistrado? registro, DateTime? primero, DateTime ahora)
+    {
+        if (registro is not null)
+        {
+            return new TurnoDelDia(turno, EstadoTurno.Procesado, registro);
+        }
+
+        var estado = ahora < turno.Inicio ? EstadoTurno.PorOcurrir
+            : ahora < turno.FinExclusivo ? EstadoTurno.EnCurso
+            : primero is null || turno.Inicio < primero ? EstadoTurno.SinRegistro
+            : EstadoTurno.Faltante;
+        return new TurnoDelDia(turno, estado, null);
+    }
+
+    private static EstadoDia EstadoDelDia(IReadOnlyList<TurnoDelDia> turnos) =>
+        turnos.Any(t => t.Estado == EstadoTurno.Faltante) ? EstadoDia.Incompleto
+        : turnos.All(t => t.Estado == EstadoTurno.Procesado) ? EstadoDia.Completo
+        : turnos.Any(t => t.Estado == EstadoTurno.EnCurso) ? EstadoDia.EnCurso
+        : turnos.Any(t => t.Estado == EstadoTurno.Procesado) ? EstadoDia.Completo // procesados + previos al inicio
+        : EstadoDia.SinRegistro;
+}

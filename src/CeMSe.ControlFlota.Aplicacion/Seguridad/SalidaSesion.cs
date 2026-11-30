@@ -1,0 +1,41 @@
+using CeMSe.ControlFlota.Aplicacion.Auditoria;
+using CeMSe.ControlFlota.Aplicacion.Puertos;
+
+namespace CeMSe.ControlFlota.Aplicacion.Seguridad;
+
+public enum MotivoCierre
+{
+    /// <summary>El usuario pulsó "Cerrar sesión".</summary>
+    Usuario,
+
+    /// <summary>Pasó el tiempo sin actividad (docs/01 §5.2): la cuenta de Windows es compartida.</summary>
+    Inactividad,
+
+    /// <summary>Se cerró la aplicación con la sesión abierta.</summary>
+    SalidaDeLaAplicacion,
+}
+
+/// <summary>Cierra la sesión, borra las claves de memoria y registra <c>CierreSesion</c> con el motivo.</summary>
+public sealed class SalidaSesion(ContextoSesion contexto, IRegistroAuditoria auditoria, IEquipo equipo, IReloj reloj)
+{
+    private readonly RegistradorEventos _eventos = new(auditoria, equipo, reloj);
+
+    public void Cerrar(MotivoCierre motivo)
+    {
+        if (contexto.Actual is not { } sesion)
+        {
+            return;
+        }
+
+        _eventos.Registrar(AccionesAuditoria.CierreSesion, sesion.Usuario.NombreUsuario, ("Motivo", Texto(motivo)));
+        contexto.Cerrar();
+    }
+
+    private static string Texto(MotivoCierre motivo) => motivo switch
+    {
+        MotivoCierre.Usuario => "Cerrada por el usuario",
+        MotivoCierre.Inactividad => "Inactividad",
+        MotivoCierre.SalidaDeLaAplicacion => "Se cerró la aplicación",
+        _ => motivo.ToString(),
+    };
+}

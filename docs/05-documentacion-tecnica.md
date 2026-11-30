@@ -1,4 +1,4 @@
-# Documentación técnica — IncidentesTrafico
+# Documentación técnica — CeMSe.ControlFlota
 
 > Describe **el código tal como está escrito**. Los documentos 01 a 04 explican el *qué* y el *por qué*; este explica el *cómo* y el *dónde*.
 >
@@ -10,19 +10,19 @@
 ## 1. Mapa de la solución
 
 ```
-IncidentesTrafico.slnx
+CeMSe.ControlFlota.slnx
 ├─ src/
-│  ├─ IncidentesTrafico.Dominio          net10.0   Reglas de negocio. Sin dependencias.
-│  ├─ IncidentesTrafico.Aplicacion       net10.0   Casos de uso y puertos (interfaces).      → Dominio
-│  ├─ IncidentesTrafico.Infraestructura  net10.0   Excel (ClosedXML), reloj, archivos.       → Aplicacion
-│  ├─ IncidentesTrafico.Presentacion     net10.0   VistaModelos MVVM (CommunityToolkit).     → Aplicacion
-│  └─ IncidentesTrafico.UI               net10.0-windows  WPF + arranque. Genera IncidentesTrafico.exe
+│  ├─ CeMSe.ControlFlota.Dominio          net10.0   Reglas de negocio. Sin dependencias.
+│  ├─ CeMSe.ControlFlota.Aplicacion       net10.0   Casos de uso y puertos (interfaces).      → Dominio
+│  ├─ CeMSe.ControlFlota.Infraestructura  net10.0   Excel (ClosedXML), reloj, archivos.       → Aplicacion
+│  ├─ CeMSe.ControlFlota.Presentacion     net10.0   VistaModelos MVVM (CommunityToolkit).     → Aplicacion
+│  └─ CeMSe.ControlFlota.UI               net10.0-windows  WPF + arranque. Genera CeMSe.ControlFlota.exe
 │                                                          → Presentacion, Infraestructura
 └─ tests/
-   ├─ IncidentesTrafico.Dominio.Pruebas
-   ├─ IncidentesTrafico.Aplicacion.Pruebas
-   ├─ IncidentesTrafico.Infraestructura.Pruebas   (incluye las pruebas de aceptación)
-   └─ IncidentesTrafico.Presentacion.Pruebas
+   ├─ CeMSe.ControlFlota.Dominio.Pruebas
+   ├─ CeMSe.ControlFlota.Aplicacion.Pruebas
+   ├─ CeMSe.ControlFlota.Infraestructura.Pruebas   (incluye las pruebas de aceptación)
+   └─ CeMSe.ControlFlota.Presentacion.Pruebas
 ```
 
 Reglas de dependencia:
@@ -42,7 +42,7 @@ Reglas de dependencia:
 
 ---
 
-## 2. Dominio (`src/IncidentesTrafico.Dominio`)
+## 2. Dominio (`src/CeMSe.ControlFlota.Dominio`)
 
 ### 2.1 Turnos — `Turnos/`
 
@@ -151,7 +151,7 @@ El parámetro `turno` cambia dos cosas:
 `ProcesadorSaludEquipo` (docs/06): `Procesar(gps, camaras, horaProceso)` une `FilaGps` y `FilaCamara` por `NumeroUnidad(nombre)` (3 a 5 cifras que no forman parte de un número más largo; un nombre que empieza con un número largo, como un IMEI, no tiene número) y devuelve `ResultadoSalud` (hora del proceso sin segundos, `RegistroSalud` por unidad, equipos sin número, conteos de cruce). `Estado(tiempo)` aplica S-02 (≤ 3 días `Funcionando`, < 5 `RevisarEquipo`, ≥ 5 `SinFuncionar`, sin dato `NoInstalado`); `General` aplica S-03 (`Optimo` solo si ambos reportan hace menos de 5 días); `Formato` da "n días, n horas, n minutos". Un reporte posterior a la hora del proceso cuenta 0. `Procesar` recibe el `CatalogoFlotillas` y deja en cada `RegistroSalud` su `Flotilla` (Clave, Nombre, Dirección, Región, Plaza).
 
 `CatalogoFlotillas` (docs/06 §8): `Buscar(nombreEquipo)` quita el número de unidad y lo que va entre paréntesis y busca la clave más larga con que empieza el resto; `Validar` exige clave y nombre y claves sin repetir; `Inicial` es el catálogo integrado (25 flotillas del solicitante).
-## 3. Aplicación (`src/IncidentesTrafico.Aplicacion`)
+## 3. Aplicación (`src/CeMSe.ControlFlota.Aplicacion`)
 
 ### 3.1 Puertos — `Puertos/`
 
@@ -263,7 +263,7 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 
 ---
 
-## 4. Infraestructura (`src/IncidentesTrafico.Infraestructura`)
+## 4. Infraestructura (`src/CeMSe.ControlFlota.Infraestructura`)
 
 ### 4.1 Lectura — `Excel/LibroExcel.cs`, `Excel/LectoresReportes.cs`
 
@@ -308,7 +308,7 @@ Resultados (`Resultados.cs`): `ResultadoOperacion` / `ResultadoOperacion<T>` (la
 | `HuellaArchivosSha256` | `IHuellaArchivos`: SHA-256 del contenido de cada archivo y luego del conjunto, en orden. No depende del nombre del archivo |
 | `PreferenciasLocales` | `IPreferencias` en `preferencias.json` del estado local (§4.5) |
 | `CopiasEnConflictoOneDrive` | `ICopiasEnConflicto`: en las carpetas de `usuarios.sec` y de la auditoría busca `usuarios-*.sec`, `auditoria-*.alog` y `turnos-procesados-*.jsonl`, que es como OneDrive nombra la versión que perdió un conflicto (con el nombre del equipo) |
-| `UbicacionesLocales` | `IUbicacionesArchivos`: carpeta del ejecutable (y `config.json`), de `usuarios.sec` e índice, del log de auditoría y del estado local `%LOCALAPPDATA%\IncidentesTrafico`. La app no usa `%APPDATA%` (Roaming) |
+| `UbicacionesLocales` | `IUbicacionesArchivos`: carpeta del ejecutable (y `config.json`), de `usuarios.sec` e índice, del log de auditoría y del estado local `%LOCALAPPDATA%\CeMSe.ControlFlota`. La app no usa `%APPDATA%` (Roaming) |
 
 ### 4.4 Archivo de usuarios — `Seguridad/`
 
@@ -367,7 +367,7 @@ Verificaciones de `Cargar()`:
 
 ### 4.5 Estado local — `Seguridad/EstadoLocal.cs`
 
-Carpeta `%LOCALAPPDATA%\IncidentesTrafico`, que se puede escribir sin permisos de administrador:
+Carpeta `%LOCALAPPDATA%\CeMSe.ControlFlota`, que se puede escribir sin permisos de administrador:
 
 | Archivo | Contenido |
 |---|---|
@@ -397,13 +397,13 @@ Escribe el log y lo lee para la pantalla de Auditoría (`LectorAuditoriaArchivo`
 
 > Si `usuarios.sec` no es confiable, no hay clave verificada para cifrar y el evento no se registra. En ese caso la aplicación tampoco deja iniciar sesión.
 >
-> Si `usuarios.sec` **no existe**, se usan la clave y el log de `instalacion-anclada.json`. Así el evento `ReinstalacionUsuarios` queda cifrado para el Auditor anterior: el nuevo Administrador no puede leerlo. Límite conocido: quien borre también `%LOCALAPPDATA%\IncidentesTrafico` evita el aviso; para eso, quitar permiso de borrado en la carpeta de SharePoint y conservar su historial de versiones.
+> Si `usuarios.sec` **no existe**, se usan la clave y el log de `instalacion-anclada.json`. Así el evento `ReinstalacionUsuarios` queda cifrado para el Auditor anterior: el nuevo Administrador no puede leerlo. Límite conocido: quien borre también `%LOCALAPPDATA%\CeMSe.ControlFlota` evita el aviso; para eso, quitar permiso de borrado en la carpeta de SharePoint y conservar su historial de versiones.
 
 ---
 
 ## 5. Presentación y UI
 
-### 5.1 Presentación (`src/IncidentesTrafico.Presentacion`)
+### 5.1 Presentación (`src/CeMSe.ControlFlota.Presentacion`)
 
 **Navegación** (`Navegacion/Navegacion.cs`):
 
@@ -443,12 +443,12 @@ El menú muestra "Viajes" e "Incidencias" a todo nivel con `Permiso.ProcesarArch
 
 `IServicioDialogos` abre archivos, elige carpetas, confirma e informa.
 
-### 5.2 UI (`src/IncidentesTrafico.UI`)
+### 5.2 UI (`src/CeMSe.ControlFlota.UI`)
 
 | Archivo | Responsabilidad |
 |---|---|
 | `App.xaml` | Une `Recursos/Estilos.xaml` y los diccionarios de vistas |
-| `App.xaml.cs` | **Instancia única** con el mutex `Local\IncidentesTrafico.InstanciaUnica`; registro de servicios (DI); **errores no previstos**: `DispatcherUnhandledException` se guarda en el log técnico, se marca como manejado y se avisa con la ruta del log (la app sigue abierta); `AppDomain.UnhandledException` y `TaskScheduler.UnobservedTaskException` también van al log; `FlujoSesion.IrAlInicio()`. **Inactividad**: `InputManager.PreProcessInput` avisa a `ControlInactividad` con cada tecla, clic o rueda del ratón, y un `DispatcherTimer` de 30 s llama a `FlujoSesion.RevisarInactividad()`. Al salir, `FlujoSesion.AlSalir()` registra el cierre y borra las claves de memoria |
+| `App.xaml.cs` | **Instancia única** con el mutex `Local\CeMSe.ControlFlota.InstanciaUnica`; registro de servicios (DI); **errores no previstos**: `DispatcherUnhandledException` se guarda en el log técnico, se marca como manejado y se avisa con la ruta del log (la app sigue abierta); `AppDomain.UnhandledException` y `TaskScheduler.UnobservedTaskException` también van al log; `FlujoSesion.IrAlInicio()`. **Inactividad**: `InputManager.PreProcessInput` avisa a `ControlInactividad` con cada tecla, clic o rueda del ratón, y un `DispatcherTimer` de 30 s llama a `FlujoSesion.RevisarInactividad()`. Al salir, `FlujoSesion.AlSalir()` registra el cierre y borra las claves de memoria |
 | `Vistas/AccesoVistas.xaml` (inicio de sesión) | Muestra `Mensaje` arriba del formulario, por ejemplo el aviso de cierre por inactividad |
 | `MainWindow.xaml` | Barra de estado (usuario, máquina y versión) y un `ContentControl` enlazado a `VistaModeloActual` |
 | `Vistas/AccesoVistas.xaml` | `DataTemplate` de primer uso, clave de recuperación, archivo inválido, inicio de sesión, recuperación, cambio de contraseña y reautorización |
@@ -475,7 +475,7 @@ Registro de dependencias (`App.ConfigurarServicios`):
 | `Infraestructura.Pruebas` | `EscritoresSalidaPruebas`, `CarpetasDeSalidaPruebas` (carpeta válida sin rastro, dirección web rechazada, carpeta inexistente, nombres al estilo SharePoint y ruta de más de 260 caracteres, bloqueo momentáneo que se reintenta, bloqueo permanente con mensaje y sin temporales), `Seguridad/RepositorioUsuariosArchivoPruebas` con **criptografía real** (1 000 iteraciones): archivo ilegible a simple vista, claves por nivel, cambio de contraseña sin clave de firma, subir y bajar de nivel, restablecer, desactivar, autorizar máquina, archivo alterado, archivo reemplazado por otro firmado con otra clave, credencial copiada de otra cuenta, estructura editada, conflicto de versión, recuperación. `Seguridad/RegistroAuditoriaArchivoPruebas` (eventos cifrados y encadenados, línea borrada detectada, cola local cuando no hay acceso), `Seguridad/EstadoLocalPruebas` y `Aceptacion/` |
 | `Presentacion.Pruebas` | `ShellVistaModeloPruebas`, `FlujoAccesoPruebas` (asistente → clave → inicio de sesión, errores del asistente, menú por nivel, credenciales incorrectas, cambio obligatorio, reautorización, cerrar sesión) y `UsuariosVistaModeloPruebas`. Reutiliza `Dobles.cs` de Aplicación mediante un `<Compile Include … Link>` |
 
-### 6.1 Pruebas de aceptación — `tests/IncidentesTrafico.Infraestructura.Pruebas/Aceptacion/`
+### 6.1 Pruebas de aceptación — `tests/CeMSe.ControlFlota.Infraestructura.Pruebas/Aceptacion/`
 
 | Prueba | Verifica |
 |---|---|
@@ -517,7 +517,7 @@ dotnet test
 ```
 
 ```powershell
-dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
+dotnet publish src/CeMSe.ControlFlota.UI -c Release -o dist/CeMSe.ControlFlota
 ```
 
 ---
@@ -573,7 +573,7 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 
 | Tema | Referencia |
 |---|---|
-| Una reinstalación también borrando `%LOCALAPPDATA%\IncidentesTrafico` no deja aviso (se mitiga con permisos y versiones en SharePoint) | §4.6 |
+| Una reinstalación también borrando `%LOCALAPPDATA%\CeMSe.ControlFlota` no deja aviso (se mitiga con permisos y versiones en SharePoint) | §4.6 |
 | **Retención de la auditoría (no prioritario; próximas fases de entrega).** Exportar y depurar los eventos de más de 6 meses (D-10), solo Administrador (`Permiso.DepurarAuditoria`, ya definido). A considerar al diseñarlo: borrar líneas rompe la cadena de hashes, así que la depuración debe dejar un evento de corte (por ejemplo `AuditoriaDepurada`, con la última secuencia y el hash eliminados) para que la pantalla siga mostrando la cadena como íntegra; la exportación debe quedar cifrada igual que el log | Plan §7, fase 2 |
 | Bloqueo `.lock` para dos administradores que editen a la vez | R-17. Hoy se detecta el conflicto por versión y se pide repetir |
 | Columna "Último acceso" en Usuarios (docs/01 §5.5, sale del log de auditoría). No se hizo todavía: descifrar todo el log en cada recarga sería lento con meses de eventos; conviene resolverla junto con la retención | Plan §5.5 |
@@ -599,7 +599,7 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-23 | Índice de turnos procesados (`HistorialTurnos`, `IndiceTurnosArchivo`, `HuellaArchivosSha256`): aviso y confirmación antes de repetir un turno o un reporte, auditado como `Repetido`. La pantalla de proceso recuerda la última carpeta de salida (`PreferenciasLocales`) (§3.2, §4.3, §4.5, §5.1, §10) |
 | 2026-11-23 | Usuarios: búsqueda, "Mostrar inactivos", resumen, texto de la selección y botón "Desactivar"/"Reactivar" según el estado real (antes un usuario activo con contraseña temporal se trataba como inactivo). Nueva pantalla "Archivos del programa" (solo Administrador, `Permiso.VerArchivosDelPrograma`) para abrir cada carpeta (§2.6, §3.3, §4.3, §5.1, §10) |
 | 2026-11-23 | Auditoría: un evento que no se puede descifrar con la clave actual (instalación anterior) ya no se presenta como alteración. `EventoLeido.Legible`, `LecturaAuditoria.NoLegibles` y nuevo mensaje en la pantalla (§3.2, §4.6, §5.1). Hallado en la prueba manual de punta a punta |
-| 2026-11-23 | Log técnico propio (`LogTecnico`, sin Serilog: no agrega dependencias) en `%LOCALAPPDATA%\IncidentesTrafico\logs`, con retención de 6 meses, y captura global de errores no previstos en la UI (§4.5, §5.2, §10) |
+| 2026-11-23 | Log técnico propio (`LogTecnico`, sin Serilog: no agrega dependencias) en `%LOCALAPPDATA%\CeMSe.ControlFlota\logs`, con retención de 6 meses, y captura global de errores no previstos en la UI (§4.5, §5.2, §10) |
 | 2026-11-23 | Carpeta de auditoría configurable desde "Archivos del programa" (`CambioCarpetaAuditoria`, `IArchivoAuditoria` en `RegistroAuditoriaArchivo`): mueve el log completo y registra `CarpetaAuditoriaCambiada`. El lector `.csv` queda en espera de ejemplos (§3.3, §5.1, §10) |
 | 2026-11-23 | `CambioCarpetaAuditoria.Validar`: la pantalla revisa la carpeta antes de pedir confirmación y explica de inmediato por qué no sirve (§3.3, §5.1) |
 | 2026-11-23 | R-17: el Inicio del Administrador avisa de copias en conflicto de OneDrive (`AvisosAdministrador`, `CopiasEnConflictoOneDrive`) (§3.3, §4.3, §5.1) |
@@ -616,3 +616,4 @@ dotnet publish src/IncidentesTrafico.UI -c Release -o dist/IncidentesTrafico
 | 2026-11-29 | Fuera de base y estado de vehículo (docs/06 §6b, §6c): `FilaFueraDeBase`, `ILectorReporteBodega.LeerFueraDeBase`, `RegistroSalud.SalidaBase`/`FueraDeBase`/`MasDeOchoSemanasFuera`/`EstadoVehiculo`, `UbicacionUnidad.Estado` con `LimiteOciosa` (3 días) y `LimiteViajeLargo` (2 días); 3 columnas más en la salida y conteos en el Resumen (§2.7, §4.3) |
 | 2026-11-29 | Estado de vehículo: `EnViajeLargo` solo de más de 2 a 5 días fuera de base; más de 5 días (o sin salida en el reporte) es `MasDeCincoDiasFuera` (`UbicacionUnidad.LimiteFueraDeBase`) |
 | 2026-11-29 | La pantalla de Salud de equipo resume también unidades en bodega, ociosas y con más de 5 días fuera de base (`SaludEquipoVistaModelo`) |
+| 2026-11-29 | La aplicación se renombra **CeMSe Control de Flota**: carpetas, proyectos, namespaces y solución pasan de `IncidentesTrafico.*` a `CeMSe.ControlFlota.*`; el exe es `CeMSe.ControlFlota.exe` y el título "CeMSe Control de Flota v…". `EstadoLocal.DelUsuario` llama a `MigrarCarpetaAnterior`, que mueve `%LOCALAPPDATA%\IncidentesTrafico` a `%LOCALAPPDATA%\CeMSe.ControlFlota` (o solo los archivos que falten, sin sobrescribir). El formato y la clave de ofuscación de `usuarios.sec` conservan el texto "IncidentesTrafico" para que los archivos existentes sigan abriendo |
