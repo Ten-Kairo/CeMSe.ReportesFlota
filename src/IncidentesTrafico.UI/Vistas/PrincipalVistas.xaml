@@ -130,6 +130,11 @@
           <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirCamarasCommand}" Margin="8,0,0,0" />
           <TextBox Text="{Binding RutaCamaras}" IsReadOnly="True" />
         </DockPanel>
+        <TextBlock Text="Reporte de utilización de flotilla (Bodegas MByL, unidades sin movimiento / fuera de base)" Style="{StaticResource Etiqueta}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirBodegaCommand}" Margin="8,0,0,0" />
+          <TextBox Text="{Binding RutaBodega}" IsReadOnly="True" />
+        </DockPanel>
         <TextBlock Text="Carpeta de salida (local, de red o de SharePoint sincronizada)" Style="{StaticResource Etiqueta}" />
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirCarpetaSalidaCommand}" Margin="8,0,0,0" />

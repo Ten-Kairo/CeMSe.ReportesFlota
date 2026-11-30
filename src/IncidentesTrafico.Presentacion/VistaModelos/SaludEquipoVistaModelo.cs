@@ -30,6 +30,9 @@ public sealed partial class SaludEquipoVistaModelo(
     private string _rutaCamaras = string.Empty;
 
     [ObservableProperty]
+    private string _rutaBodega = string.Empty;
+
+    [ObservableProperty]
     private string _carpetaSalida = preferencias.CarpetaSalida(ProcesarSaludEquipo.NombreProceso) ?? string.Empty;
 
     [ObservableProperty]
@@ -66,6 +69,15 @@ public sealed partial class SaludEquipoVistaModelo(
     }
 
     [RelayCommand]
+    private void ElegirBodega()
+    {
+        if (dialogos.SeleccionarArchivos("Reporte de utilización de flotilla (Bodegas MByL)", FiltroExcel).FirstOrDefault() is { } ruta)
+        {
+            RutaBodega = ruta;
+        }
+    }
+
+    [RelayCommand]
     private void ElegirCarpetaSalida()
     {
         if (dialogos.SeleccionarCarpeta("Carpeta de salida de Salud de equipo") is { } carpeta)
@@ -93,6 +105,11 @@ public sealed partial class SaludEquipoVistaModelo(
             faltantes.Add("Elige el reporte de cámaras.");
         }
 
+        if (string.IsNullOrWhiteSpace(RutaBodega))
+        {
+            faltantes.Add("Elige el reporte de utilización de flotilla (bodega).");
+        }
+
         if (string.IsNullOrWhiteSpace(CarpetaSalida))
         {
             faltantes.Add("Elige la carpeta de salida.");
@@ -108,7 +125,7 @@ public sealed partial class SaludEquipoVistaModelo(
         using var ocupado = inactividad.Ocupado();
         try
         {
-            var solicitud = new SolicitudSaludEquipo(RutaGps, RutaCamaras, CarpetaSalida, ReemplazarExistente);
+            var solicitud = new SolicitudSaludEquipo(RutaGps, RutaCamaras, RutaBodega, CarpetaSalida, ReemplazarExistente);
             var resultado = await Task.Run(() => proceso.Ejecutar(solicitud)).ConfigureAwait(true);
             Mostrar(resultado);
         }
@@ -130,7 +147,7 @@ public sealed partial class SaludEquipoVistaModelo(
             return;
         }
 
-        registro.SaludEquipoProcesado(resultado, [RutaGps, RutaCamaras]);
+        registro.SaludEquipoProcesado(resultado, [RutaGps, RutaCamaras, RutaBodega]);
         preferencias.GuardarCarpetaSalida(ProcesarSaludEquipo.NombreProceso, CarpetaSalida);
         var optimas = datos.Registros.Count(r => r.EstadoGeneral == EstadoGeneral.Optimo);
         Resultado =

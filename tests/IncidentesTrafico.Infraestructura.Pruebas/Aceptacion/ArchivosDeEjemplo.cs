@@ -27,7 +27,10 @@ internal static class ArchivosDeEjemplo
 
     public static string SaludCamaras => Ruta("Salud de equipo", "Origenes", "La última información en línea_1795733070.xlsx");
 
-    public static bool SaludDisponible => Carpeta is not null && File.Exists(SaludGps) && File.Exists(SaludCamaras);
+    public static string SaludBodega =>
+        Ruta("Salud de equipo", "Origenes", "8 semanas iconn_Bodegas_MByL_Utilizacion_de_flotilla_26-11-2026_18-24-37.xlsx");
+
+    public static bool SaludDisponible => Carpeta is not null && File.Exists(SaludGps) && File.Exists(SaludCamaras) && File.Exists(SaludBodega);
 
     public static bool ViajesDisponibles => Carpeta is not null && File.Exists(ViajesEntrada) && File.Exists(ViajesSalida);
 

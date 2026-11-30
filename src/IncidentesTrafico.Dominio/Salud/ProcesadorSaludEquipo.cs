@@ -21,7 +21,8 @@ public enum EstadoGeneral
 }
 
 /// <summary>Renglón del reporte de GPS: <c>Agrupación</c> y <c>Último mensaje</c> tal como vienen.</summary>
-public sealed record FilaGps(int Fila, string Agrupacion, string? UltimoMensaje);
+/// <param name="Ubicacion">Solo para clasificar dónde está la unidad; nunca se copia a la salida si es una dirección.</param>
+public sealed record FilaGps(int Fila, string Agrupacion, string? UltimoMensaje, string? Ubicacion = null);
 
 /// <summary>Renglón del reporte de cámaras: matrícula, flota y último tiempo en línea tal como vienen.</summary>
 public sealed record FilaCamara(int Fila, string Matricula, string? Flota, string? UltimoEnLinea);
@@ -39,7 +40,11 @@ public sealed record RegistroSalud(
     DateTime? UltimoCamara,
     TimeSpan? SinReportarCamara,
     EstadoEquipo EstadoCamara,
-    EstadoGeneral EstadoGeneral);
+    EstadoGeneral EstadoGeneral,
+    LugarUnidad Lugar = LugarUnidad.SinGps,
+    string? Geocerca = null,
+    DateTime? EntradaBodega = null,
+    TimeSpan? DentroDeBase = null);
 
 /// <param name="SinNumero">Nombres que no traen número de unidad: van en su propio renglón y se listan aparte (S-D04).</param>
 public sealed record ResultadoSalud(
@@ -55,8 +60,10 @@ public static partial class ProcesadorSaludEquipo
     public static readonly TimeSpan LimiteSinFuncionar = TimeSpan.FromDays(5);
 
     /// <param name="flotillas">Catálogo para la flotilla de cada unidad, por el nombre de su equipo GPS (null: sin flotilla).</param>
+    /// <param name="bodega">Hoja "Unidades sin movimiento": la entrada a bodega más reciente de cada unidad da los días dentro de base.</param>
     public static ResultadoSalud Procesar(
-        IEnumerable<FilaGps> gps, IEnumerable<FilaCamara> camaras, DateTime horaProceso, CatalogoFlotillas? flotillas = null)
+        IEnumerable<FilaGps> gps, IEnumerable<FilaCamara> camaras, DateTime horaProceso, CatalogoFlotillas? flotillas = null,
+        IEnumerable<FilaBodega>? bodega = null)
     {
         ArgumentNullException.ThrowIfNull(gps);
         ArgumentNullException.ThrowIfNull(camaras);
@@ -90,10 +97,11 @@ public static partial class ProcesadorSaludEquipo
             }
         }
 
+        var entradas = UltimasEntradas(bodega);
         var registros = porGps.Keys.Union(porCamara.Keys).Order()
-            .Select(n => Registro(n, porGps.GetValueOrDefault(n), porCamara.GetValueOrDefault(n), proceso, flotillas))
-            .Concat(sinNumeroGps.Select(g => Registro(null, g, null, proceso, flotillas)))
-            .Concat(sinNumeroCamara.Select(c => Registro(null, null, c, proceso, flotillas)))
+            .Select(n => Registro(n, porGps.GetValueOrDefault(n), porCamara.GetValueOrDefault(n), proceso, flotillas, entradas))
+            .Concat(sinNumeroGps.Select(g => Registro(null, g, null, proceso, flotillas, entradas)))
+            .Concat(sinNumeroCamara.Select(c => Registro(null, null, c, proceso, flotillas, entradas)))
             .ToList();
 
         return new ResultadoSalud(
@@ -149,7 +157,8 @@ public static partial class ProcesadorSaludEquipo
 
     private static bool Reporta(EstadoEquipo e) => e is EstadoEquipo.Funcionando or EstadoEquipo.RevisarEquipo;
 
-    private static RegistroSalud Registro(int? numero, FilaGps? gps, FilaCamara? camara, DateTime proceso, CatalogoFlotillas? flotillas)
+    private static RegistroSalud Registro(
+        int? numero, FilaGps? gps, FilaCamara? camara, DateTime proceso, CatalogoFlotillas? flotillas, Dictionary<int, DateTime> entradas)
     {
         var ultimoGps = Fecha(gps?.UltimoMensaje);
         var ultimoCamara = Fecha(camara?.UltimoEnLinea);
@@ -157,10 +166,33 @@ public static partial class ProcesadorSaludEquipo
         var tCamara = SinReportar(ultimoCamara, proceso);
         var eGps = Estado(tGps);
         var eCamara = Estado(tCamara);
+        var (lugar, geocerca) = gps is null ? (LugarUnidad.SinGps, null) : UbicacionUnidad.Clasificar(gps.Ubicacion);
+        DateTime? entrada = lugar == LugarUnidad.EnBodega && numero is { } u && entradas.TryGetValue(u, out var e) ? e : null;
         return new RegistroSalud(
             numero, gps?.Agrupacion, camara?.Matricula, flotillas?.Buscar(gps?.Agrupacion),
-            ultimoGps, tGps, eGps, ultimoCamara, tCamara, eCamara, General(eGps, eCamara));
+            ultimoGps, tGps, eGps, ultimoCamara, tCamara, eCamara, General(eGps, eCamara))
+        { Lugar = lugar, Geocerca = geocerca, EntradaBodega = entrada, DentroDeBase = SinReportar(entrada, proceso) };
     }
+
+    /// <summary>La entrada a bodega más reciente por unidad, aunque esa estancia ya se haya cerrado (docs/06 §6b).</summary>
+    private static Dictionary<int, DateTime> UltimasEntradas(IEnumerable<FilaBodega>? bodega)
+    {
+        var entradas = new Dictionary<int, DateTime>();
+        foreach (var b in bodega ?? [])
+        {
+            if (NumeroUnidad(b.NumeroVehiculo) is { } n && FechaBodega(b.EntradaBodega) is { } f
+                && (!entradas.TryGetValue(n, out var actual) || f > actual))
+            {
+                entradas[n] = f;
+            }
+        }
+
+        return entradas;
+    }
+
+    private static DateTime? FechaBodega(string? texto) =>
+        DateTime.TryParseExact(texto?.Trim(), ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var f)
+            ? f : Fecha(texto);
 
     /// <summary>Sin segundos; si el reporte es posterior a la hora del proceso, cuenta cero (S-01).</summary>
     private static TimeSpan? SinReportar(DateTime? ultimo, DateTime proceso)

@@ -9,7 +9,7 @@ public class ProcesarSaludEquipoPruebas
     private const string Carpeta = @"C:\salida";
 
     private sealed class Dobles(string[]? existentes = null)
-        : ILectorReporteGps, ILectorReporteCamaras, IEscritorSaludEquipo, IReloj, ISistemaArchivos
+        : ILectorReporteGps, ILectorReporteCamaras, ILectorReporteBodega, IEscritorSaludEquipo, IReloj, ISistemaArchivos
     {
         public ResultadoSalud? Escrito { get; private set; }
 
@@ -19,13 +19,15 @@ public class ProcesarSaludEquipoPruebas
 
         public Seguridad.FlotillasEnMemoria Flotillas { get; } = new();
 
-        public ProcesarSaludEquipo Caso() => new(this, this, this, this, this, Flotillas);
+        public ProcesarSaludEquipo Caso() => new(this, this, this, this, this, this, Flotillas);
 
         IReadOnlyList<FilaGps> ILectorReporteGps.Leer(string ruta) => Error is null
             ? [new(2, "4146 MTY", "29/11/2026 10:00:00"), new(3, "860369055162505(404150)", "29/11/2026 10:00:00")]
             : throw new ArchivoEntradaInvalidoException(Error);
 
         IReadOnlyList<FilaCamara> ILectorReporteCamaras.Leer(string ruta) => [new(2, "ICONN-4146", "ICONN>ICONN - Monterrey", "29/11/2026 09:00:00")];
+
+        IReadOnlyList<FilaBodega> ILectorReporteBodega.Leer(string ruta) => [new(2, "4146 MTY", "2026-11-25 08:00:00")];
 
         public void Escribir(string ruta, ResultadoSalud resultado) => Escrito = resultado;
 
@@ -39,7 +41,7 @@ public class ProcesarSaludEquipoPruebas
     {
         var dobles = new Dobles();
 
-        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", Carpeta, false));
+        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", "bodega.xlsx", Carpeta, false));
 
         Assert.True(r.Exitoso, string.Join(" ", r.Errores));
         Assert.Equal(Path.Combine(Carpeta, "Salud de equipo 2026-11-29 1605.xlsx"), r.RutaSalida);
@@ -52,7 +54,7 @@ public class ProcesarSaludEquipoPruebas
     {
         var dobles = new Dobles();
 
-        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", Carpeta, false));
+        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", "bodega.xlsx", Carpeta, false));
 
         Assert.Same(CatalogoFlotillas.Inicial, dobles.Flotillas.Guardado);
         Assert.Contains(r.Avisos, a => a.Contains("catálogo de flotillas", StringComparison.Ordinal));
@@ -65,7 +67,7 @@ public class ProcesarSaludEquipoPruebas
         var dobles = new Dobles();
         dobles.Flotillas.Guardado = new CatalogoFlotillas([new Flotilla("MTY", "Monterrey Centro", "CDI", "Noreste", "Monterrey")]);
 
-        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", Carpeta, false));
+        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", "bodega.xlsx", Carpeta, false));
 
         Assert.DoesNotContain(r.Avisos, a => a.Contains("catálogo de flotillas", StringComparison.Ordinal));
         Assert.Equal("Monterrey Centro", dobles.Escrito!.Registros.Single(x => x.Unidad == 4146).Flotilla!.Nombre);
@@ -76,8 +78,8 @@ public class ProcesarSaludEquipoPruebas
     {
         var existente = Path.Combine(Carpeta, "Salud de equipo 2026-11-29 1605.xlsx");
 
-        Assert.Contains("Ya existe", new Dobles([existente]).Caso().Ejecutar(new SolicitudSaludEquipo("g", "c", Carpeta, false)).Errores[0], StringComparison.Ordinal);
-        Assert.True(new Dobles([existente]).Caso().Ejecutar(new SolicitudSaludEquipo("g", "c", Carpeta, true)).Exitoso);
+        Assert.Contains("Ya existe", new Dobles([existente]).Caso().Ejecutar(new SolicitudSaludEquipo("g", "c", "bodega.xlsx", Carpeta, false)).Errores[0], StringComparison.Ordinal);
+        Assert.True(new Dobles([existente]).Caso().Ejecutar(new SolicitudSaludEquipo("g", "c", "bodega.xlsx", Carpeta, true)).Exitoso);
     }
 
     [Fact]
@@ -85,7 +87,7 @@ public class ProcesarSaludEquipoPruebas
     {
         var dobles = new Dobles { Error = "\"gps.xlsx\" no tiene la hoja \"Últimos datos de la unidad\". ¿Es el reporte correcto?" };
 
-        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "c", Carpeta, false));
+        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "c", "bodega.xlsx", Carpeta, false));
 
         Assert.False(r.Exitoso);
         Assert.Contains("¿Es el reporte correcto?", r.Errores[0], StringComparison.Ordinal);

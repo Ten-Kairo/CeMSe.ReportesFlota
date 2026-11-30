@@ -134,6 +134,7 @@ public partial class App : Application
         servicios.AddSingleton<IEscritorBitacora, EscritorBitacoraExcel>();
         servicios.AddSingleton<ILectorReporteGps, LectorReporteGps>();
         servicios.AddSingleton<ILectorReporteCamaras, LectorReporteCamaras>();
+        servicios.AddSingleton<ILectorReporteBodega, LectorReporteBodega>();
         servicios.AddSingleton<IEscritorSaludEquipo, EscritorSaludEquipo>();
         servicios.AddSingleton<IRepositorioFlotillas, RepositorioFlotillasArchivo>();
         servicios.AddSingleton<ILectorFlotillas, LectorFlotillasExcel>();

@@ -6,26 +6,52 @@ using IncidentesTrafico.Dominio.Salud;
 namespace IncidentesTrafico.Infraestructura.Excel;
 
 /// <summary>
-/// GPS: hoja "Últimos datos de la unidad" (la hoja "Content" es la portada). Solo se leen "Agrupación" y "Último mensaje":
-/// la ubicación y las coordenadas son direcciones reales y no se usan.
+/// GPS: hoja "Últimos datos de la unidad" (la hoja "Content" es la portada). Solo se leen "Agrupación", "Último mensaje" y
+/// "Ubicación"; esta última solo para clasificar dónde está la unidad (las direcciones no se copian). Las coordenadas no se leen.
 /// </summary>
 public sealed class LectorReporteGps : ILectorReporteGps
 {
     private const string Hoja = "Últimos datos de la unidad";
     private const string Agrupacion = "Agrupación";
     private const string UltimoMensaje = "Último mensaje";
+    private const string Ubicacion = "Ubicación";
 
     public IReadOnlyList<FilaGps> Leer(string ruta)
     {
         var nombre = Path.GetFileName(ruta);
         using var libro = LibroExcel.Abrir(ruta);
         var hoja = LibroExcel.Hoja(libro, Hoja, nombre);
-        var columnas = LibroExcel.UbicarColumnas(hoja, [Agrupacion, UltimoMensaje], nombre);
+        var columnas = LibroExcel.UbicarColumnas(hoja, [Agrupacion, UltimoMensaje, Ubicacion], nombre);
         return LibroExcel.FilasDeDatos(hoja)
             .Select(f => (Fila: f.RowNumber(), Unidad: LibroExcel.Texto(f.Cell(columnas[Agrupacion]))?.Trim(),
-                Ultimo: LibroExcel.Texto(f.Cell(columnas[UltimoMensaje]))))
+                Ultimo: LibroExcel.Texto(f.Cell(columnas[UltimoMensaje])), Ubicacion: LibroExcel.Texto(f.Cell(columnas[Ubicacion]))))
             .Where(f => !string.IsNullOrEmpty(f.Unidad))
-            .Select(f => new FilaGps(f.Fila, f.Unidad!, f.Ultimo))
+            .Select(f => new FilaGps(f.Fila, f.Unidad!, f.Ultimo, f.Ubicacion))
+            .ToList();
+    }
+}
+
+/// <summary>
+/// Utilización de flotilla ("… Bodegas_MByL_Utilizacion_de_flotilla_…"): hoja "Unidades sin movimiento". Solo se leen el número
+/// de vehículo y la fecha de entrada a bodega. La hoja "Unidades fuera de base" no se analiza (docs/06 §6b).
+/// </summary>
+public sealed class LectorReporteBodega : ILectorReporteBodega
+{
+    private const string Hoja = "Unidades sin movimiento";
+    private const string Numero = "Numero vehiculo";
+    private const string Entrada = "Fecha de entrada a bodega";
+
+    public IReadOnlyList<FilaBodega> Leer(string ruta)
+    {
+        var nombre = Path.GetFileName(ruta);
+        using var libro = LibroExcel.Abrir(ruta);
+        var hoja = LibroExcel.Hoja(libro, Hoja, nombre);
+        var columnas = LibroExcel.UbicarColumnas(hoja, [Numero, Entrada], nombre);
+        return LibroExcel.FilasDeDatos(hoja)
+            .Select(f => (Fila: f.RowNumber(), Numero: LibroExcel.Texto(f.Cell(columnas[Numero]))?.Trim(),
+                Entrada: LibroExcel.Texto(f.Cell(columnas[Entrada]))))
+            .Where(f => !string.IsNullOrEmpty(f.Numero))
+            .Select(f => new FilaBodega(f.Fila, f.Numero!, f.Entrada))
             .ToList();
     }
 }
@@ -83,6 +109,7 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
         "Flotilla", "Dirección", "Región", "Plaza",
         "Último reporte GPS", "Tiempo sin reportar GPS", "Estado de GPS",
         "Último reporte cámara", "Tiempo sin reportar cámara", "Estado de cámara", "Estado general",
+        "Ubicación de la unidad", "Bodega, taller o corralón", "Entrada a bodega", "Dias dentro de base",
     ];
 
     private static readonly XLColor Verde = XLColor.FromHtml("#C6EFCE");
@@ -116,16 +143,28 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
             var general = hoja.Cell(fila, 16);
             general.Value = ProcesadorSaludEquipo.Texto(r.EstadoGeneral);
             general.Style.Fill.BackgroundColor = r.EstadoGeneral == EstadoGeneral.Optimo ? Verde : Rojo;
+            hoja.Cell(fila, 17).Value = UbicacionUnidad.Texto(r.Lugar);
+            hoja.Cell(fila, 18).Value = r.Geocerca;
+            if (r.EntradaBodega is { } entrada)
+            {
+                hoja.Cell(fila, 19).Value = entrada;
+            }
+
+            if (r.Lugar == LugarUnidad.EnBodega)
+            {
+                hoja.Cell(fila, 20).Value = r.DentroDeBase is { } dentro ? UbicacionUnidad.FormatoCorto(dentro) : UbicacionUnidad.SinEntradaEnBodega;
+            }
+
             fila++;
         }
 
         hoja.Column(1).Style.NumberFormat.Format = "dd/mm/yyyy";
-        foreach (var c in new[] { 2, 10, 13 })
+        foreach (var c in new[] { 2, 10, 13, 19 })
         {
             hoja.Column(c).Style.NumberFormat.Format = FormatosSalida.FechaHora;
         }
 
-        EscritorSalidaViajes.AjustarAnchos(hoja, 14, 18, 9, 22, 16, 20, 11, 12, 14, 18, 30, 15, 18, 30, 15, 17);
+        EscritorSalidaViajes.AjustarAnchos(hoja, 14, 18, 9, 22, 16, 20, 11, 12, 14, 18, 30, 15, 18, 30, 15, 17, 18, 34, 18, 34);
         HojaDeDatos.ConvertirEnTabla(hoja, "tblSaludEquipo", resultado.Registros.Count, Encabezados.Length);
         hoja.SheetView.FreezeRows(1);
         Resumen(libro, resultado);
@@ -179,6 +218,13 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
             renglones.Add(($"Cámara: {ProcesadorSaludEquipo.Texto(e)}", r.Registros.Count(x => x.EstadoCamara == e)));
         }
 
+        foreach (var l in Enum.GetValues<LugarUnidad>())
+        {
+            renglones.Add(($"Ubicación: {UbicacionUnidad.Texto(l)}", r.Registros.Count(x => x.Lugar == l)));
+        }
+
+        renglones.Add(("En bodega sin entrada en el reporte de bodega",
+            r.Registros.Count(x => x.Lugar == LugarUnidad.EnBodega && x.EntradaBodega is null)));
         renglones.Add(("Sin número de unidad (corregir en el origen)", r.SinNumero.Count == 0 ? "Ninguno" : string.Join(", ", r.SinNumero)));
 
         hoja.Cell(1, 1).Value = "Concepto";

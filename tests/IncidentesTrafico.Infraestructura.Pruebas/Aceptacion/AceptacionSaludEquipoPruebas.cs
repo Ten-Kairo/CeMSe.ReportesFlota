@@ -40,6 +40,23 @@ public sealed class AceptacionSaludEquipoPruebas : IDisposable
     }
 
     [FactConEjemplosSalud]
+    public void El_reporte_de_bodega_da_la_ubicacion_y_los_dias_dentro_de_base_del_prototipo()
+    {
+        var r = ProcesadorSaludEquipo.Procesar(
+            new LectorReporteGps().Leer(ArchivosDeEjemplo.SaludGps), new LectorReporteCamaras().Leer(ArchivosDeEjemplo.SaludCamaras),
+            new DateTime(2026, 11, 26, 18, 30, 0), bodega: new LectorReporteBodega().Leer(ArchivosDeEjemplo.SaludBodega));
+
+        var enBodega = r.Registros.Where(x => x.Lugar == LugarUnidad.EnBodega).ToList();
+        Assert.Equal(219, enBodega.Count);
+        Assert.Equal(130, enBodega.Count(x => x.Unidad is not null && x.EntradaBodega is null)); // el GPS sin número tampoco tiene entrada
+        Assert.All(enBodega, x => Assert.StartsWith("MByL", x.Geocerca, StringComparison.Ordinal));
+        Assert.Equal(LugarUnidad.EnTaller, r.Registros.Single(x => x.Unidad == 3382).Lugar);
+        Assert.Equal(LugarUnidad.EnRuta, r.Registros.Single(x => x.Unidad == 3508).Lugar); // calle "Talleres"
+        Assert.All(r.Registros.Where(x => x.Lugar == LugarUnidad.EnRuta), x => Assert.Null(x.Geocerca)); // no se copian direcciones
+        Assert.All(r.Registros.Where(x => x.Lugar != LugarUnidad.EnBodega), x => Assert.Null(x.EntradaBodega));
+    }
+
+    [FactConEjemplosSalud]
     public void La_salida_tiene_las_columnas_acordadas_y_el_resumen()
     {
         var r = ProcesadorSaludEquipo.Procesar(
@@ -51,7 +68,7 @@ public sealed class AceptacionSaludEquipoPruebas : IDisposable
 
         using var libro = new XLWorkbook(ruta);
         var hoja = libro.Worksheet("Salud de equipo");
-        Assert.Equal(EscritorSaludEquipo.Encabezados, Enumerable.Range(1, 16).Select(c => hoja.Cell(1, c).GetString()));
+        Assert.Equal(EscritorSaludEquipo.Encabezados, Enumerable.Range(1, EscritorSaludEquipo.Encabezados.Length).Select(c => hoja.Cell(1, c).GetString()));
         Assert.Equal(339, hoja.LastRowUsed()!.RowNumber());
         Assert.Equal(new DateTime(2026, 11, 26), hoja.Cell(2, 1).GetDateTime());
         Assert.Equal(new DateTime(2026, 11, 26, 16, 49, 0), hoja.Cell(2, 2).GetDateTime());

@@ -11,9 +11,10 @@ Unir el último reporte de los **GPS** y de las **cámaras** instalados en cada 
 | Archivo | Cómo se reconoce | Hoja | Columnas que se usan |
 |---|---|---|---|
 | GPS | Nombre que empieza con "Nacional … Ultima Posicion" | `Últimos datos de la unidad` (la hoja `Content` es la portada) | `Agrupación` (unidad, por ejemplo `4130 MEX CDC`), `Último mensaje` (`dd/mm/aaaa hh:mm:ss`, o `-----` si nunca reportó) |
+| Utilización de flotilla (bodega) | Nombre "… Bodegas_MByL_Utilizacion_de_flotilla_…" | `Unidades sin movimiento` | `Numero vehiculo`, `Fecha de entrada a bodega` (`aaaa-mm-dd hh:mm:ss`). La hoja "Unidades fuera de base" no se lee |
 | Cámaras | Nombre "La última información en línea…" | `La última información en línea` | `matrícula del vehículo` (por ejemplo `ICONN-4146`), `El último tiempo en línea` (`dd/mm/aaaa hh:mm:ss`), `Flota` (sucursal) |
 
-**No se leen**: la ubicación y las coordenadas del GPS (direcciones reales), la velocidad, el número de dispositivo de las cámaras y la duración sin conexión que trae el reporte (se recalcula contra la hora del proceso).
+Del GPS también se lee `Ubicación`, **solo para clasificar** dónde está la unidad (§6b); las direcciones y geocercas de clientes no se copian a la salida. **No se leen**: las coordenadas del GPS, la velocidad, el número de dispositivo de las cámaras y la duración sin conexión que trae el reporte (se recalcula contra la hora del proceso).
 
 ## 3. Unión
 
@@ -35,7 +36,7 @@ Unir el último reporte de los **GPS** y de las **cámaras** instalados en cada 
 
 Archivo `Salud de equipo <yyyy-MM-dd HHmm de la hora del proceso>.xlsx`. Hoja **Salud de equipo** (tabla `tblSaludEquipo`), un renglón por unidad, ordenado por número de unidad; al final, los equipos sin número de unidad:
 
-`Fecha del proceso` · `Fecha y hora del proceso` (fecha, hora y minutos) · `Unidad` · `Unidad en GPS` · `Unidad en cámara` · `Flotilla` · `Dirección` · `Región` · `Plaza` · `Último reporte GPS` · `Tiempo sin reportar GPS` · `Estado de GPS` · `Último reporte cámara` · `Tiempo sin reportar cámara` · `Estado de cámara` · `Estado general`
+`Fecha del proceso` · `Fecha y hora del proceso` (fecha, hora y minutos) · `Unidad` · `Unidad en GPS` · `Unidad en cámara` · `Flotilla` · `Dirección` · `Región` · `Plaza` · `Último reporte GPS` · `Tiempo sin reportar GPS` · `Estado de GPS` · `Último reporte cámara` · `Tiempo sin reportar cámara` · `Estado de cámara` · `Estado general` · `Ubicación de la unidad` · `Bodega, taller o corralón` · `Entrada a bodega` · `Dias dentro de base`
 
 Las dos primeras columnas repiten el mismo dato en todos los renglones, a propósito. Los estados llevan color (verde, amarillo, rojo, gris). Hoja **Resumen**: hora del proceso, unidades, cruce (ambos, solo GPS, solo cámara), conteos por estado y la lista de equipos sin número de unidad (S-D04).
 
@@ -49,9 +50,9 @@ Si ya existe una salida del mismo minuto, se pide marcar "Reemplazar". Cada ejec
 | 30/11 04:44 (+3 días 12 h) | 0 / 292 / 30 / 16 | 0 / 231 / 71 / 36 | 224 / 114 |
 | 01/12 22:44 (+5 días 6 h) | 0 / 0 / 322 / 16 | 0 / 0 / 302 / 36 | 0 / 338 |
 
-## 6b. Unidades sin movimiento (en definición, 2026-11-29)
+## 6b. Unidades sin movimiento (integrado el 2026-11-29, salvo "Estado de vehículo")
 
-Tercer reporte del mismo proceso: "Utilizacion de flotilla" de 8 semanas (`… Bodegas_MByL_Utilizacion_de_flotilla_….xlsx`), hoja **Unidades sin movimiento** (`Numero vehiculo`, `Fecha de entrada a bodega`, `Dias dentro de base`). Va en el mismo Excel de Salud de equipo. Probado solo con un prototipo fuera de la aplicación (`Ejemplos/Salud de equipo/Salud de equipo - prueba con bodega.xlsx`).
+Tercer reporte del mismo proceso: "Utilizacion de flotilla" de 8 semanas (`… Bodegas_MByL_Utilizacion_de_flotilla_….xlsx`), hoja **Unidades sin movimiento** (`Numero vehiculo`, `Fecha de entrada a bodega`, `Dias dentro de base`). Va en el mismo Excel de Salud de equipo. La pantalla de Salud de equipo pide los **tres** reportes (GPS, cámaras y utilización de flotilla). Con la muestra del 26/11: 219 unidades en bodega, 130 de ellas sin entrada en el reporte de bodega (más el GPS sin número de unidad).
 
 | Tema | Estado |
 |---|---|

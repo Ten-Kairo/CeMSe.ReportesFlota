@@ -8,10 +8,10 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 |---|---|---|---|
 | **Viajes** | Reporte de Viajes del turno | `Viajes T<turno> <fecha hora>.xlsx` + archivo de control | Por turno |
 | **Incidencias** | Lertek + Gorila del turno | `Incidencias T<turno> <fecha hora>.xlsx` + archivo de control | Por turno |
-| **Salud de equipo** | Último reporte de GPS ("Nacional … Ultima Posicion") + último reporte de cámaras ("La última información en línea") | `Salud de equipo <fecha hora>.xlsx`: un renglón por unidad con su flotilla, cuánto lleva cada equipo sin reportar, estado del GPS, de la cámara y estado general; hoja Resumen | En cualquier momento |
+| **Salud de equipo** | Último reporte de GPS ("Nacional … Ultima Posicion") + último reporte de cámaras ("La última información en línea") + utilización de flotilla ("Bodegas MByL", unidades sin movimiento) | `Salud de equipo <fecha hora>.xlsx`: un renglón por unidad con su flotilla, cuánto lleva cada equipo sin reportar, estado del GPS, de la cámara y estado general, ubicación (bodega, taller, corralón, en ruta) y días dentro de base; hoja Resumen | En cualquier momento |
 
 - **Turnos**: el Operador procesa el turno recién terminado; el Auditor y el Administrador, cualquier turno ya terminado. El domingo en la noche cualquier nivel procesa del sábado 23:00 al domingo 22:59, en tres archivos o en uno solo.
-- **Salud de equipo**: un equipo está *Funcionando* si reportó hace 3 días o menos, *Revisar equipo* si hace más de 3 y menos de 5, *Sin funcionar* si hace 5 o más y *No instalado* si no hay datos. La unidad es *Óptima* solo si sus dos equipos reportaron hace menos de 5 días. La flotilla, dirección, región y plaza salen del catálogo de flotillas, que el Auditor y el Administrador mantienen desde la aplicación. En definición: unidades sin movimiento en bodega (reporte de utilización de flotilla).
+- **Salud de equipo**: un equipo está *Funcionando* si reportó hace 3 días o menos, *Revisar equipo* si hace más de 3 y menos de 5, *Sin funcionar* si hace 5 o más y *No instalado* si no hay datos. La unidad es *Óptima* solo si sus dos equipos reportaron hace menos de 5 días. La flotilla, dirección, región y plaza salen del catálogo de flotillas, que el Auditor y el Administrador mantienen desde la aplicación. Pendiente: el estado de vehículo.
 
 ## Documentación
 
@@ -32,7 +32,7 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 | 2. Auditoría cifrada (pantalla, exportación a Excel, eventos de seguridad) | ✔ Hecha; falta la depuración de más de 6 meses |
 | Pantallas de proceso, calendario de turnos y archivos del programa | ✔ Hechas |
 | Salud de equipo (GPS + cámaras) y catálogo de flotillas | ✔ Hecho |
-| Unidades sin movimiento (bodega) y estado de vehículo | En definición |
+| Unidades sin movimiento (bodega): ubicación y días dentro de base | ✔ Hecho; el estado de vehículo, en definición |
 
 ## Estructura
 
