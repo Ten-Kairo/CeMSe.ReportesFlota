@@ -10,6 +10,14 @@ Cada versión se publica con `publicar.ps1`, que agrega aquí sus notas. En GitH
 
 <!-- versiones -->
 
+## [2.0.0] - 2026-11-29
+
+- Nombre nuevo: CeMSe Reportes de Flota (CeMSe.ReportesFlota.exe). Al abrir, mueve los archivos locales del nombre anterior.
+- usuarios.sec cambia de formato: hay que reemplazar el exe en todas las máquinas el mismo día.
+- Salud de equipo pide el reporte de utilización de flotilla y agrega ubicación de la unidad, días dentro y fuera de base y estado de vehículo.
+- Calendario: cada día muestra un cuadro con tres secciones, una por turno (verde, rojo o gris).
+- La Auditoría registra la versión del exe al iniciar sesión, y un exe más antiguo que el que ya usó la carpeta avisa que debe actualizarse.
+
 ## [1.2.0] - 2026-11-29
 
 Versiones anteriores a este registro, todavía con el nombre IncidentesTrafico:
