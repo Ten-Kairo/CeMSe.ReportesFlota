@@ -29,6 +29,8 @@ public class ProcesarSaludEquipoPruebas
 
         IReadOnlyList<FilaBodega> ILectorReporteBodega.Leer(string ruta) => [new(2, "4146 MTY", "2026-11-25 08:00:00")];
 
+        IReadOnlyList<FilaFueraDeBase> ILectorReporteBodega.LeerFueraDeBase(string ruta) => [new(2, "4146 MTY", "2026-11-27 09:00:00")];
+
         public void Escribir(string ruta, ResultadoSalud resultado) => Escrito = resultado;
 
         public bool Existe(string ruta) => existentes?.Contains(ruta) == true;

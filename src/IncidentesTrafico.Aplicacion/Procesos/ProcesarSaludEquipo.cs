@@ -16,10 +16,15 @@ public interface ILectorReporteCamaras
     IReadOnlyList<FilaCamara> Leer(string ruta);
 }
 
-/// <summary>Lee la hoja "Unidades sin movimiento" del reporte de utilización de flotilla (solo número de vehículo y entrada a bodega).</summary>
+/// <summary>
+/// Lee el reporte de utilización de flotilla: hoja "Unidades sin movimiento" (número de vehículo y entrada a bodega) y hoja
+/// "Unidades fuera de base" (número de vehículo y salida de base).
+/// </summary>
 public interface ILectorReporteBodega
 {
     IReadOnlyList<FilaBodega> Leer(string ruta);
+
+    IReadOnlyList<FilaFueraDeBase> LeerFueraDeBase(string ruta);
 }
 
 public interface IEscritorSaludEquipo
@@ -70,11 +75,13 @@ public sealed class ProcesarSaludEquipo(
         IReadOnlyList<FilaGps> gps;
         IReadOnlyList<FilaCamara> camaras;
         IReadOnlyList<FilaBodega> bodega;
+        IReadOnlyList<FilaFueraDeBase> fuera;
         try
         {
             gps = lectorGps.Leer(solicitud.RutaGps);
             camaras = lectorCamaras.Leer(solicitud.RutaCamaras);
             bodega = lectorBodega.Leer(solicitud.RutaBodega);
+            fuera = lectorBodega.LeerFueraDeBase(solicitud.RutaBodega);
         }
         catch (ArchivoEntradaInvalidoException ex)
         {
@@ -106,7 +113,7 @@ public sealed class ProcesarSaludEquipo(
             avisos.Add($"No se pudo leer el catálogo de flotillas; se usó el integrado al programa. {ex.Message}");
         }
 
-        var datos = ProcesadorSaludEquipo.Procesar(gps, camaras, ahora, catalogo, bodega);
+        var datos = ProcesadorSaludEquipo.Procesar(gps, camaras, ahora, catalogo, bodega, fuera);
         try
         {
             escritor.Escribir(ruta, datos);

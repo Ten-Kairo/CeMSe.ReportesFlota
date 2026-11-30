@@ -14,8 +14,25 @@ public enum LugarUnidad
     SinGps,
 }
 
+/// <summary>Estado de vehículo (docs/06 §6c).</summary>
+public enum EstadoVehiculo
+{
+    DetenidaEnTaller,
+    DetenidaEnCorralon,
+    RevisarEquipoGps,
+    EnBodegaOciosa,
+    EnBodega,
+    EnViajeLargo,
+    EnRuta,
+    SinUbicacion,
+    SinGps,
+}
+
 /// <summary>Renglón de la hoja "Unidades sin movimiento" del reporte de utilización de flotilla: una estancia en bodega.</summary>
 public sealed record FilaBodega(int Fila, string NumeroVehiculo, string? EntradaBodega);
+
+/// <summary>Renglón de la hoja "Unidades fuera de base": una salida de base (inicio de un viaje o de una estancia fuera).</summary>
+public sealed record FilaFueraDeBase(int Fila, string NumeroVehiculo, string? SalidaBase);
 
 /// <summary>
 /// Clasifica la columna "Ubicación" del GPS. Solo se conserva la clasificación y, si es bodega, taller o corralón, el nombre
@@ -24,6 +41,36 @@ public sealed record FilaBodega(int Fila, string NumeroVehiculo, string? Entrada
 public static class UbicacionUnidad
 {
     public const string SinEntradaEnBodega = "Sin entrada en el reporte de bodega";
+    /// <summary>El reporte de utilización cubre 8 semanas: si no trae la salida, la unidad lleva más tiempo fuera.</summary>
+    public const string SinSalidaEnReporte = "Más de 8 semanas fuera de base";
+
+    public static readonly TimeSpan LimiteOciosa = TimeSpan.FromDays(3);
+    public static readonly TimeSpan LimiteViajeLargo = TimeSpan.FromDays(2);
+
+    /// <summary>Estado de vehículo (docs/06 §6c), en el orden de la tabla.</summary>
+    public static EstadoVehiculo Estado(LugarUnidad lugar, EstadoEquipo gps, TimeSpan? dentroDeBase, TimeSpan? fueraDeBase) => lugar switch
+    {
+        LugarUnidad.EnTaller => EstadoVehiculo.DetenidaEnTaller,
+        LugarUnidad.EnCorralon => EstadoVehiculo.DetenidaEnCorralon,
+        LugarUnidad.SinGps => EstadoVehiculo.SinGps,
+        _ when gps is EstadoEquipo.SinFuncionar or EstadoEquipo.NoInstalado => EstadoVehiculo.RevisarEquipoGps,
+        LugarUnidad.EnBodega => dentroDeBase > LimiteOciosa ? EstadoVehiculo.EnBodegaOciosa : EstadoVehiculo.EnBodega,
+        LugarUnidad.EnRuta => fueraDeBase is null || fueraDeBase > LimiteViajeLargo ? EstadoVehiculo.EnViajeLargo : EstadoVehiculo.EnRuta,
+        _ => EstadoVehiculo.SinUbicacion,
+    };
+
+    public static string Texto(EstadoVehiculo estado) => estado switch
+    {
+        EstadoVehiculo.DetenidaEnTaller => "Detenida en taller",
+        EstadoVehiculo.DetenidaEnCorralon => "Detenida en corralón",
+        EstadoVehiculo.RevisarEquipoGps => "Revisar equipo GPS",
+        EstadoVehiculo.EnBodegaOciosa => "En bodega, ociosa",
+        EstadoVehiculo.EnBodega => "En bodega",
+        EstadoVehiculo.EnViajeLargo => "En viaje largo",
+        EstadoVehiculo.EnRuta => "En ruta",
+        EstadoVehiculo.SinUbicacion => "Sin ubicación",
+        _ => "Sin GPS",
+    };
 
     /// <returns>El lugar y la geocerca que se puede mostrar (null si es una dirección o geocerca de cliente).</returns>
     public static (LugarUnidad Lugar, string? Geocerca) Clasificar(string? ubicacion)

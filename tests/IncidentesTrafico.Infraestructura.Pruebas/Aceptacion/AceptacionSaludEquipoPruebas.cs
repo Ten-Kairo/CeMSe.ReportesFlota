@@ -44,7 +44,8 @@ public sealed class AceptacionSaludEquipoPruebas : IDisposable
     {
         var r = ProcesadorSaludEquipo.Procesar(
             new LectorReporteGps().Leer(ArchivosDeEjemplo.SaludGps), new LectorReporteCamaras().Leer(ArchivosDeEjemplo.SaludCamaras),
-            new DateTime(2026, 11, 26, 18, 30, 0), bodega: new LectorReporteBodega().Leer(ArchivosDeEjemplo.SaludBodega));
+            new DateTime(2026, 11, 26, 18, 30, 0), bodega: new LectorReporteBodega().Leer(ArchivosDeEjemplo.SaludBodega),
+            fueraDeBase: new LectorReporteBodega().LeerFueraDeBase(ArchivosDeEjemplo.SaludBodega));
 
         var enBodega = r.Registros.Where(x => x.Lugar == LugarUnidad.EnBodega).ToList();
         Assert.Equal(219, enBodega.Count);
@@ -54,6 +55,11 @@ public sealed class AceptacionSaludEquipoPruebas : IDisposable
         Assert.Equal(LugarUnidad.EnRuta, r.Registros.Single(x => x.Unidad == 3508).Lugar); // calle "Talleres"
         Assert.All(r.Registros.Where(x => x.Lugar == LugarUnidad.EnRuta), x => Assert.Null(x.Geocerca)); // no se copian direcciones
         Assert.All(r.Registros.Where(x => x.Lugar != LugarUnidad.EnBodega), x => Assert.Null(x.EntradaBodega));
+        Assert.All(enBodega, x => Assert.Null(x.SalidaBase));
+        Assert.Contains(r.Registros, x => x.FueraDeBase is not null);
+        Assert.Equal(EstadoVehiculo.DetenidaEnTaller, r.Registros.Single(x => x.Unidad == 3382).EstadoVehiculo);
+        var conteo = string.Join(", ", r.Registros.GroupBy(x => x.EstadoVehiculo).OrderBy(g => g.Key).Select(g => $"{g.Key}={g.Count()}"));
+        Console.WriteLine($"Estados de vehículo: {conteo}; más de 8 semanas fuera: {r.Registros.Count(x => x.MasDeOchoSemanasFuera)}");
     }
 
     [FactConEjemplosSalud]

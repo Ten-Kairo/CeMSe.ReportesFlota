@@ -33,7 +33,7 @@ public sealed class LectorReporteGps : ILectorReporteGps
 
 /// <summary>
 /// Utilización de flotilla ("… Bodegas_MByL_Utilizacion_de_flotilla_…"): hoja "Unidades sin movimiento". Solo se leen el número
-/// de vehículo y la fecha de entrada a bodega. La hoja "Unidades fuera de base" no se analiza (docs/06 §6b).
+/// de vehículo y la fecha de entrada a bodega; hoja "Unidades fuera de base": número de vehículo y salida de base (docs/06 §6b).
 /// </summary>
 public sealed class LectorReporteBodega : ILectorReporteBodega
 {
@@ -52,6 +52,20 @@ public sealed class LectorReporteBodega : ILectorReporteBodega
                 Entrada: LibroExcel.Texto(f.Cell(columnas[Entrada]))))
             .Where(f => !string.IsNullOrEmpty(f.Numero))
             .Select(f => new FilaBodega(f.Fila, f.Numero!, f.Entrada))
+            .ToList();
+    }
+
+    public IReadOnlyList<FilaFueraDeBase> LeerFueraDeBase(string ruta)
+    {
+        var nombre = Path.GetFileName(ruta);
+        using var libro = LibroExcel.Abrir(ruta);
+        var hoja = LibroExcel.Hoja(libro, "Unidades fuera de base", nombre);
+        var columnas = LibroExcel.UbicarColumnas(hoja, [Numero, "Salida de base"], nombre);
+        return LibroExcel.FilasDeDatos(hoja)
+            .Select(f => (Fila: f.RowNumber(), Numero: LibroExcel.Texto(f.Cell(columnas[Numero]))?.Trim(),
+                Salida: LibroExcel.Texto(f.Cell(columnas["Salida de base"]))))
+            .Where(f => !string.IsNullOrEmpty(f.Numero))
+            .Select(f => new FilaFueraDeBase(f.Fila, f.Numero!, f.Salida))
             .ToList();
     }
 }
@@ -110,6 +124,7 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
         "Último reporte GPS", "Tiempo sin reportar GPS", "Estado de GPS",
         "Último reporte cámara", "Tiempo sin reportar cámara", "Estado de cámara", "Estado general",
         "Ubicación de la unidad", "Bodega, taller o corralón", "Entrada a bodega", "Dias dentro de base",
+        "Salida de base", "Días fuera de base", "Estado de vehículo",
     ];
 
     private static readonly XLColor Verde = XLColor.FromHtml("#C6EFCE");
@@ -155,16 +170,32 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
                 hoja.Cell(fila, 20).Value = r.DentroDeBase is { } dentro ? UbicacionUnidad.FormatoCorto(dentro) : UbicacionUnidad.SinEntradaEnBodega;
             }
 
+            if (r.SalidaBase is { } salida)
+            {
+                hoja.Cell(fila, 21).Value = salida;
+            }
+
+            if (r.FueraDeBase is { } fuera)
+            {
+                hoja.Cell(fila, 22).Value = UbicacionUnidad.FormatoCorto(fuera);
+            }
+            else if (r.MasDeOchoSemanasFuera)
+            {
+                hoja.Cell(fila, 22).Value = UbicacionUnidad.SinSalidaEnReporte;
+            }
+
+            hoja.Cell(fila, 23).Value = UbicacionUnidad.Texto(r.EstadoVehiculo);
+
             fila++;
         }
 
         hoja.Column(1).Style.NumberFormat.Format = "dd/mm/yyyy";
-        foreach (var c in new[] { 2, 10, 13, 19 })
+        foreach (var c in new[] { 2, 10, 13, 19, 21 })
         {
             hoja.Column(c).Style.NumberFormat.Format = FormatosSalida.FechaHora;
         }
 
-        EscritorSalidaViajes.AjustarAnchos(hoja, 14, 18, 9, 22, 16, 20, 11, 12, 14, 18, 30, 15, 18, 30, 15, 17, 18, 34, 18, 34);
+        EscritorSalidaViajes.AjustarAnchos(hoja, 14, 18, 9, 22, 16, 20, 11, 12, 14, 18, 30, 15, 18, 30, 15, 17, 18, 34, 18, 34, 18, 30, 22);
         HojaDeDatos.ConvertirEnTabla(hoja, "tblSaludEquipo", resultado.Registros.Count, Encabezados.Length);
         hoja.SheetView.FreezeRows(1);
         Resumen(libro, resultado);
@@ -223,6 +254,12 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
             renglones.Add(($"Ubicación: {UbicacionUnidad.Texto(l)}", r.Registros.Count(x => x.Lugar == l)));
         }
 
+        foreach (var e in Enum.GetValues<EstadoVehiculo>())
+        {
+            renglones.Add(($"Estado de vehículo: {UbicacionUnidad.Texto(e)}", r.Registros.Count(x => x.EstadoVehiculo == e)));
+        }
+
+        renglones.Add(("Más de 8 semanas fuera de base", r.Registros.Count(x => x.MasDeOchoSemanasFuera)));
         renglones.Add(("En bodega sin entrada en el reporte de bodega",
             r.Registros.Count(x => x.Lugar == LugarUnidad.EnBodega && x.EntradaBodega is null)));
         renglones.Add(("Sin número de unidad (corregir en el origen)", r.SinNumero.Count == 0 ? "Ninguno" : string.Join(", ", r.SinNumero)));
