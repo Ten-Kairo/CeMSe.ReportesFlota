@@ -10,6 +10,11 @@ Cada versión se publica con `publicar.ps1`, que agrega aquí sus notas. En GitH
 
 <!-- versiones -->
 
+## [2.1.0] - 2026-11-29
+
+- Carpeta opcional del exe más reciente: el Administrador la establece en la configuración inicial o en Archivos del programa, y la puede vaciar.
+- Con la carpeta establecida, cada máquina compara su exe con el de la carpeta (SHA-256) al entrar y avisa si debe reemplazarlo.
+
 ## [2.0.0] - 2026-11-29
 
 - Nombre nuevo: CeMSe Reportes de Flota (CeMSe.ReportesFlota.exe). Al abrir, mueve los archivos locales del nombre anterior.
