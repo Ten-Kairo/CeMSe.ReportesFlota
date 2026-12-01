@@ -32,7 +32,7 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 ## Documentación
 
 - [Plan de diseño](docs/01-plan-diseno.md): arquitectura, flujo, interfaz, seguridad y auditoría.
-- [Dudas y riesgos](docs/02-dudas-y-riesgos.md): decisiones, riesgos de operación y cambios de alcance en espera.
+- [Dudas y riesgos](docs/02-dudas-y-riesgos.md): decisiones, riesgos de operación y cambios de alcance (CA-01 y CA-02 implementados, CA-03 en espera).
 - [Proceso Viajes](docs/03-proceso-viajes.md): reglas de Viajes, procesamiento por turno y quién procesa cada turno.
 - [Proceso Incidencias](docs/04-proceso-incidencias.md): Lertek + Gorila, reglas deducidas del script SQL.
 - [Documentación técnica](docs/05-documentacion-tecnica.md): cómo está construido el código, dónde vive cada regla y cómo extenderlo. Se actualiza con cada cambio de código.
@@ -41,18 +41,25 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 
 ## Estado
 
+Versión actual **2.1.2**, con 368 pruebas automáticas.
+
 | Fase | Estado |
 |---|---|
 | 0. Base de la solución y publicación portable | ✔ Hecha |
 | Motor de reglas de Viajes e Incidencias | ✔ Hecho, verificado contra los Excel de ejemplo |
-| 1. Seguridad (usuarios, login, niveles, máquinas autorizadas) | ✔ Hecha; varias máquinas con la misma carpeta de SharePoint |
+| 1. Seguridad (usuarios, login, niveles, máquinas autorizadas) | ✔ Hecha; varias máquinas con la misma carpeta de SharePoint (CA-01) |
 | 2. Auditoría cifrada (pantalla, exportación a Excel, eventos de seguridad) | ✔ Hecha; falta la depuración de más de 6 meses |
-| Pantallas de proceso, calendario de turnos y archivos del programa | ✔ Hechas |
+| Pantallas de proceso, calendario de turnos y archivos del programa | ✔ Hechas; reglas de turno por nivel (CA-02) |
 | Salud de equipo (GPS + cámaras) y catálogo de flotillas | ✔ Hecho |
 | Unidades dentro y fuera de base y estado de vehículo | ✔ Hecho, probado con el exe y los reportes del 26/11 |
+| Mensajes de la interfaz | ✔ Revisados con capturas de cada error, éxito, confirmación y aviso; los cuadros de diálogo bloquean la pantalla de atrás hasta responderse |
+| Versionado y actualización del exe | ✔ Hecho: script de publicación, release en GitHub con el exe de cada versión, CHANGELOG, versión en la bitácora, aviso de exe antiguo y carpeta opcional del exe más reciente |
+| Depuración en Visual Studio | ✔ Botón Ejecutar (F5) con la aplicación como proyecto de inicio |
 | Integración con Power BI, inventario de unidades (bajas) | Fuera de alcance por ahora; ideas en [docs/06 §6d](docs/06-proceso-salud-equipo.md) |
-| Versionado y actualización del exe (script de publicación, releases con el exe, CHANGELOG, versión en la bitácora, carpeta del exe más reciente) | ✔ Hecho; versión actual **2.1.2** |
-| Pendientes técnicos | Depuración de la auditoría, lector de CSV (en espera de ejemplos), bloqueo para administradores simultáneos, quitar el código temporal de migración de nombre cuando todas las máquinas usen el exe nuevo |
+| Bitácora e inicio de sesión en SQL (CA-03) | En espera; faltan los casos de uso ([docs/02 §3b](docs/02-dudas-y-riesgos.md)) |
+| Pendientes técnicos ([docs/05 §10](docs/05-documentacion-tecnica.md)) | Depuración de la auditoría y columna "Último acceso"; lector de CSV (en espera de ejemplos); bloqueo para administradores simultáneos; aviso si una reinstalación borra también `%LOCALAPPDATA%`; quitar el código temporal de migración de nombre cuando todas las máquinas usen el exe nuevo |
+| Pruebas en el entorno real | Pendientes: el exe en la PC de la empresa con SharePoint y dos máquinas con la misma carpeta; en pantalla, la configuración inicial completa y el cierre por inactividad |
+| Dudas con el solicitante | Catálogo de flotillas (`CDV` "Mayoreo Victoria", `TXR` "Tooreón"); dudas de Viajes, Incidencias y generales que hoy usan la propuesta por defecto ([docs/02](docs/02-dudas-y-riesgos.md), [docs/03](docs/03-proceso-viajes.md), [docs/04](docs/04-proceso-incidencias.md)) |
 
 ## Estructura
 
@@ -80,7 +87,7 @@ En Visual Studio se abre `CeMSe.ReportesFlota.slnx` y se depura con el botón Ej
 dotnet publish src/CeMSe.ReportesFlota.UI -c Release -o dist/CeMSe.ReportesFlota
 ```
 
-Para entregar una versión nueva se usa el script, que corre las pruebas, sube el número, actualiza el [CHANGELOG](CHANGELOG.md), publica el exe y crea la etiqueta `vX.Y.Z` en GitHub (Mayor: obliga a actualizar todas las máquinas; Menor: algo nuevo compatible; Parche: corrección):
+Para entregar una versión nueva se usa el script, que corre las pruebas, sube el número, actualiza el [CHANGELOG](CHANGELOG.md), publica el exe, crea la etiqueta `vX.Y.Z` y el release en GitHub con el exe descargable (Mayor: obliga a actualizar todas las máquinas; Menor: algo nuevo compatible; Parche: corrección):
 
 ```powershell
 .\publicar.ps1 -Incremento Menor -Notas "Cambio 1", "Cambio 2"
