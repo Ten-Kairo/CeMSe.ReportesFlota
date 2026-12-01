@@ -8,6 +8,13 @@ public static class SanitizadorTexto
     public const char Reemplazo = '?';
 
     /// <summary>V-06: el carácter de reemplazo U+FFFD pasa a '?'.</summary>
-    public static string ReemplazarCaracterInvalido(string? texto) =>
-        (texto ?? string.Empty).Replace(CaracterInvalido, Reemplazo);
+    public static string ReemplazarCaracterInvalido(string? texto)
+    {
+        if (texto is null)
+        {
+            return string.Empty;
+        }
+
+        return texto.Replace(CaracterInvalido, Reemplazo);
+    }
 }

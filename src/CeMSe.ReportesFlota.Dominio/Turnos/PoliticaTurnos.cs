@@ -34,19 +34,29 @@ public static class PoliticaTurnos
             return null;
         }
 
-        return periodo is BloqueDominical
-            ? "El reporte del domingo completo (sábado 23:00 a domingo 22:59) solo se puede procesar el domingo en la noche " +
-              "(de 23:00 a 06:59). Fuera de ese horario lo procesa un Auditor o Administrador."
-            : $"Solo puedes procesar el turno que acaba de terminar ({corresponde}). " +
-              "Los turnos anteriores los procesa un Auditor o Administrador.";
+        if (periodo is BloqueDominical)
+        {
+            return "El reporte del domingo completo (sábado 23:00 a domingo 22:59) solo se puede procesar el domingo en la noche " +
+                   "(de 23:00 a 06:59). Fuera de ese horario lo procesa un Auditor o Administrador.";
+        }
+        else
+        {
+            return $"Solo puedes procesar el turno que acaba de terminar ({corresponde}). " +
+                   "Los turnos anteriores los procesa un Auditor o Administrador.";
+        }
     }
 
     /// <summary>El bloque del fin de semana si ahora es domingo en la noche (T3 del domingo); null en otro momento.</summary>
     public static BloqueDominical? BloqueEnCurso(DateTime ahora)
     {
         var actual = Turno.DeMomento(ahora);
-        return actual.Numero == Turno.Nocturno && actual.FechaOperativa.DayOfWeek == DayOfWeek.Sunday
-            ? new BloqueDominical(actual.FechaOperativa)
-            : null;
+        if (actual.Numero == Turno.Nocturno && actual.FechaOperativa.DayOfWeek == DayOfWeek.Sunday)
+        {
+            return new BloqueDominical(actual.FechaOperativa);
+        }
+        else
+        {
+            return null;
+        }
     }
 }

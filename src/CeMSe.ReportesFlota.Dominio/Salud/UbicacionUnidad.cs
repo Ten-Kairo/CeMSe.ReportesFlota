@@ -50,37 +50,94 @@ public static class UbicacionUnidad
     public static readonly TimeSpan LimiteFueraDeBase = TimeSpan.FromDays(5);
 
     /// <summary>Estado de vehículo (docs/06 §6c), en el orden de la tabla.</summary>
-    public static EstadoVehiculo Estado(LugarUnidad lugar, EstadoEquipo gps, TimeSpan? dentroDeBase, TimeSpan? fueraDeBase) => lugar switch
+    public static EstadoVehiculo Estado(LugarUnidad lugar, EstadoEquipo gps, TimeSpan? dentroDeBase, TimeSpan? fueraDeBase)
     {
-        LugarUnidad.EnTaller => EstadoVehiculo.DetenidaEnTaller,
-        LugarUnidad.EnCorralon => EstadoVehiculo.DetenidaEnCorralon,
-        LugarUnidad.SinGps => EstadoVehiculo.SinGps,
-        _ when gps is EstadoEquipo.SinFuncionar or EstadoEquipo.NoInstalado => EstadoVehiculo.RevisarEquipoGps,
-        LugarUnidad.EnBodega => dentroDeBase > LimiteOciosa ? EstadoVehiculo.EnBodegaOciosa : EstadoVehiculo.EnBodega,
-        LugarUnidad.EnRuta => fueraDeBase is null || fueraDeBase > LimiteFueraDeBase ? EstadoVehiculo.MasDeCincoDiasFuera
-            : fueraDeBase > LimiteViajeLargo ? EstadoVehiculo.EnViajeLargo
-            : EstadoVehiculo.EnRuta,
-        _ => EstadoVehiculo.SinUbicacion,
-    };
+        switch (lugar)
+        {
+            case LugarUnidad.EnTaller:
+                return EstadoVehiculo.DetenidaEnTaller;
+            case LugarUnidad.EnCorralon:
+                return EstadoVehiculo.DetenidaEnCorralon;
+            case LugarUnidad.SinGps:
+                return EstadoVehiculo.SinGps;
+        }
 
-    public static string Texto(EstadoVehiculo estado) => estado switch
+        if (gps is EstadoEquipo.SinFuncionar or EstadoEquipo.NoInstalado)
+        {
+            return EstadoVehiculo.RevisarEquipoGps;
+        }
+
+        if (lugar == LugarUnidad.EnBodega)
+        {
+            if (dentroDeBase > LimiteOciosa)
+            {
+                return EstadoVehiculo.EnBodegaOciosa;
+            }
+            else
+            {
+                return EstadoVehiculo.EnBodega;
+            }
+        }
+
+        if (lugar == LugarUnidad.EnRuta)
+        {
+            if (fueraDeBase is null || fueraDeBase > LimiteFueraDeBase)
+            {
+                return EstadoVehiculo.MasDeCincoDiasFuera;
+            }
+            else if (fueraDeBase > LimiteViajeLargo)
+            {
+                return EstadoVehiculo.EnViajeLargo;
+            }
+            else
+            {
+                return EstadoVehiculo.EnRuta;
+            }
+        }
+
+        return EstadoVehiculo.SinUbicacion;
+    }
+
+    public static string Texto(EstadoVehiculo estado)
     {
-        EstadoVehiculo.DetenidaEnTaller => "Detenida en taller",
-        EstadoVehiculo.DetenidaEnCorralon => "Detenida en corralón",
-        EstadoVehiculo.RevisarEquipoGps => "Revisar equipo GPS",
-        EstadoVehiculo.EnBodegaOciosa => "En bodega, ociosa",
-        EstadoVehiculo.EnBodega => "En bodega",
-        EstadoVehiculo.EnViajeLargo => "En viaje largo",
-        EstadoVehiculo.MasDeCincoDiasFuera => "Más de 5 días fuera de base",
-        EstadoVehiculo.EnRuta => "En ruta",
-        EstadoVehiculo.SinUbicacion => "Sin ubicación",
-        _ => "Sin GPS",
-    };
+        switch (estado)
+        {
+            case EstadoVehiculo.DetenidaEnTaller:
+                return "Detenida en taller";
+            case EstadoVehiculo.DetenidaEnCorralon:
+                return "Detenida en corralón";
+            case EstadoVehiculo.RevisarEquipoGps:
+                return "Revisar equipo GPS";
+            case EstadoVehiculo.EnBodegaOciosa:
+                return "En bodega, ociosa";
+            case EstadoVehiculo.EnBodega:
+                return "En bodega";
+            case EstadoVehiculo.EnViajeLargo:
+                return "En viaje largo";
+            case EstadoVehiculo.MasDeCincoDiasFuera:
+                return "Más de 5 días fuera de base";
+            case EstadoVehiculo.EnRuta:
+                return "En ruta";
+            case EstadoVehiculo.SinUbicacion:
+                return "Sin ubicación";
+            default:
+                return "Sin GPS";
+        }
+    }
 
     /// <returns>El lugar y la geocerca que se puede mostrar (null si es una dirección o geocerca de cliente).</returns>
     public static (LugarUnidad Lugar, string? Geocerca) Clasificar(string? ubicacion)
     {
-        var texto = ubicacion?.Trim() ?? string.Empty;
+        string texto;
+        if (ubicacion is null)
+        {
+            texto = string.Empty;
+        }
+        else
+        {
+            texto = ubicacion.Trim();
+        }
+
         if (texto.Trim('-', ' ').Length == 0)
         {
             return (LugarUnidad.SinUbicacion, null);
@@ -105,15 +162,24 @@ public static class UbicacionUnidad
         return (LugarUnidad.EnRuta, null);
     }
 
-    public static string Texto(LugarUnidad lugar) => lugar switch
+    public static string Texto(LugarUnidad lugar)
     {
-        LugarUnidad.EnBodega => "En bodega",
-        LugarUnidad.EnTaller => "En taller",
-        LugarUnidad.EnCorralon => "En corralón",
-        LugarUnidad.EnRuta => "En ruta",
-        LugarUnidad.SinUbicacion => "Sin ubicación",
-        _ => "Sin GPS",
-    };
+        switch (lugar)
+        {
+            case LugarUnidad.EnBodega:
+                return "En bodega";
+            case LugarUnidad.EnTaller:
+                return "En taller";
+            case LugarUnidad.EnCorralon:
+                return "En corralón";
+            case LugarUnidad.EnRuta:
+                return "En ruta";
+            case LugarUnidad.SinUbicacion:
+                return "Sin ubicación";
+            default:
+                return "Sin GPS";
+        }
+    }
 
     /// <summary>"n d, n h, n m".</summary>
     public static string FormatoCorto(TimeSpan tiempo) =>

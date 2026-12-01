@@ -44,8 +44,14 @@ public sealed class ConfiguracionInicial(
                 return new DiagnosticoArranque(EstadoArranque.FaltaArchivoUsuarios, DescribirFaltante(previa, sinConfiguracion));
             }
 
-            return new DiagnosticoArranque(
-                sinConfiguracion ? EstadoArranque.SinConfiguracion : EstadoArranque.SinArchivoUsuarios, null);
+            if (sinConfiguracion)
+            {
+                return new DiagnosticoArranque(EstadoArranque.SinConfiguracion, null);
+            }
+            else
+            {
+                return new DiagnosticoArranque(EstadoArranque.SinArchivoUsuarios, null);
+            }
         }
 
         try
@@ -117,6 +123,18 @@ public sealed class ConfiguracionInicial(
 
         if (previa is not null)
         {
+            var archivoAnterior = "(desconocido)";
+            if (previa.RutaArchivoUsuarios is not null)
+            {
+                archivoAnterior = previa.RutaArchivoUsuarios;
+            }
+
+            var archivoNuevo = "(desconocido)";
+            if (configuracion.Cargar() is { } nueva)
+            {
+                archivoNuevo = nueva.RutaArchivoUsuarios;
+            }
+
             // Antes de crear el archivo nuevo: así el aviso va al log anterior, con la clave de auditoría anterior.
             auditoria.Registrar(new EventoAuditoria(
                 reloj.Ahora,
@@ -125,8 +143,8 @@ public sealed class ConfiguracionInicial(
                 equipo.NombreMaquina,
                 new Dictionary<string, string>
                 {
-                    ["ArchivoAnterior"] = previa.RutaArchivoUsuarios ?? "(desconocido)",
-                    ["ArchivoNuevo"] = configuracion.Cargar()?.RutaArchivoUsuarios ?? "(desconocido)",
+                    ["ArchivoAnterior"] = archivoAnterior,
+                    ["ArchivoNuevo"] = archivoNuevo,
                 }));
         }
 
@@ -167,8 +185,22 @@ public sealed class ConfiguracionInicial(
 
     private static string DescribirFaltante(InstalacionPrevia previa, bool sinConfiguracion)
     {
-        var que = sinConfiguracion ? "Falta config.json junto al ejecutable" : "Falta el archivo de usuarios";
-        var donde = previa.RutaArchivoUsuarios is { } ruta ? $" La última ubicación conocida es:\n{ruta}" : string.Empty;
+        string que;
+        if (sinConfiguracion)
+        {
+            que = "Falta config.json junto al ejecutable";
+        }
+        else
+        {
+            que = "Falta el archivo de usuarios";
+        }
+
+        var donde = string.Empty;
+        if (previa.RutaArchivoUsuarios is { } ruta)
+        {
+            donde = $" La última ubicación conocida es:\n{ruta}";
+        }
+
         return $"{que}, pero esta máquina ya tuvo una instalación.{donde}\n\n" +
                "Restáuralo desde la papelera o el historial de versiones de SharePoint y vuelve a intentar. " +
                "Reinstalar desde cero crea otro Administrador y queda registrado en la auditoría anterior.";

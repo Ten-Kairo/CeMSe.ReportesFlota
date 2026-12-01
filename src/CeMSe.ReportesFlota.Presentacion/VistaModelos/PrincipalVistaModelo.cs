@@ -19,7 +19,12 @@ public sealed partial class PrincipalVistaModelo : ObservableObject
         ArgumentNullException.ThrowIfNull(contexto);
         ArgumentNullException.ThrowIfNull(fabrica);
         _flujo = flujo;
-        var sesion = contexto.Actual ?? throw new InvalidOperationException("No hay sesión iniciada.");
+        var sesion = contexto.Actual;
+        if (sesion is null)
+        {
+            throw new InvalidOperationException("No hay sesión iniciada.");
+        }
+
         Usuario = $"{sesion.Usuario.NombreCompleto} ({Permisos.Nombre(sesion.Usuario.Nivel)})";
 
         Modulos.Add(new ModuloMenu("Inicio", fabrica.Crear<InicioVistaModelo>));

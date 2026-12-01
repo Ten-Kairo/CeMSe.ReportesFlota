@@ -43,13 +43,28 @@ public sealed class FlujoSesion(
     public void IrAlInicio()
     {
         var diagnostico = configuracionInicial.Diagnosticar();
-        navegador.Mostrar(diagnostico.Estado switch
+        var detalle = string.Empty;
+        if (diagnostico.Detalle is not null)
         {
-            EstadoArranque.SinConfiguracion or EstadoArranque.SinArchivoUsuarios => fabrica.Crear<PrimerUsoVistaModelo>(),
-            EstadoArranque.FaltaArchivoUsuarios => new ArchivoUsuariosFaltanteVistaModelo(diagnostico.Detalle ?? string.Empty, this),
-            EstadoArranque.ArchivoInvalido => new ArchivoInvalidoVistaModelo(diagnostico.Detalle ?? string.Empty, this),
-            _ => fabrica.Crear<InicioSesionVistaModelo>(),
-        });
+            detalle = diagnostico.Detalle;
+        }
+
+        switch (diagnostico.Estado)
+        {
+            case EstadoArranque.SinConfiguracion:
+            case EstadoArranque.SinArchivoUsuarios:
+                navegador.Mostrar(fabrica.Crear<PrimerUsoVistaModelo>());
+                break;
+            case EstadoArranque.FaltaArchivoUsuarios:
+                navegador.Mostrar(new ArchivoUsuariosFaltanteVistaModelo(detalle, this));
+                break;
+            case EstadoArranque.ArchivoInvalido:
+                navegador.Mostrar(new ArchivoInvalidoVistaModelo(detalle, this));
+                break;
+            default:
+                navegador.Mostrar(fabrica.Crear<InicioSesionVistaModelo>());
+                break;
+        }
     }
 
     /// <summary>Asistente de primer uso en modo reinstalación: exige confirmar y queda en la auditoría anterior.</summary>

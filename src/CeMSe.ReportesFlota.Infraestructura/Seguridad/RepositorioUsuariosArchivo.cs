@@ -45,8 +45,17 @@ public sealed class RepositorioUsuariosArchivo(
     internal byte[] ClavePublicaAuditoria() => Cripto.DeB64(Decodificar(LeerCrudo()).Estructura.ClavePublicaAuditoria);
 
     /// <summary>Carpeta donde está usuarios.sec (el log va junto a él si no se configura otra).</summary>
-    internal string? CarpetaArchivoUsuarios() =>
-        RutaConfigurada() is { } ruta ? Path.GetDirectoryName(Path.GetFullPath(ruta)) : null;
+    internal string? CarpetaArchivoUsuarios()
+    {
+        if (RutaConfigurada() is { } ruta)
+        {
+            return Path.GetDirectoryName(Path.GetFullPath(ruta));
+        }
+        else
+        {
+            return null;
+        }
+    }
 
     public LlavesUsuario? Verificar(ArchivoUsuarios archivo, Guid idUsuario, string contrasena)
     {
@@ -67,7 +76,14 @@ public sealed class RepositorioUsuariosArchivo(
             }
 
             var personales = AbrirPersonales(claveEnvoltura, credencial);
-            return personales is null ? null : DesbloquearNivel(usuario, personales);
+            if (personales is null)
+            {
+                return null;
+            }
+            else
+            {
+                return DesbloquearNivel(usuario, personales);
+            }
         }
         finally
         {
@@ -76,8 +92,21 @@ public sealed class RepositorioUsuariosArchivo(
         }
     }
 
-    public InstalacionPrevia? InstalacionPrevia() =>
-        estadoLocal.LeerAncla() is null ? null : new InstalacionPrevia(estadoLocal.LeerInstalacion()?.RutaArchivoUsuarios);
+    public InstalacionPrevia? InstalacionPrevia()
+    {
+        if (estadoLocal.LeerAncla() is null)
+        {
+            return null;
+        }
+
+        string? rutaAnterior = null;
+        if (estadoLocal.LeerInstalacion() is { } anclada)
+        {
+            rutaAnterior = anclada.RutaArchivoUsuarios;
+        }
+
+        return new InstalacionPrevia(rutaAnterior);
+    }
 
     public ClaveRecuperacion Inicializar(Usuario administrador, string contrasena, string maquina, bool reemplazaInstalacionPrevia = false)
     {
@@ -166,8 +195,11 @@ public sealed class RepositorioUsuariosArchivo(
     {
         ArgumentNullException.ThrowIfNull(llavesAdministrador);
         ArgumentNullException.ThrowIfNull(cambio);
-        var claveFirma = llavesAdministrador.PrivadaFirma
-            ?? throw new InvalidOperationException("Hace falta la clave de firma del Administrador.");
+        var claveFirma = llavesAdministrador.PrivadaFirma;
+        if (claveFirma is null)
+        {
+            throw new InvalidOperationException("Hace falta la clave de firma del Administrador.");
+        }
 
         var crudo = LeerCrudo();
         ComprobarVersion(crudo, archivo);
@@ -265,11 +297,30 @@ public sealed class RepositorioUsuariosArchivo(
                 throw new ArchivoUsuariosInvalidoException("El archivo de usuarios tiene un formato desconocido.");
             }
 
-            var interior = Cripto.Abrir(anterior ? ClaveOfuscacionAnterior : ClaveOfuscacion, exterior.Contenido)
-                ?? throw new ArchivoUsuariosInvalidoException("El archivo de usuarios está dañado o fue alterado.");
+            byte[] claveOfuscacion;
+            if (anterior)
+            {
+                claveOfuscacion = ClaveOfuscacionAnterior;
+            }
+            else
+            {
+                claveOfuscacion = ClaveOfuscacion;
+            }
+
+            var interior = Cripto.Abrir(claveOfuscacion, exterior.Contenido);
+            if (interior is null)
+            {
+                throw new ArchivoUsuariosInvalidoException("El archivo de usuarios está dañado o fue alterado.");
+            }
+
             var archivo = Json.Leer<ArchivoDto>(interior);
             var version = Convert.ToHexString(SHA256.HashData(bytes));
-            return new Crudo(ruta, anterior ? Convertir(ruta, version, archivo) : version, archivo);
+            if (anterior)
+            {
+                version = Convertir(ruta, version, archivo);
+            }
+
+            return new Crudo(ruta, version, archivo);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or NotSupportedException)
         {
@@ -346,7 +397,14 @@ public sealed class RepositorioUsuariosArchivo(
         }
 
         var credencial = Json.Leer<CredencialDto>(datos);
-        return credencial.IdUsuario == usuario.Id ? credencial : null;
+        if (credencial.IdUsuario == usuario.Id)
+        {
+            return credencial;
+        }
+        else
+        {
+            return null;
+        }
     }
 
     /// <summary>Recuerda dónde avisar si después falta usuarios.sec (ver <see cref="EstadoLocal.LeerInstalacion"/>).</summary>
@@ -357,8 +415,23 @@ public sealed class RepositorioUsuariosArchivo(
             return;
         }
 
-        var carpetaLog = configuracion.Cargar()?.CarpetaAuditoria ?? CarpetaArchivoUsuarios();
-        var rutaLog = carpetaLog is null ? null : Path.Combine(carpetaLog, Auditoria.RegistroAuditoriaArchivo.ArchivoDeMaquina(Environment.MachineName));
+        string? carpetaLog = null;
+        if (configuracion.Cargar() is { } actual)
+        {
+            carpetaLog = actual.CarpetaAuditoria;
+        }
+
+        if (carpetaLog is null)
+        {
+            carpetaLog = CarpetaArchivoUsuarios();
+        }
+
+        string? rutaLog = null;
+        if (carpetaLog is not null)
+        {
+            rutaLog = Path.Combine(carpetaLog, Auditoria.RegistroAuditoriaArchivo.ArchivoDeMaquina(Environment.MachineName));
+        }
+
         estadoLocal.GuardarInstalacion(new InstalacionAnclada(Path.GetFullPath(ruta), clavePublicaAuditoria, rutaLog));
     }
 
@@ -385,7 +458,7 @@ public sealed class RepositorioUsuariosArchivo(
         var cuentas = contenido.Estructura.Usuarios
             .Select(u => new CuentaUsuario(
                 ADominio(u),
-                contenido.Credenciales.GetValueOrDefault(u.Id)?.DebeCambiarContrasena ?? false,
+                DebeCambiarContrasena(contenido, u.Id),
                 contenido.Integras[u.Id]))
             .ToList();
         return new ArchivoUsuarios(
@@ -432,11 +505,20 @@ public sealed class RepositorioUsuariosArchivo(
         SobreHibrido? sobreAuditoria = null;
         if (Permisos.RecibeClaveDeAuditoria(usuario.Nivel))
         {
-            sobreAuditoria = Cripto.CifrarPara(publica, privadaAuditoria
-                ?? throw new InvalidOperationException("Hace falta la clave de auditoría para dar este nivel."));
+            if (privadaAuditoria is null)
+            {
+                throw new InvalidOperationException("Hace falta la clave de auditoría para dar este nivel.");
+            }
+
+            sobreAuditoria = Cripto.CifrarPara(publica, privadaAuditoria);
         }
 
-        var sobreFirma = Permisos.RecibeClaveDeFirma(usuario.Nivel) ? Cripto.CifrarPara(publica, privadaFirma) : null;
+        SobreHibrido? sobreFirma = null;
+        if (Permisos.RecibeClaveDeFirma(usuario.Nivel))
+        {
+            sobreFirma = Cripto.CifrarPara(publica, privadaFirma);
+        }
+
         return usuario with { SobreAuditoria = sobreAuditoria, SobreFirma = sobreFirma };
     }
 
@@ -521,8 +603,27 @@ public sealed class RepositorioUsuariosArchivo(
         return string.Join('-', Enumerable.Range(0, sinGuiones.Length / 4).Select(i => sinGuiones.Substring(i * 4, 4)));
     }
 
-    private static string NormalizarClaveRecuperacion(string clave) =>
-        new((clave ?? string.Empty).ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+    private static string NormalizarClaveRecuperacion(string? clave)
+    {
+        if (clave is null)
+        {
+            return string.Empty;
+        }
+
+        return new string(clave.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+    }
+
+    private static bool DebeCambiarContrasena(Contenido contenido, Guid idUsuario)
+    {
+        if (contenido.Credenciales.GetValueOrDefault(idUsuario) is { } credencial)
+        {
+            return credencial.DebeCambiarContrasena;
+        }
+        else
+        {
+            return false;
+        }
+    }
 
     private static void Reemplazar(List<UsuarioDto> usuarios, Guid id, Func<UsuarioDto, UsuarioDto> cambio)
     {
@@ -564,6 +665,14 @@ public sealed class RepositorioUsuariosArchivo(
 
     private string? RutaConfigurada() => configuracion.Cargar()?.RutaArchivoUsuarios;
 
-    private string RutaObligatoria() => RutaConfigurada()
-        ?? throw new ArchivoUsuariosInvalidoException("No está configurada la ubicación del archivo de usuarios.");
+    private string RutaObligatoria()
+    {
+        var ruta = RutaConfigurada();
+        if (ruta is null)
+        {
+            throw new ArchivoUsuariosInvalidoException("No está configurada la ubicación del archivo de usuarios.");
+        }
+
+        return ruta;
+    }
 }

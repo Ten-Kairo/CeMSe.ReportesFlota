@@ -15,8 +15,20 @@ public sealed class LogTecnico(EstadoLocal estado, Func<DateTime>? ahora = null)
     public const int MesesQueSeConservan = 6;
     private const string Prefijo = "tecnico-";
 
-    private readonly Func<DateTime> _ahora = ahora ?? (() => DateTime.Now);
+    private readonly Func<DateTime> _ahora = RelojODefecto(ahora);
     private readonly Lock _bloqueo = new();
+
+    private static Func<DateTime> RelojODefecto(Func<DateTime>? ahora)
+    {
+        if (ahora is null)
+        {
+            return () => DateTime.Now;
+        }
+        else
+        {
+            return ahora;
+        }
+    }
 
     public string Carpeta => Path.Combine(estado.Carpeta, "logs");
 

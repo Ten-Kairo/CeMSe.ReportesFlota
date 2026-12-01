@@ -82,7 +82,7 @@ internal static class LibroExcel
     /// <summary>Filas de datos (desde la fila 2 hasta la última con contenido).</summary>
     public static IEnumerable<IXLRow> FilasDeDatos(IXLWorksheet hoja)
     {
-        var ultima = hoja.LastRowUsed()?.RowNumber() ?? 1;
+        var ultima = UltimaFila(hoja, 1);
         for (var numero = 2; numero <= ultima; numero++)
         {
             yield return hoja.Row(numero);
@@ -93,16 +93,37 @@ internal static class LibroExcel
     public static string? Texto(IXLCell celda)
     {
         var valor = celda.Value;
-        return valor.Type switch
+        switch (valor.Type)
         {
-            XLDataType.Blank => null,
-            XLDataType.Text => valor.GetText(),
-            XLDataType.Number => valor.GetNumber().ToString("R", Invariante),
-            XLDataType.DateTime => valor.GetDateTime().ToString(ConvertidorFechaHora.FormatoReportes, Invariante),
-            XLDataType.TimeSpan => FormatoDuracion(valor.GetTimeSpan()),
-            XLDataType.Boolean => valor.GetBoolean().ToString(Invariante),
-            _ => valor.ToString(Invariante),
-        };
+            case XLDataType.Blank:
+                return null;
+            case XLDataType.Text:
+                return valor.GetText();
+            case XLDataType.Number:
+                return valor.GetNumber().ToString("R", Invariante);
+            case XLDataType.DateTime:
+                return valor.GetDateTime().ToString(ConvertidorFechaHora.FormatoReportes, Invariante);
+            case XLDataType.TimeSpan:
+                return FormatoDuracion(valor.GetTimeSpan());
+            case XLDataType.Boolean:
+                return valor.GetBoolean().ToString(Invariante);
+            default:
+                return valor.ToString(Invariante);
+        }
+    }
+
+    /// <summary>Número de la última fila con contenido, o <paramref name="siVacia"/> si la hoja está vacía.</summary>
+    private static int UltimaFila(IXLWorksheet hoja, int siVacia)
+    {
+        var ultima = hoja.LastRowUsed();
+        if (ultima is null)
+        {
+            return siVacia;
+        }
+        else
+        {
+            return ultima.RowNumber();
+        }
     }
 
     /// <summary>Lee la hoja "Estadísticas": pares etiqueta / valor en las columnas A y B.</summary>
@@ -110,7 +131,7 @@ internal static class LibroExcel
     {
         var hoja = Hoja(libro, "Estadísticas", nombreArchivo);
         var valores = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        var ultima = hoja.LastRowUsed()?.RowNumber() ?? 0;
+        var ultima = UltimaFila(hoja, 0);
         for (var numero = 1; numero <= ultima; numero++)
         {
             var etiqueta = Texto(hoja.Cell(numero, 1))?.Trim();
@@ -127,8 +148,17 @@ internal static class LibroExcel
             Fecha(valores.GetValueOrDefault("Fin del intervalo")));
     }
 
-    private static DateTime? Fecha(string? texto) =>
-        ConvertidorFechaHora.IntentarLeer(texto, out var fecha) ? fecha : null;
+    private static DateTime? Fecha(string? texto)
+    {
+        if (ConvertidorFechaHora.IntentarLeer(texto, out var fecha))
+        {
+            return fecha;
+        }
+        else
+        {
+            return null;
+        }
+    }
 
     private static string FormatoDuracion(TimeSpan duracion) =>
         $"{(int)duracion.TotalHours}:{duracion.Minutes:00}:{duracion.Seconds:00}";

@@ -21,7 +21,12 @@ internal static class ValidadorTurno
             return null;
         }
 
-        IPeriodo? periodo = (IPeriodo?)Turno.DesdeIntervalo(comienzo, fin) ?? BloqueDominical.DesdeIntervalo(comienzo, fin);
+        IPeriodo? periodo = Turno.DesdeIntervalo(comienzo, fin);
+        if (periodo is null)
+        {
+            periodo = BloqueDominical.DesdeIntervalo(comienzo, fin);
+        }
+
         if (periodo is null)
         {
             errores.Add($"El intervalo {Formato(comienzo)} – {Formato(fin)} no corresponde a un turno " +

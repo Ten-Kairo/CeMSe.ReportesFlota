@@ -85,7 +85,14 @@ public sealed class EstadoLocal(string carpeta)
     public string? LeerAncla()
     {
         var ruta = Path.Combine(Carpeta, ArchivoAncla);
-        return File.Exists(ruta) ? File.ReadAllText(ruta).Trim() : null;
+        if (File.Exists(ruta))
+        {
+            return File.ReadAllText(ruta).Trim();
+        }
+        else
+        {
+            return null;
+        }
     }
 
     public void GuardarAncla(string huella) => Escribir(ArchivoAncla, huella);
@@ -132,7 +139,15 @@ public sealed class EstadoLocal(string carpeta)
 
         try
         {
-            return JsonSerializer.Deserialize<Dictionary<string, IntentosInicioSesion>>(File.ReadAllText(ruta)) ?? [];
+            var intentos = JsonSerializer.Deserialize<Dictionary<string, IntentosInicioSesion>>(File.ReadAllText(ruta));
+            if (intentos is null)
+            {
+                return [];
+            }
+            else
+            {
+                return intentos;
+            }
         }
         catch (JsonException)
         {
@@ -149,7 +164,14 @@ public sealed class EstadoLocal(string carpeta)
     internal IReadOnlyList<string> LeerPendientes()
     {
         var ruta = Path.Combine(Carpeta, ArchivoPendientes);
-        return File.Exists(ruta) ? File.ReadAllLines(ruta).Where(l => l.Length > 0).ToList() : [];
+        if (File.Exists(ruta))
+        {
+            return File.ReadAllLines(ruta).Where(l => l.Length > 0).ToList();
+        }
+        else
+        {
+            return [];
+        }
     }
 
     internal void AgregarPendiente(string sobreCifrado)
@@ -175,11 +197,16 @@ public sealed class RegistroHoraLocal(EstadoLocal estado) : IRegistroHora
     public DateTime? UltimaVista()
     {
         var ruta = Path.Combine(estado.Carpeta, Archivo);
-        return File.Exists(ruta) &&
-               DateTime.TryParse(File.ReadAllText(ruta).Trim(), System.Globalization.CultureInfo.InvariantCulture,
-                   System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var hora)
-            ? hora
-            : null;
+        if (File.Exists(ruta) &&
+            DateTime.TryParse(File.ReadAllText(ruta).Trim(), System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var hora))
+        {
+            return hora;
+        }
+        else
+        {
+            return null;
+        }
     }
 
     public void Guardar(DateTime hora)
@@ -204,7 +231,15 @@ public sealed class RegistroIntentosLocal(EstadoLocal estado) : IRegistroIntento
     {
         lock (_bloqueo)
         {
-            return estado.LeerIntentos().GetValueOrDefault(nombreUsuario) ?? IntentosInicioSesion.Ninguno;
+            var intentos = estado.LeerIntentos().GetValueOrDefault(nombreUsuario);
+            if (intentos is null)
+            {
+                return IntentosInicioSesion.Ninguno;
+            }
+            else
+            {
+                return intentos;
+            }
         }
     }
 

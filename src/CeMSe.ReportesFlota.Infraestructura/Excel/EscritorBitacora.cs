@@ -23,17 +23,36 @@ public sealed class EscritorBitacoraExcel : IEscritorBitacora
                 hoja.Cell(fila, 2).Value = fecha;
             }
 
-            hoja.Cell(fila, 3).Value = e.Accion ?? (e.Integro ? "(instalación anterior)" : "(no se puede leer)");
+            if (e.Accion is not null)
+            {
+                hoja.Cell(fila, 3).Value = e.Accion;
+            }
+            else if (e.Integro)
+            {
+                hoja.Cell(fila, 3).Value = "(instalación anterior)";
+            }
+            else
+            {
+                hoja.Cell(fila, 3).Value = "(no se puede leer)";
+            }
+
             hoja.Cell(fila, 4).Value = e.Usuario;
             hoja.Cell(fila, 5).Value = e.Maquina;
             hoja.Cell(fila, 6).Value = e.CuentaWindows;
             hoja.Cell(fila, 7).Value = string.Join("; ", e.Detalle.Select(d => $"{d.Key}: {d.Value}"));
-            hoja.Cell(fila, 8).Value = e switch
+            if (!e.Integro)
             {
-                { Integro: false } => "Problema",
-                { Legible: false } => "Otra clave",
-                _ => "Correcta",
-            };
+                hoja.Cell(fila, 8).Value = "Problema";
+            }
+            else if (!e.Legible)
+            {
+                hoja.Cell(fila, 8).Value = "Otra clave";
+            }
+            else
+            {
+                hoja.Cell(fila, 8).Value = "Correcta";
+            }
+
             fila++;
         }
 

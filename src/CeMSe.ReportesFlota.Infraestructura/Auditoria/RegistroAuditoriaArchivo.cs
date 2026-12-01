@@ -36,20 +36,59 @@ public sealed class RegistroAuditoriaArchivo(
     /// <summary>Log único de antes de CA-01; se sigue leyendo, ya no se escribe.</summary>
     public const string NombreArchivo = "auditoria.alog";
 
-    private readonly string _maquina = maquina ?? Environment.MachineName;
+    private readonly string _maquina = MaquinaODefecto(maquina);
 
     /// <summary>"auditoria_PC-OPER-03.alog". Los caracteres no válidos en un nombre de archivo se cambian por "_".</summary>
     public static string ArchivoDeMaquina(string maquina) =>
-        $"auditoria_{string.Concat(maquina.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c))}.alog";
+        $"auditoria_{string.Concat(maquina.Select(CaracterParaArchivo))}.alog";
 
     /// <summary>Todos los logs de la carpeta: el de antes de CA-01 y uno por máquina.</summary>
-    public static IReadOnlyList<string> Logs(string carpeta) =>
-        Directory.Exists(carpeta)
-            ? [.. Directory.GetFiles(carpeta, "auditoria_*.alog").Concat(new[] { Path.Combine(carpeta, NombreArchivo) }.Where(File.Exists))
-                .Order(StringComparer.OrdinalIgnoreCase)]
-            : [];
+    public static IReadOnlyList<string> Logs(string carpeta)
+    {
+        if (!Directory.Exists(carpeta))
+        {
+            return [];
+        }
 
-    public string? CarpetaActual() => RutaLog() is { } ruta ? Path.GetDirectoryName(ruta) : null;
+        return [.. Directory.GetFiles(carpeta, "auditoria_*.alog").Concat(new[] { Path.Combine(carpeta, NombreArchivo) }.Where(File.Exists))
+            .Order(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    public string? CarpetaActual()
+    {
+        if (RutaLog() is { } ruta)
+        {
+            return Path.GetDirectoryName(ruta);
+        }
+        else
+        {
+            return null;
+        }
+    }
+
+    private static string MaquinaODefecto(string? maquina)
+    {
+        if (maquina is null)
+        {
+            return Environment.MachineName;
+        }
+        else
+        {
+            return maquina;
+        }
+    }
+
+    private static char CaracterParaArchivo(char c)
+    {
+        if (Path.GetInvalidFileNameChars().Contains(c))
+        {
+            return '_';
+        }
+        else
+        {
+            return c;
+        }
+    }
 
     public bool ExisteEn(string carpeta) => Logs(carpeta).Count > 0;
 
@@ -109,8 +148,25 @@ public sealed class RegistroAuditoriaArchivo(
 
     internal string? RutaLog()
     {
-        var carpeta = configuracion.Cargar()?.CarpetaAuditoria ?? usuarios.CarpetaArchivoUsuarios();
-        return carpeta is null ? null : Path.Combine(carpeta, ArchivoDeMaquina(_maquina));
+        string? carpeta = null;
+        if (configuracion.Cargar() is { } actual)
+        {
+            carpeta = actual.CarpetaAuditoria;
+        }
+
+        if (carpeta is null)
+        {
+            carpeta = usuarios.CarpetaArchivoUsuarios();
+        }
+
+        if (carpeta is null)
+        {
+            return null;
+        }
+        else
+        {
+            return Path.Combine(carpeta, ArchivoDeMaquina(_maquina));
+        }
     }
 
     /// <summary>
@@ -131,9 +187,14 @@ public sealed class RegistroAuditoriaArchivo(
             }
         }
 
-        return estadoLocal.LeerInstalacion() is { } anclada
-            ? (Cripto.DeB64(anclada.ClavePublicaAuditoria), anclada.RutaLog)
-            : null;
+        if (estadoLocal.LeerInstalacion() is { } anclada)
+        {
+            return (Cripto.DeB64(anclada.ClavePublicaAuditoria), anclada.RutaLog);
+        }
+        else
+        {
+            return null;
+        }
     }
 
     private static string Cifrar(EventoAuditoria evento, byte[] clavePublica)
@@ -180,9 +241,14 @@ public sealed class RegistroAuditoriaArchivo(
             }
         }
 
-        return ultima is null
-            ? (0, string.Empty)
-            : (JsonSerializer.Deserialize<LineaLogDto>(ultima, Json.Opciones)!.Secuencia, HashDeLinea(ultima));
+        if (ultima is null)
+        {
+            return (0, string.Empty);
+        }
+        else
+        {
+            return (JsonSerializer.Deserialize<LineaLogDto>(ultima, Json.Opciones)!.Secuencia, HashDeLinea(ultima));
+        }
     }
 
     internal static string HashDeLinea(string linea) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(linea)));
@@ -225,7 +291,12 @@ internal static class LectorAuditoria
 
             var valida = dto.Secuencia == secuenciaEsperada && dto.HashAnterior == hashEsperado;
             var datos = Descifrar(privadaAuditoria, dto.Evento);
-            var evento = datos is null ? null : LeerEvento(datos);
+            EventoDto? evento = null;
+            if (datos is not null)
+            {
+                evento = LeerEvento(datos);
+            }
+
             // Descifrar y verificar la cadena son cosas distintas: un evento cifrado con la clave de una
             // instalación anterior no se puede leer, pero sigue en su lugar y no está alterado.
             eventos.Add(new EventoLeido(dto.Secuencia, evento, valida));
@@ -284,10 +355,29 @@ public sealed class LectorAuditoriaArchivo(RegistroAuditoriaArchivo registro, Es
 
         var eventos = RegistroAuditoriaArchivo.Logs(carpeta)
             .SelectMany(log => LectorAuditoria.Leer(log, privadaAuditoria))
-            .Select(e => new EventoLeido(
-                e.Secuencia, e.CadenaValida, e.Evento?.FechaLocal, e.Evento?.Accion, e.Evento?.Usuario, e.Evento?.Maquina,
-                e.Evento?.CuentaWindows, e.Evento?.Detalle ?? new Dictionary<string, string>(), Legible: e.Evento is not null))
+            .Select(Convertir)
             .ToList();
         return new LecturaAuditoria(carpeta, eventos, pendientes);
+    }
+
+    private static EventoLeido Convertir(LectorAuditoria.EventoLeido e)
+    {
+        if (e.Evento is { } evento)
+        {
+            IReadOnlyDictionary<string, string> detalle = new Dictionary<string, string>();
+            if (evento.Detalle is not null)
+            {
+                detalle = evento.Detalle;
+            }
+
+            return new EventoLeido(
+                e.Secuencia, e.CadenaValida, evento.FechaLocal, evento.Accion, evento.Usuario, evento.Maquina,
+                evento.CuentaWindows, detalle, Legible: true);
+        }
+        else
+        {
+            return new EventoLeido(
+                e.Secuencia, e.CadenaValida, null, null, null, null, null, new Dictionary<string, string>(), Legible: false);
+        }
     }
 }

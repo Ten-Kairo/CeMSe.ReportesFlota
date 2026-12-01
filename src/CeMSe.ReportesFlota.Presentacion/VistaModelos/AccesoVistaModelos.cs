@@ -63,9 +63,20 @@ public sealed partial class PrimerUsoVistaModelo(
     [RelayCommand]
     private void Crear()
     {
+        string? carpeta = null;
+        if (RequiereCarpeta)
+        {
+            carpeta = Carpeta;
+        }
+
+        string? carpetaExe = null;
+        if (!string.IsNullOrWhiteSpace(CarpetaExeReciente))
+        {
+            carpetaExe = CarpetaExeReciente;
+        }
+
         var resultado = configuracionInicial.CrearPrimerAdministrador(new SolicitudPrimerAdministrador(
-            RequiereCarpeta ? Carpeta : null, NombreUsuario, NombreCompleto, Contrasena, Confirmacion, ConfirmaReinstalacion,
-            string.IsNullOrWhiteSpace(CarpetaExeReciente) ? null : CarpetaExeReciente));
+            carpeta, NombreUsuario, NombreCompleto, Contrasena, Confirmacion, ConfirmaReinstalacion, carpetaExe));
         Contrasena = Confirmacion = string.Empty;
         if (Mostrar(resultado))
         {
@@ -125,7 +136,15 @@ public sealed partial class InicioSesionVistaModelo(InicioSesion inicioSesion, F
     {
         var resultado = inicioSesion.Iniciar(NombreUsuario, Contrasena);
         Contrasena = string.Empty;
-        Errores = resultado.Error ?? string.Empty;
+        if (resultado.Error is not null)
+        {
+            Errores = resultado.Error;
+        }
+        else
+        {
+            Errores = string.Empty;
+        }
+
         if (resultado.Exitoso)
         {
             flujo.TrasIniciarSesion(resultado);
@@ -160,7 +179,15 @@ public sealed partial class RecuperacionAccesoVistaModelo(InicioSesion inicioSes
         var resultado = inicioSesion.IniciarConRecuperacion(new SolicitudRecuperacion(
             ClaveRecuperacion, NombreUsuario, NombreCompleto, Contrasena, Confirmacion));
         Contrasena = Confirmacion = string.Empty;
-        Errores = resultado.Error ?? string.Empty;
+        if (resultado.Error is not null)
+        {
+            Errores = resultado.Error;
+        }
+        else
+        {
+            Errores = string.Empty;
+        }
+
         if (resultado.Exitoso)
         {
             ClaveRecuperacion = string.Empty;

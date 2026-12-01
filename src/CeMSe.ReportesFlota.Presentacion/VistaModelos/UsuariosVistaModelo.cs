@@ -50,11 +50,35 @@ public sealed partial class UsuariosVistaModelo : FormularioVistaModelo
     [ObservableProperty]
     private string _resumen = string.Empty;
 
-    public string TextoSeleccion => Seleccionado is { } fila
-        ? $"{fila.NombreUsuario} — {fila.NombreCompleto} ({fila.NivelTexto}, {fila.Estado})"
-        : "Selecciona un usuario de la lista.";
+    public string TextoSeleccion
+    {
+        get
+        {
+            if (Seleccionado is { } fila)
+            {
+                return $"{fila.NombreUsuario} — {fila.NombreCompleto} ({fila.NivelTexto}, {fila.Estado})";
+            }
+            else
+            {
+                return "Selecciona un usuario de la lista.";
+            }
+        }
+    }
 
-    public string TextoBotonEstado => Seleccionado is { Activo: false } ? "Reactivar" : "Desactivar";
+    public string TextoBotonEstado
+    {
+        get
+        {
+            if (Seleccionado is { Activo: false })
+            {
+                return "Reactivar";
+            }
+            else
+            {
+                return "Desactivar";
+            }
+        }
+    }
 
     partial void OnSeleccionadoChanged(FilaUsuario? value)
     {
@@ -199,13 +223,25 @@ public sealed partial class UsuariosVistaModelo : FormularioVistaModelo
     {
         var fila = Seleccionado!;
         var activar = !fila.Activo;
-        var accion = activar ? "reactivar" : "desactivar";
+        string accion;
+        string hecho;
+        if (activar)
+        {
+            accion = "reactivar";
+            hecho = "reactivado";
+        }
+        else
+        {
+            accion = "desactivar";
+            hecho = "desactivado";
+        }
+
         if (!_dialogos.Confirmar("Usuarios", $"¿Seguro que quieres {accion} a \"{fila.NombreUsuario}\"?"))
         {
             return;
         }
 
-        Ejecutar(_gestion.CambiarEstado(fila.Id, activar), $"Usuario \"{fila.NombreUsuario}\" {(activar ? "reactivado" : "desactivado")}.");
+        Ejecutar(_gestion.CambiarEstado(fila.Id, activar), $"Usuario \"{fila.NombreUsuario}\" {hecho}.");
     }
 
     private void Ejecutar(ResultadoOperacion resultado, string mensajeExito)
@@ -225,11 +261,23 @@ public sealed partial class UsuariosVistaModelo : FormularioVistaModelo
         Mensaje = mensaje;
     }
 
-    private static string Estado(CuentaUsuario cuenta) => cuenta switch
+    private static string Estado(CuentaUsuario cuenta)
     {
-        { CredencialIntegra: false } => "Credencial dañada",
-        { Usuario.Activo: false } => "Inactivo",
-        { DebeCambiarContrasena: true } => "Activo (contraseña temporal)",
-        _ => "Activo",
-    };
+        if (!cuenta.CredencialIntegra)
+        {
+            return "Credencial dañada";
+        }
+        else if (!cuenta.Usuario.Activo)
+        {
+            return "Inactivo";
+        }
+        else if (cuenta.DebeCambiarContrasena)
+        {
+            return "Activo (contraseña temporal)";
+        }
+        else
+        {
+            return "Activo";
+        }
+    }
 }

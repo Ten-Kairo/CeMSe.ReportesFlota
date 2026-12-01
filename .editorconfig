@@ -24,6 +24,15 @@ csharp_style_var_when_type_is_apparent = true:suggestion
 csharp_prefer_braces = when_multiline:suggestion
 csharp_style_expression_bodied_methods = when_on_single_line:suggestion
 
+# Condiciones en forma normal (if / else y switch con case), sin ternarios, ?? ni switch de expresión (docs/05 §9)
+dotnet_style_prefer_conditional_expression_over_assignment = false:suggestion
+dotnet_style_prefer_conditional_expression_over_return = false:suggestion
+dotnet_style_coalesce_expression = false:suggestion
+csharp_style_prefer_switch_expression = false:suggestion
+csharp_style_throw_expression = false:suggestion
+dotnet_style_prefer_compound_assignment = true:suggestion
+csharp_style_prefer_null_check_over_type_check = true:suggestion
+
 # Nombres: interfaces con I, privados con _camelCase
 dotnet_naming_rule.interfaces_con_i.severity = warning
 dotnet_naming_rule.interfaces_con_i.symbols = interfaces

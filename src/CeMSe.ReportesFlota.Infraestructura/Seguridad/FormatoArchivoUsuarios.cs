@@ -32,7 +32,17 @@ internal sealed record EstructuraDto(
     List<string>? MaquinasAutorizadas = null)
 {
     /// <summary>Máquinas autorizadas (CA-01). Los archivos anteriores solo traen <see cref="MaquinaAutorizada"/>.</summary>
-    public List<string> Maquinas() => MaquinasAutorizadas is { Count: > 0 } lista ? lista : [MaquinaAutorizada];
+    public List<string> Maquinas()
+    {
+        if (MaquinasAutorizadas is { Count: > 0 } lista)
+        {
+            return lista;
+        }
+        else
+        {
+            return [MaquinaAutorizada];
+        }
+    }
 }
 
 /// <summary>Claves de firma y de auditoría envueltas con la clave de recuperación (D-27).</summary>
@@ -75,6 +85,14 @@ internal static class Json
 
     public static byte[] Bytes<T>(T valor) => JsonSerializer.SerializeToUtf8Bytes(valor, Opciones);
 
-    public static T Leer<T>(byte[] datos) =>
-        JsonSerializer.Deserialize<T>(datos, Opciones) ?? throw new JsonException("Contenido vacío.");
+    public static T Leer<T>(byte[] datos)
+    {
+        var valor = JsonSerializer.Deserialize<T>(datos, Opciones);
+        if (valor is null)
+        {
+            throw new JsonException("Contenido vacío.");
+        }
+
+        return valor;
+    }
 }

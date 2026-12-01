@@ -52,9 +52,12 @@ public sealed class InicioSesion(
         }
 
         var cuenta = archivo.BuscarPorNombre(nombre);
-        var llaves = cuenta is { Usuario.Activo: true, CredencialIntegra: true }
-            ? repositorio.Verificar(archivo, cuenta.Usuario.Id, contrasena)
-            : null;
+        LlavesUsuario? llaves = null;
+        if (cuenta is { Usuario.Activo: true, CredencialIntegra: true })
+        {
+            llaves = repositorio.Verificar(archivo, cuenta.Usuario.Id, contrasena);
+        }
+
         if (cuenta is null || llaves is null)
         {
             RegistrarFallo(nombre, nombreUsuario);
@@ -123,10 +126,15 @@ public sealed class InicioSesion(
         }
 
         var escrito = nombreEscrito.Trim();
+        if (escrito.Length > LargoMaximoUsuarioRegistrado)
+        {
+            escrito = escrito[..LargoMaximoUsuarioRegistrado];
+        }
+
         auditoria.Registrar(new EventoAuditoria(
             reloj.Ahora,
             AccionesAuditoria.IntentosFallidosRepetidos,
-            escrito.Length > LargoMaximoUsuarioRegistrado ? escrito[..LargoMaximoUsuarioRegistrado] : escrito,
+            escrito,
             equipo.NombreMaquina,
             new Dictionary<string, string>
             {
@@ -164,9 +172,19 @@ public sealed class InicioSesion(
         RevisarReloj(usuario);
         if (!maquinaAutorizada)
         {
+            string resultado;
+            if (esAdministrador)
+            {
+                resultado = "Solo puede autorizar la máquina";
+            }
+            else
+            {
+                resultado = "Acceso rechazado";
+            }
+
             _eventos.Registrar(AccionesAuditoria.MaquinaNoAutorizada, usuario,
                 ("MaquinasAutorizadas", string.Join(", ", archivo.MaquinasAutorizadas)),
-                ("Resultado", esAdministrador ? "Solo puede autorizar la máquina" : "Acceso rechazado"));
+                ("Resultado", resultado));
         }
         else
         {

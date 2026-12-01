@@ -11,23 +11,70 @@ namespace CeMSe.ReportesFlota.Presentacion.VistaModelos;
 /// <summary>Un cuadro del calendario. Sin <see cref="Dia"/> es un hueco antes del día 1 o después del último.</summary>
 public sealed record CeldaCalendario(DiaCalendario? Dia)
 {
-    public string Numero => Dia?.Fecha.Day.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+    public string Numero
+    {
+        get
+        {
+            if (Dia is null)
+            {
+                return string.Empty;
+            }
+            else
+            {
+                return Dia.Fecha.Day.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+    }
 
     public EstadoDia? Estado => Dia?.Estado;
 
     /// <summary>Las tres secciones del cuadro (T1, T2, T3), cada una con el color de su estado.</summary>
-    public IReadOnlyList<TurnoDelDia> Turnos => Dia?.Turnos ?? [];
+    public IReadOnlyList<TurnoDelDia> Turnos
+    {
+        get
+        {
+            if (Dia is null)
+            {
+                return [];
+            }
+            else
+            {
+                return Dia.Turnos;
+            }
+        }
+    }
 
     /// <summary>"T1 ✓  T2 ✗  T3 ✓": ✓ procesado, ✗ faltante, … en curso, – sin registro.</summary>
-    public string Marcas => Dia is null ? string.Empty : string.Join("  ", Dia.Turnos.Select(t => $"T{t.Turno.Numero} {Marca(t.Estado)}"));
-
-    public static string Marca(EstadoTurno estado) => estado switch
+    public string Marcas
     {
-        EstadoTurno.Procesado => "✓",
-        EstadoTurno.Faltante => "✗",
-        EstadoTurno.EnCurso or EstadoTurno.PorOcurrir => "…",
-        _ => "–",
-    };
+        get
+        {
+            if (Dia is null)
+            {
+                return string.Empty;
+            }
+            else
+            {
+                return string.Join("  ", Dia.Turnos.Select(t => $"T{t.Turno.Numero} {Marca(t.Estado)}"));
+            }
+        }
+    }
+
+    public static string Marca(EstadoTurno estado)
+    {
+        switch (estado)
+        {
+            case EstadoTurno.Procesado:
+                return "✓";
+            case EstadoTurno.Faltante:
+                return "✗";
+            case EstadoTurno.EnCurso:
+            case EstadoTurno.PorOcurrir:
+                return "…";
+            default:
+                return "–";
+        }
+    }
 }
 
 /// <summary>
@@ -85,9 +132,20 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
 
         foreach (var t in dia.Turnos)
         {
-            Detalle.Add(t.Registro is { } r
-                ? $"{t.Turno}: procesado por {r.Usuario ?? "(desconocido)"} el {r.Procesado.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} → {Path.GetFileName(r.ArchivoSalida)}"
-                : $"{t.Turno}: {Texto(t.Estado)}");
+            if (t.Registro is { } r)
+            {
+                var usuario = "(desconocido)";
+                if (r.Usuario is not null)
+                {
+                    usuario = r.Usuario;
+                }
+
+                Detalle.Add($"{t.Turno}: procesado por {usuario} el {r.Procesado.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} → {Path.GetFileName(r.ArchivoSalida)}");
+            }
+            else
+            {
+                Detalle.Add($"{t.Turno}: {Texto(t.Estado)}");
+            }
         }
     }
 
@@ -131,17 +189,35 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
         }
 
         var faltantes = dias.SelectMany(d => d.Turnos).Where(t => t.Estado == EstadoTurno.Faltante).Select(t => t.Turno).ToList();
-        Resumen = faltantes.Count == 0
-            ? $"{ProcesoSeleccionado}: sin turnos faltantes en {TituloMes}."
-            : $"{ProcesoSeleccionado}: {faltantes.Count} turno(s) sin procesar en {TituloMes}: {string.Join(", ", faltantes.Take(12))}" +
-              (faltantes.Count > 12 ? "…" : ".") + " Un Auditor o Administrador puede procesarlos desde el menú del proceso.";
+        if (faltantes.Count == 0)
+        {
+            Resumen = $"{ProcesoSeleccionado}: sin turnos faltantes en {TituloMes}.";
+        }
+        else
+        {
+            var cierre = ".";
+            if (faltantes.Count > 12)
+            {
+                cierre = "…";
+            }
+
+            Resumen = $"{ProcesoSeleccionado}: {faltantes.Count} turno(s) sin procesar en {TituloMes}: {string.Join(", ", faltantes.Take(12))}" +
+                      cierre + " Un Auditor o Administrador puede procesarlos desde el menú del proceso.";
+        }
     }
 
-    private static string Texto(EstadoTurno estado) => estado switch
+    private static string Texto(EstadoTurno estado)
     {
-        EstadoTurno.Faltante => "no se procesó (lo procesa un Auditor o Administrador)",
-        EstadoTurno.EnCurso => "todavía no termina",
-        EstadoTurno.PorOcurrir => "todavía no empieza",
-        _ => "sin registro (antes de empezar a usar la aplicación)",
-    };
+        switch (estado)
+        {
+            case EstadoTurno.Faltante:
+                return "no se procesó (lo procesa un Auditor o Administrador)";
+            case EstadoTurno.EnCurso:
+                return "todavía no termina";
+            case EstadoTurno.PorOcurrir:
+                return "todavía no empieza";
+            default:
+                return "sin registro (antes de empezar a usar la aplicación)";
+        }
+    }
 }

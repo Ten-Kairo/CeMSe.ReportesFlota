@@ -113,11 +113,23 @@ public sealed class ProcesarTurnoIncidencias(
 
     private static ResumenControl CrearResumen(IPeriodo turno, MetadatosReporte metadatos, ResultadoIncidencias resultado)
     {
+        var grupo = "—";
+        if (metadatos.Grupo is not null)
+        {
+            grupo = metadatos.Grupo;
+        }
+
+        var cantidadTotal = "No encontrada";
+        if (resultado.CuadreLertek.CantidadTotalReporte is { } cantidad)
+        {
+            cantidadTotal = cantidad.ToString(CultureInfo.InvariantCulture);
+        }
+
         var lineas = new List<LineaResumen>
         {
             new("Proceso", NombreProceso),
             new("Turno", $"{turno}"),
-            new("Grupo", metadatos.Grupo ?? "—"),
+            new("Grupo", grupo),
         };
 
         lineas.AddRange(resultado.Pasos.Select(p => new LineaResumen(
@@ -126,7 +138,7 @@ public sealed class ProcesarTurnoIncidencias(
         lineas.Add(new("Falsas alarmas eliminadas de Gorila", Numero(resultado.FalsasAlarmasEliminadas)));
         lineas.Add(new("Incidencias en la salida", Numero(resultado.Registros.Count)));
         lineas.Add(new("Eventos de detalle Lertek / Cantidad en fila Total",
-            $"{Numero(resultado.CuadreLertek.FilasDetalle)} / {resultado.CuadreLertek.CantidadTotalReporte?.ToString(CultureInfo.InvariantCulture) ?? "No encontrada"}"));
+            $"{Numero(resultado.CuadreLertek.FilasDetalle)} / {cantidadTotal}"));
         lineas.AddRange(resultado.TiposDescartados.Select(t => new LineaResumen(
             $"Tipo descartado ({t.Origen})", $"{t.Tipo}: {Numero(t.Cantidad)}")));
 

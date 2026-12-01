@@ -21,33 +21,72 @@ public sealed class ServicioDialogosWpf : IServicioDialogos
             return null;
         }
 
-        var activa = aplicacion.Windows.OfType<Window>().FirstOrDefault(v => v.IsActive);
-        var ventana = activa ?? aplicacion.MainWindow;
-        return ventana is { IsLoaded: true } ? ventana : null;
+        var ventana = aplicacion.Windows.OfType<Window>().FirstOrDefault(v => v.IsActive);
+        if (ventana is null)
+        {
+            ventana = aplicacion.MainWindow;
+        }
+
+        if (ventana is { IsLoaded: true })
+        {
+            return ventana;
+        }
+        else
+        {
+            return null;
+        }
     }
 
     /// <summary>MessageBox modal sobre la ventana de la aplicación.</summary>
-    internal static MessageBoxResult Mensaje(string texto, string titulo, MessageBoxButton botones, MessageBoxImage icono) =>
-        Propietario() is { } propietario
-            ? MessageBox.Show(propietario, texto, titulo, botones, icono)
-            : MessageBox.Show(texto, titulo, botones, icono);
+    internal static MessageBoxResult Mensaje(string texto, string titulo, MessageBoxButton botones, MessageBoxImage icono)
+    {
+        if (Propietario() is { } propietario)
+        {
+            return MessageBox.Show(propietario, texto, titulo, botones, icono);
+        }
+        else
+        {
+            return MessageBox.Show(texto, titulo, botones, icono);
+        }
+    }
 
     public IReadOnlyList<string> SeleccionarArchivos(string titulo, string filtro)
     {
         var dialogo = new OpenFileDialog { Title = titulo, Filter = filtro, Multiselect = true };
-        return dialogo.ShowDialog(Propietario()) == true ? dialogo.FileNames : [];
+        if (dialogo.ShowDialog(Propietario()) == true)
+        {
+            return dialogo.FileNames;
+        }
+        else
+        {
+            return [];
+        }
     }
 
     public string? SeleccionarCarpeta(string titulo)
     {
         var dialogo = new OpenFolderDialog { Title = titulo };
-        return dialogo.ShowDialog(Propietario()) == true ? dialogo.FolderName : null;
+        if (dialogo.ShowDialog(Propietario()) == true)
+        {
+            return dialogo.FolderName;
+        }
+        else
+        {
+            return null;
+        }
     }
 
     public string? GuardarArchivo(string titulo, string filtro, string nombreSugerido)
     {
         var dialogo = new SaveFileDialog { Title = titulo, Filter = filtro, FileName = nombreSugerido, OverwritePrompt = true };
-        return dialogo.ShowDialog(Propietario()) == true ? dialogo.FileName : null;
+        if (dialogo.ShowDialog(Propietario()) == true)
+        {
+            return dialogo.FileName;
+        }
+        else
+        {
+            return null;
+        }
     }
 
     public bool Confirmar(string titulo, string mensaje) =>

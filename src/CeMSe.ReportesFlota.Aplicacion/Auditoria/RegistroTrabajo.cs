@@ -20,13 +20,19 @@ public sealed class RegistroTrabajo(IRegistroAuditoria auditoria, ContextoSesion
             return;
         }
 
+        var turno = string.Empty;
+        if (resultado.Turno is not null)
+        {
+            turno = resultado.Turno.ToString()!;
+        }
+
         var detalle = new Dictionary<string, string>
         {
             ["Proceso"] = proceso,
-            ["Turno"] = resultado.Turno?.ToString() ?? string.Empty,
+            ["Turno"] = turno,
             ["Entradas"] = string.Join(" | ", entradas.Select(Path.GetFileName)),
-            ["Salida"] = resultado.RutaSalida ?? string.Empty,
-            ["Control"] = resultado.RutaControl ?? string.Empty,
+            ["Salida"] = TextoOVacio(resultado.RutaSalida),
+            ["Control"] = TextoOVacio(resultado.RutaControl),
             ["Registros"] = resultado.Registros.ToString(CultureInfo.InvariantCulture),
             ["FilasConError"] = resultado.FilasConError.ToString(CultureInfo.InvariantCulture),
             ["Avisos"] = resultado.Avisos.Count.ToString(CultureInfo.InvariantCulture),
@@ -35,7 +41,14 @@ public sealed class RegistroTrabajo(IRegistroAuditoria auditoria, ContextoSesion
         {
             // El turno o el mismo reporte ya estaba en el índice y el usuario confirmó repetirlo (docs/03 §8.2).
             detalle["Repetido"] = "Sí, confirmado por el usuario";
-            detalle["ProcesadoAntes"] = resultado.Previo?.Describir() ?? string.Empty;
+            if (resultado.Previo is not null)
+            {
+                detalle["ProcesadoAntes"] = resultado.Previo.Describir();
+            }
+            else
+            {
+                detalle["ProcesadoAntes"] = string.Empty;
+            }
         }
 
         auditoria.Registrar(new EventoAuditoria(
@@ -58,10 +71,22 @@ public sealed class RegistroTrabajo(IRegistroAuditoria auditoria, ContextoSesion
             new Dictionary<string, string>
             {
                 ["Entradas"] = string.Join(" | ", entradas.Select(Path.GetFileName)),
-                ["Salida"] = resultado.RutaSalida ?? string.Empty,
+                ["Salida"] = TextoOVacio(resultado.RutaSalida),
                 ["Unidades"] = datos.Registros.Count.ToString(CultureInfo.InvariantCulture),
                 ["Optimas"] = optimas.ToString(CultureInfo.InvariantCulture),
                 ["SujetasARevision"] = (datos.Registros.Count - optimas).ToString(CultureInfo.InvariantCulture),
             }));
+    }
+
+    private static string TextoOVacio(string? texto)
+    {
+        if (texto is null)
+        {
+            return string.Empty;
+        }
+        else
+        {
+            return texto;
+        }
     }
 }

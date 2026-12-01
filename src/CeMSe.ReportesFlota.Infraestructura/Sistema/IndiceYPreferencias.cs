@@ -16,7 +16,7 @@ public sealed class IndiceTurnosArchivo(RepositorioUsuariosArchivo usuarios, str
     /// <summary>Índice único de antes de CA-01; se sigue leyendo. Cada máquina escribe el suyo (turnos-procesados_&lt;MÁQUINA&gt;.jsonl).</summary>
     public const string NombreArchivo = "turnos-procesados.jsonl";
 
-    private readonly string _maquina = maquina ?? Environment.MachineName;
+    private readonly string _maquina = MaquinaODefecto(maquina);
 
     private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web);
 
@@ -63,7 +63,12 @@ public sealed class IndiceTurnosArchivo(RepositorioUsuariosArchivo usuarios, str
 
     public void Agregar(TurnoRegistrado turno)
     {
-        var ruta = Ruta() ?? throw new DirectoryNotFoundException("No hay carpeta compartida configurada para el índice.");
+        var ruta = Ruta();
+        if (ruta is null)
+        {
+            throw new DirectoryNotFoundException("No hay carpeta compartida configurada para el índice.");
+        }
+
         var linea = JsonSerializer.Serialize(turno, Opciones) + "\n";
         lock (_bloqueo)
         {
@@ -78,9 +83,42 @@ public sealed class IndiceTurnosArchivo(RepositorioUsuariosArchivo usuarios, str
     }
 
     /// <summary>El índice que escribe esta máquina.</summary>
-    internal string? Ruta() => usuarios.CarpetaArchivoUsuarios() is { } carpeta
-        ? Path.Combine(carpeta, $"turnos-procesados_{string.Concat(_maquina.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c))}.jsonl")
-        : null;
+    internal string? Ruta()
+    {
+        if (usuarios.CarpetaArchivoUsuarios() is { } carpeta)
+        {
+            return Path.Combine(carpeta, $"turnos-procesados_{string.Concat(_maquina.Select(CaracterParaArchivo))}.jsonl");
+        }
+        else
+        {
+            return null;
+        }
+    }
+
+    private static string MaquinaODefecto(string? maquina)
+    {
+        if (maquina is null)
+        {
+            return Environment.MachineName;
+        }
+        else
+        {
+            return maquina;
+        }
+    }
+
+    /// <summary>Los caracteres no válidos en un nombre de archivo se cambian por "_".</summary>
+    private static char CaracterParaArchivo(char c)
+    {
+        if (Path.GetInvalidFileNameChars().Contains(c))
+        {
+            return '_';
+        }
+        else
+        {
+            return c;
+        }
+    }
 }
 
 /// <summary>SHA-256 del contenido de los archivos, en orden (para varios archivos, del conjunto).</summary>
@@ -136,9 +174,20 @@ public sealed class PreferenciasLocales(EstadoLocal estado) : IPreferencias
         var ruta = Path.Combine(estado.Carpeta, Archivo);
         try
         {
-            return File.Exists(ruta)
-                ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(ruta)) ?? []
-                : [];
+            if (!File.Exists(ruta))
+            {
+                return [];
+            }
+
+            var carpetas = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(ruta));
+            if (carpetas is null)
+            {
+                return [];
+            }
+            else
+            {
+                return carpetas;
+            }
         }
         catch (JsonException)
         {

@@ -30,9 +30,20 @@ public sealed partial class ShellVistaModelo : ObservableObject
 
     public string Version { get; }
 
-    public string UsuarioActual => _contexto.Actual is { } sesion
-        ? $"{sesion.Usuario.NombreUsuario} ({Permisos.Nombre(sesion.Usuario.Nivel)})"
-        : "Sin sesión";
+    public string UsuarioActual
+    {
+        get
+        {
+            if (_contexto.Actual is { } sesion)
+            {
+                return $"{sesion.Usuario.NombreUsuario} ({Permisos.Nombre(sesion.Usuario.Nivel)})";
+            }
+            else
+            {
+                return "Sin sesión";
+            }
+        }
+    }
 
     [ObservableProperty]
     private ObservableObject? _vistaModeloActual;

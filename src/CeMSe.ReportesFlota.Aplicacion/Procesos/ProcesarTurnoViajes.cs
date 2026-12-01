@@ -102,18 +102,44 @@ public sealed class ProcesarTurnoViajes(
     private static ResumenControl CrearResumen(IPeriodo turno, MetadatosReporte metadatos, ResultadoViajes resultado)
     {
         var cuadre = resultado.Cuadre;
+        var grupo = "—";
+        if (metadatos.Grupo is not null)
+        {
+            grupo = metadatos.Grupo;
+        }
+
+        string kilometrajeTotal;
+        if (cuadre.TotalReporte is { } total)
+        {
+            kilometrajeTotal = Decimal(total);
+        }
+        else
+        {
+            kilometrajeTotal = "No encontrado";
+        }
+
+        string cuadra;
+        if (cuadre.Cuadra)
+        {
+            cuadra = "Sí";
+        }
+        else
+        {
+            cuadra = "No";
+        }
+
         var lineas = new List<LineaResumen>
         {
             new("Proceso", NombreProceso),
             new("Turno", $"{turno}"),
-            new("Grupo", metadatos.Grupo ?? "—"),
+            new("Grupo", grupo),
             new("Filas de detalle en el reporte", Numero(resultado.FilasDetalle)),
             new("Filas resumen descartadas", Numero(resultado.FilasResumen)),
             new("Viajes en la salida", Numero(resultado.Registros.Count)),
             new("Filas excluidas por error", Numero(resultado.Errores.Count)),
             new("Kilometraje de los viajes (sin redondear)", Decimal(cuadre.SumaDetalle)),
-            new("Kilometraje de la fila Total", cuadre.TotalReporte is { } total ? Decimal(total) : "No encontrado"),
-            new("¿Cuadra el kilometraje?", cuadre.Cuadra ? "Sí" : "No"),
+            new("Kilometraje de la fila Total", kilometrajeTotal),
+            new("¿Cuadra el kilometraje?", cuadra),
         };
         return new ResumenControl(NombreProceso, turno, lineas, resultado.Errores, resultado.Advertencias);
     }

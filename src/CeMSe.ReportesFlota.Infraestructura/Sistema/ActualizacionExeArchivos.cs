@@ -26,7 +26,14 @@ public sealed class ConfiguracionActualizacionArchivo(RepositorioUsuariosArchivo
         try
         {
             var datos = JsonSerializer.Deserialize<Datos>(File.ReadAllText(Path.Combine(carpetaBase, NombreArchivo)));
-            return string.IsNullOrWhiteSpace(datos?.CarpetaExe) ? null : Path.GetFullPath(Path.Combine(carpetaBase, datos.CarpetaExe));
+            if (datos is null || string.IsNullOrWhiteSpace(datos.CarpetaExe))
+            {
+                return null;
+            }
+            else
+            {
+                return Path.GetFullPath(Path.Combine(carpetaBase, datos.CarpetaExe));
+            }
         }
         catch (JsonException)
         {
@@ -36,7 +43,12 @@ public sealed class ConfiguracionActualizacionArchivo(RepositorioUsuariosArchivo
 
     public void Guardar(string? carpeta)
     {
-        var carpetaBase = Base() ?? throw new IOException("No está configurada la ubicación del archivo de usuarios.");
+        var carpetaBase = Base();
+        if (carpetaBase is null)
+        {
+            throw new IOException("No está configurada la ubicación del archivo de usuarios.");
+        }
+
         var ruta = Path.Combine(carpetaBase, NombreArchivo);
         if (carpeta is null)
         {
@@ -49,9 +61,16 @@ public sealed class ConfiguracionActualizacionArchivo(RepositorioUsuariosArchivo
         }
 
         var completa = Path.GetFullPath(carpeta);
-        var guardada = string.Equals(Path.GetPathRoot(completa), Path.GetPathRoot(carpetaBase), StringComparison.OrdinalIgnoreCase)
-            ? Path.GetRelativePath(carpetaBase, completa)
-            : completa;
+        string guardada;
+        if (string.Equals(Path.GetPathRoot(completa), Path.GetPathRoot(carpetaBase), StringComparison.OrdinalIgnoreCase))
+        {
+            guardada = Path.GetRelativePath(carpetaBase, completa);
+        }
+        else
+        {
+            guardada = completa;
+        }
+
         var json = JsonSerializer.Serialize(new Datos(guardada), new JsonSerializerOptions { WriteIndented = true });
         EscrituraSegura.Reemplazar(ruta, temporal => File.WriteAllText(temporal, json), ".tmp");
     }
@@ -67,8 +86,13 @@ public sealed class InspectorExe : IInspectorExe
     public string? Version(string ruta)
     {
         var info = FileVersionInfo.GetVersionInfo(ruta);
-        return info.FileMajorPart + info.FileMinorPart + info.FileBuildPart == 0
-            ? null
-            : $"{info.FileMajorPart}.{info.FileMinorPart}.{info.FileBuildPart}";
+        if (info.FileMajorPart + info.FileMinorPart + info.FileBuildPart == 0)
+        {
+            return null;
+        }
+        else
+        {
+            return $"{info.FileMajorPart}.{info.FileMinorPart}.{info.FileBuildPart}";
+        }
     }
 }

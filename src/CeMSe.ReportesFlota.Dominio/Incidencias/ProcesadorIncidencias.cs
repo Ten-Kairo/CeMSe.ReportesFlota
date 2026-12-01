@@ -91,6 +91,12 @@ public static class ProcesadorIncidencias
         var eventos = new List<Evento>();
         foreach (var fila in filas.Where(f => !string.IsNullOrWhiteSpace(f.TipoAlarma)))
         {
+            var etiqueta = fila.Etiqueta;
+            if (etiqueta is null)
+            {
+                etiqueta = string.Empty;
+            }
+
             AgregarSiValido(eventos, contexto, new DatosEvento(
                 OrigenGorila,
                 fila.NumeroFila,
@@ -99,7 +105,7 @@ public static class ProcesadorIncidencias
                 new Campo(ColumnasIncidencias.GorilaTipoAlarma, fila.TipoAlarma),
                 CatalogoIncidencias.NormalizarGorila,
                 new Campo(ColumnasIncidencias.GorilaTiempoAlarma, fila.TiempoAlarma),
-                fila.Etiqueta ?? string.Empty));
+                etiqueta));
         }
 
         return eventos;
@@ -196,15 +202,32 @@ public static class ProcesadorIncidencias
 
         public int FilasDetalleLertek { get; set; }
 
-        public DateTime Redondear(DateTime fecha) => Turno is null
-            ? ConvertidorFechaHora.RedondearAlMinuto(fecha)
-            : ConvertidorFechaHora.RedondearAlMinutoDentroDelTurno(fecha);
+        public DateTime Redondear(DateTime fecha)
+        {
+            if (Turno is null)
+            {
+                return ConvertidorFechaHora.RedondearAlMinuto(fecha);
+            }
+            else
+            {
+                return ConvertidorFechaHora.RedondearAlMinutoDentroDelTurno(fecha);
+            }
+        }
 
         public void RegistrarPaso(string descripcion, int lertek, int gorila) =>
             Pasos.Add(new PasoProceso(descripcion, lertek, gorila));
 
-        public void RegistrarTotalLertek(string? cantidad) =>
-            _cantidadTotalLertek = ConvertidorNumero.IntentarLeerDecimal(cantidad, out var valor) ? (int)valor : null;
+        public void RegistrarTotalLertek(string? cantidad)
+        {
+            if (ConvertidorNumero.IntentarLeerDecimal(cantidad, out var valor))
+            {
+                _cantidadTotalLertek = (int)valor;
+            }
+            else
+            {
+                _cantidadTotalLertek = null;
+            }
+        }
 
         public void ContarDescartado(Evento evento)
         {

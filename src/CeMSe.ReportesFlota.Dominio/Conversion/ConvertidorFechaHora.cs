@@ -26,9 +26,14 @@ public static class ConvertidorFechaHora
     public static DateTime RedondearAlMinutoDentroDelTurno(DateTime fechaHora)
     {
         var redondeada = RedondearAlMinuto(fechaHora);
-        return Turno.DeMomento(redondeada) == Turno.DeMomento(fechaHora)
-            ? redondeada
-            : TruncarAlMinuto(fechaHora);
+        if (Turno.DeMomento(redondeada) == Turno.DeMomento(fechaHora))
+        {
+            return redondeada;
+        }
+        else
+        {
+            return TruncarAlMinuto(fechaHora);
+        }
     }
 
     public static DateTime TruncarAlMinuto(DateTime fechaHora) =>

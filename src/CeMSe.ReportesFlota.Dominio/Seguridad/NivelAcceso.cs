@@ -31,14 +31,27 @@ public enum Permiso
 /// <summary>Matriz de permisos por nivel. Única fuente de verdad: la UI y los casos de uso la consultan.</summary>
 public static class Permisos
 {
-    public static bool Tiene(NivelAcceso nivel, Permiso permiso) => permiso switch
+    public static bool Tiene(NivelAcceso nivel, Permiso permiso)
     {
-        Permiso.ProcesarArchivos or Permiso.CambiarContrasenaPropia => true,
-        Permiso.LeerAuditoria or Permiso.VerUsuarios or Permiso.VerFlotillas or Permiso.AdministrarFlotillas => nivel >= NivelAcceso.Auditor,
-        Permiso.AdministrarUsuarios or Permiso.ReautorizarMaquina or Permiso.DepurarAuditoria or Permiso.VerArchivosDelPrograma =>
-            nivel == NivelAcceso.Administrador,
-        _ => false,
-    };
+        switch (permiso)
+        {
+            case Permiso.ProcesarArchivos:
+            case Permiso.CambiarContrasenaPropia:
+                return true;
+            case Permiso.LeerAuditoria:
+            case Permiso.VerUsuarios:
+            case Permiso.VerFlotillas:
+            case Permiso.AdministrarFlotillas:
+                return nivel >= NivelAcceso.Auditor;
+            case Permiso.AdministrarUsuarios:
+            case Permiso.ReautorizarMaquina:
+            case Permiso.DepurarAuditoria:
+            case Permiso.VerArchivosDelPrograma:
+                return nivel == NivelAcceso.Administrador;
+            default:
+                return false;
+        }
+    }
 
     /// <summary>El Auditor y el Administrador reciben la clave que abre los logs.</summary>
     public static bool RecibeClaveDeAuditoria(NivelAcceso nivel) => Tiene(nivel, Permiso.LeerAuditoria);
@@ -46,11 +59,18 @@ public static class Permisos
     /// <summary>Solo el Administrador recibe la clave de firma del archivo de usuarios.</summary>
     public static bool RecibeClaveDeFirma(NivelAcceso nivel) => Tiene(nivel, Permiso.AdministrarUsuarios);
 
-    public static string Nombre(NivelAcceso nivel) => nivel switch
+    public static string Nombre(NivelAcceso nivel)
     {
-        NivelAcceso.Operador => "Operador",
-        NivelAcceso.Auditor => "Auditor",
-        NivelAcceso.Administrador => "Administrador",
-        _ => nivel.ToString(),
-    };
+        switch (nivel)
+        {
+            case NivelAcceso.Operador:
+                return "Operador";
+            case NivelAcceso.Auditor:
+                return "Auditor";
+            case NivelAcceso.Administrador:
+                return "Administrador";
+            default:
+                return nivel.ToString();
+        }
+    }
 }

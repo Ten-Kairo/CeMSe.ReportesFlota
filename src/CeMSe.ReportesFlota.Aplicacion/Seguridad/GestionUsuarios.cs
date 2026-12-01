@@ -131,16 +131,28 @@ public sealed class GestionUsuarios(
                 return ["No puedes quitar la máquina que estás usando."];
             }
 
-            return archivo.MaquinasAutorizadas.Count <= 1 ? ["Debe quedar al menos una máquina autorizada."] : [];
+            if (archivo.MaquinasAutorizadas.Count <= 1)
+            {
+                return ["Debe quedar al menos una máquina autorizada."];
+            }
+            else
+            {
+                return [];
+            }
         },
         autor => new QuitarMaquina(autor, maquina));
 
     private ResultadoOperacion Administrar(Func<ArchivoUsuarios, List<string>> validar, Func<string, CambioUsuarios> cambio)
     {
         var sesion = contexto.Actual;
-        return sesion?.Puede(Permiso.AdministrarUsuarios) == true
-            ? Aplicar(sesion, validar, cambio)
-            : ResultadoOperacion.Fallido(SinPermiso);
+        if (sesion is not null && sesion.Puede(Permiso.AdministrarUsuarios))
+        {
+            return Aplicar(sesion, validar, cambio);
+        }
+        else
+        {
+            return ResultadoOperacion.Fallido(SinPermiso);
+        }
     }
 
     private ResultadoOperacion Aplicar(Sesion sesion, Func<ArchivoUsuarios, List<string>> validar, Func<string, CambioUsuarios> cambio)
@@ -168,8 +180,29 @@ public sealed class GestionUsuarios(
     /// <summary>Qué cambió y sobre quién (con el archivo leído antes del cambio). Nunca la contraseña.</summary>
     private void RegistrarCambio(ArchivoUsuarios antes, string autor, CambioUsuarios cambio)
     {
-        string Nombre(Guid id) => antes.BuscarPorId(id)?.Usuario.NombreUsuario ?? id.ToString();
-        string Nivel(Guid id) => antes.BuscarPorId(id) is { } c ? Permisos.Nombre(c.Usuario.Nivel) : "—";
+        string Nombre(Guid id)
+        {
+            if (antes.BuscarPorId(id) is { } cuenta)
+            {
+                return cuenta.Usuario.NombreUsuario;
+            }
+            else
+            {
+                return id.ToString();
+            }
+        }
+
+        string Nivel(Guid id)
+        {
+            if (antes.BuscarPorId(id) is { } cuenta)
+            {
+                return Permisos.Nombre(cuenta.Usuario.Nivel);
+            }
+            else
+            {
+                return "—";
+            }
+        }
 
         switch (cambio)
         {
@@ -185,8 +218,17 @@ public sealed class GestionUsuarios(
                 _eventos.Registrar(AccionesAuditoria.ContrasenaRestablecida, autor, ("UsuarioAfectado", Nombre(r.IdUsuario)));
                 break;
             case CambiarEstado e:
-                _eventos.Registrar(e.Activo ? AccionesAuditoria.UsuarioReactivado : AccionesAuditoria.UsuarioDesactivado, autor,
-                    ("UsuarioAfectado", Nombre(e.IdUsuario)));
+                string accion;
+                if (e.Activo)
+                {
+                    accion = AccionesAuditoria.UsuarioReactivado;
+                }
+                else
+                {
+                    accion = AccionesAuditoria.UsuarioDesactivado;
+                }
+
+                _eventos.Registrar(accion, autor, ("UsuarioAfectado", Nombre(e.IdUsuario)));
                 break;
             case AutorizarMaquina m:
                 _eventos.Registrar(AccionesAuditoria.MaquinaAutorizada, autor,
@@ -206,9 +248,14 @@ public sealed class GestionUsuarios(
             return ["El usuario ya no existe en el archivo. Recarga la lista."];
         }
 
-        return idUsuario == contexto.Actual?.Usuario.Id
-            ? ["No puedes cambiar tu propio nivel, estado ni contraseña desde aquí. Usa \"Mi contraseña\"."]
-            : [];
+        if (contexto.Actual is { } sesion && idUsuario == sesion.Usuario.Id)
+        {
+            return ["No puedes cambiar tu propio nivel, estado ni contraseña desde aquí. Usa \"Mi contraseña\"."];
+        }
+        else
+        {
+            return [];
+        }
     }
 }
 

@@ -33,7 +33,21 @@ public sealed partial class SaludEquipoVistaModelo(
     private string _rutaBodega = string.Empty;
 
     [ObservableProperty]
-    private string _carpetaSalida = preferencias.CarpetaSalida(ProcesarSaludEquipo.NombreProceso) ?? string.Empty;
+    private string _carpetaSalida = CarpetaGuardada(preferencias);
+
+    /// <summary>La última carpeta de salida de Salud de equipo, o vacía.</summary>
+    private static string CarpetaGuardada(IPreferencias preferencias)
+    {
+        var carpeta = preferencias.CarpetaSalida(ProcesarSaludEquipo.NombreProceso);
+        if (carpeta is null)
+        {
+            return string.Empty;
+        }
+        else
+        {
+            return carpeta;
+        }
+    }
 
     [ObservableProperty]
     private bool _reemplazarExistente;
@@ -161,6 +175,13 @@ public sealed partial class SaludEquipoVistaModelo(
             Avisos.Add(aviso);
         }
 
-        Mensaje = Avisos.Count == 0 ? "Listo. Sin avisos." : "Listo, con avisos.";
+        if (Avisos.Count == 0)
+        {
+            Mensaje = "Listo. Sin avisos.";
+        }
+        else
+        {
+            Mensaje = "Listo, con avisos.";
+        }
     }
 }

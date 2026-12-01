@@ -133,35 +133,80 @@ public static partial class ProcesadorSaludEquipo
         }
 
         var m = Numero().Match(nombre);
-        return m.Success ? int.Parse(m.Value, CultureInfo.InvariantCulture) : null;
+        if (m.Success)
+        {
+            return int.Parse(m.Value, CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            return null;
+        }
     }
 
     /// <summary>S-02: hasta 3 días Funcionando; más de 3 y menos de 5 Revisar equipo; 5 o más Sin funcionar; sin dato No instalado.</summary>
-    public static EstadoEquipo Estado(TimeSpan? sinReportar) => sinReportar switch
+    public static EstadoEquipo Estado(TimeSpan? sinReportar)
     {
-        null => EstadoEquipo.NoInstalado,
-        { } t when t <= LimiteFuncionando => EstadoEquipo.Funcionando,
-        { } t when t < LimiteSinFuncionar => EstadoEquipo.RevisarEquipo,
-        _ => EstadoEquipo.SinFuncionar,
-    };
+        if (sinReportar is not { } t)
+        {
+            return EstadoEquipo.NoInstalado;
+        }
+        else if (t <= LimiteFuncionando)
+        {
+            return EstadoEquipo.Funcionando;
+        }
+        else if (t < LimiteSinFuncionar)
+        {
+            return EstadoEquipo.RevisarEquipo;
+        }
+        else
+        {
+            return EstadoEquipo.SinFuncionar;
+        }
+    }
 
     /// <summary>S-03: Óptimo solo si los dos equipos reportaron hace menos de 5 días; si falta uno, Sujeto a revisión.</summary>
-    public static EstadoGeneral General(EstadoEquipo gps, EstadoEquipo camara) =>
-        Reporta(gps) && Reporta(camara) ? EstadoGeneral.Optimo : EstadoGeneral.SujetoARevision;
+    public static EstadoGeneral General(EstadoEquipo gps, EstadoEquipo camara)
+    {
+        if (Reporta(gps) && Reporta(camara))
+        {
+            return EstadoGeneral.Optimo;
+        }
+        else
+        {
+            return EstadoGeneral.SujetoARevision;
+        }
+    }
 
     /// <summary>S-01: "n días, n horas, n minutos".</summary>
     public static string Formato(TimeSpan tiempo) =>
         string.Create(CultureInfo.InvariantCulture, $"{(int)tiempo.TotalDays} días, {tiempo.Hours} horas, {tiempo.Minutes} minutos");
 
-    public static string Texto(EstadoEquipo estado) => estado switch
+    public static string Texto(EstadoEquipo estado)
     {
-        EstadoEquipo.Funcionando => "Funcionando",
-        EstadoEquipo.RevisarEquipo => "Revisar equipo",
-        EstadoEquipo.SinFuncionar => "Sin funcionar",
-        _ => "No instalado",
-    };
+        switch (estado)
+        {
+            case EstadoEquipo.Funcionando:
+                return "Funcionando";
+            case EstadoEquipo.RevisarEquipo:
+                return "Revisar equipo";
+            case EstadoEquipo.SinFuncionar:
+                return "Sin funcionar";
+            default:
+                return "No instalado";
+        }
+    }
 
-    public static string Texto(EstadoGeneral estado) => estado == EstadoGeneral.Optimo ? "Óptimo" : "Sujeto a revisión";
+    public static string Texto(EstadoGeneral estado)
+    {
+        if (estado == EstadoGeneral.Optimo)
+        {
+            return "Óptimo";
+        }
+        else
+        {
+            return "Sujeto a revisión";
+        }
+    }
 
     private static bool Reporta(EstadoEquipo e) => e is EstadoEquipo.Funcionando or EstadoEquipo.RevisarEquipo;
 
@@ -175,10 +220,31 @@ public static partial class ProcesadorSaludEquipo
         var tCamara = SinReportar(ultimoCamara, proceso);
         var eGps = Estado(tGps);
         var eCamara = Estado(tCamara);
-        var (lugar, geocerca) = gps is null ? (LugarUnidad.SinGps, null) : UbicacionUnidad.Clasificar(gps.Ubicacion);
-        DateTime? entrada = lugar == LugarUnidad.EnBodega && numero is { } u && entradas.TryGetValue(u, out var e) ? e : null;
+        LugarUnidad lugar;
+        string? geocerca;
+        if (gps is null)
+        {
+            lugar = LugarUnidad.SinGps;
+            geocerca = null;
+        }
+        else
+        {
+            (lugar, geocerca) = UbicacionUnidad.Clasificar(gps.Ubicacion);
+        }
+
+        DateTime? entrada = null;
+        if (lugar == LugarUnidad.EnBodega && numero is { } u && entradas.TryGetValue(u, out var e))
+        {
+            entrada = e;
+        }
+
         // Fuera de base: cualquier unidad con GPS que no esté en bodega (en ruta, en taller, en corralón o sin ubicación).
-        DateTime? salida = gps is not null && lugar != LugarUnidad.EnBodega && numero is { } s && salidas.TryGetValue(s, out var x) ? x : null;
+        DateTime? salida = null;
+        if (gps is not null && lugar != LugarUnidad.EnBodega && numero is { } s && salidas.TryGetValue(s, out var x))
+        {
+            salida = x;
+        }
+
         return new RegistroSalud(
             numero, gps?.Agrupacion, camara?.Matricula, flotillas?.Buscar(gps?.Agrupacion),
             ultimoGps, tGps, eGps, ultimoCamara, tCamara, eCamara, General(eGps, eCamara))
@@ -191,7 +257,12 @@ public static partial class ProcesadorSaludEquipo
     private static Dictionary<int, DateTime> Ultimas(IEnumerable<(string Numero, string? Fecha)>? filas)
     {
         var entradas = new Dictionary<int, DateTime>();
-        foreach (var b in filas ?? [])
+        if (filas is null)
+        {
+            return entradas;
+        }
+
+        foreach (var b in filas)
         {
             if (NumeroUnidad(b.Numero) is { } n && FechaBodega(b.Fecha) is { } f
                 && (!entradas.TryGetValue(n, out var actual) || f > actual))
@@ -203,9 +274,17 @@ public static partial class ProcesadorSaludEquipo
         return entradas;
     }
 
-    private static DateTime? FechaBodega(string? texto) =>
-        DateTime.TryParseExact(texto?.Trim(), ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var f)
-            ? f : Fecha(texto);
+    private static DateTime? FechaBodega(string? texto)
+    {
+        if (DateTime.TryParseExact(texto?.Trim(), ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var f))
+        {
+            return f;
+        }
+        else
+        {
+            return Fecha(texto);
+        }
+    }
 
     /// <summary>Sin segundos; si el reporte es posterior a la hora del proceso, cuenta cero (S-01).</summary>
     private static TimeSpan? SinReportar(DateTime? ultimo, DateTime proceso)
@@ -216,10 +295,27 @@ public static partial class ProcesadorSaludEquipo
         }
 
         var t = proceso - u;
-        return t < TimeSpan.Zero ? TimeSpan.Zero : TimeSpan.FromMinutes(Math.Floor(t.TotalMinutes));
+        if (t < TimeSpan.Zero)
+        {
+            return TimeSpan.Zero;
+        }
+        else
+        {
+            return TimeSpan.FromMinutes(Math.Floor(t.TotalMinutes));
+        }
     }
 
-    private static DateTime? Fecha(string? texto) => ConvertidorFechaHora.IntentarLeer(texto, out var f) ? f : null;
+    private static DateTime? Fecha(string? texto)
+    {
+        if (ConvertidorFechaHora.IntentarLeer(texto, out var f))
+        {
+            return f;
+        }
+        else
+        {
+            return null;
+        }
+    }
 
     [GeneratedRegex(@"(?<!\d)\d{3,5}(?!\d)")]
     private static partial Regex Numero();

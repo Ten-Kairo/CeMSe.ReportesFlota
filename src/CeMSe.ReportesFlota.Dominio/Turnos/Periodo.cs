@@ -66,7 +66,14 @@ public sealed record BloqueDominical : IPeriodo
         }
 
         var bloque = new BloqueDominical(domingo);
-        return bloque.Inicio == comienzo && bloque.FinExclusivo.AddSeconds(-1) == fin ? bloque : null;
+        if (bloque.Inicio == comienzo && bloque.FinExclusivo.AddSeconds(-1) == fin)
+        {
+            return bloque;
+        }
+        else
+        {
+            return null;
+        }
     }
 
     public override string ToString() =>

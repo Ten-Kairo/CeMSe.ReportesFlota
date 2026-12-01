@@ -40,14 +40,27 @@ public static class PoliticaContrasena
 /// <summary>Nombres de usuario: 3 a 32 caracteres, minúsculas, números, punto, guion o guion bajo.</summary>
 public static partial class PoliticaNombreUsuario
 {
-    public static string Normalizar(string? nombreUsuario) => (nombreUsuario ?? string.Empty).Trim().ToLowerInvariant();
+    public static string Normalizar(string? nombreUsuario)
+    {
+        if (nombreUsuario is null)
+        {
+            return string.Empty;
+        }
+
+        return nombreUsuario.Trim().ToLowerInvariant();
+    }
 
     public static IReadOnlyList<string> Validar(string? nombreUsuario)
     {
         var normalizado = Normalizar(nombreUsuario);
-        return RegexNombreValido().IsMatch(normalizado)
-            ? []
-            : ["El usuario debe tener de 3 a 32 caracteres: letras sin acento, números, punto, guion o guion bajo."];
+        if (RegexNombreValido().IsMatch(normalizado))
+        {
+            return [];
+        }
+        else
+        {
+            return ["El usuario debe tener de 3 a 32 caracteres: letras sin acento, números, punto, guion o guion bajo."];
+        }
     }
 
     [GeneratedRegex(@"^[a-z0-9._-]{3,32}$", RegexOptions.CultureInvariant)]

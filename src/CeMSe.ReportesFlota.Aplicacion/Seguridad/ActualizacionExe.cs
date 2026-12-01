@@ -78,10 +78,21 @@ public sealed class ActualizacionExe(
     }
 
     /// <summary>Revisa la carpeta sin guardar nada; null o vacía es válida (quita la configuración).</summary>
-    public ResultadoOperacion Validar(string? carpeta) =>
-        string.IsNullOrWhiteSpace(carpeta) ? ResultadoOperacion.Correcto
-        : sistemaArchivos.ProblemaParaEscribir(carpeta) is { } problema ? ResultadoOperacion.Fallido(problema)
-        : ResultadoOperacion.Correcto;
+    public ResultadoOperacion Validar(string? carpeta)
+    {
+        if (string.IsNullOrWhiteSpace(carpeta))
+        {
+            return ResultadoOperacion.Correcto;
+        }
+        else if (sistemaArchivos.ProblemaParaEscribir(carpeta) is { } problema)
+        {
+            return ResultadoOperacion.Fallido(problema);
+        }
+        else
+        {
+            return ResultadoOperacion.Correcto;
+        }
+    }
 
     /// <summary>Establece la carpeta, o la quita con null. Solo el Administrador, salvo en la configuración inicial.</summary>
     public ResultadoOperacion Cambiar(string? carpeta, bool configuracionInicial = false)
@@ -96,7 +107,16 @@ public sealed class ActualizacionExe(
             return error;
         }
 
-        var nueva = string.IsNullOrWhiteSpace(carpeta) ? null : Path.GetFullPath(carpeta);
+        string? nueva;
+        if (string.IsNullOrWhiteSpace(carpeta))
+        {
+            nueva = null;
+        }
+        else
+        {
+            nueva = Path.GetFullPath(carpeta);
+        }
+
         var anterior = CarpetaActual();
         try
         {
@@ -107,10 +127,27 @@ public sealed class ActualizacionExe(
             return ResultadoOperacion.Fallido($"No se pudo guardar la carpeta del exe más reciente. {ex.Message}");
         }
 
-        _eventos.Registrar(AccionesAuditoria.CarpetaActualizacionCambiada,
-            contexto.Actual?.Usuario.NombreUsuario ?? "(configuración inicial)",
-            ("CarpetaAnterior", anterior ?? "(ninguna)"), ("CarpetaNueva", nueva ?? "(ninguna)"));
+        var usuario = "(configuración inicial)";
+        if (contexto.Actual is { } sesion)
+        {
+            usuario = sesion.Usuario.NombreUsuario;
+        }
+
+        _eventos.Registrar(AccionesAuditoria.CarpetaActualizacionCambiada, usuario,
+            ("CarpetaAnterior", TextoONinguna(anterior)), ("CarpetaNueva", TextoONinguna(nueva)));
         return ResultadoOperacion.Correcto;
+    }
+
+    private static string TextoONinguna(string? carpeta)
+    {
+        if (carpeta is null)
+        {
+            return "(ninguna)";
+        }
+        else
+        {
+            return carpeta;
+        }
     }
 
     /// <summary>Compara el exe propio con el de la carpeta. Si algo no se puede leer, no impide trabajar.</summary>
@@ -127,10 +164,14 @@ public sealed class ActualizacionExe(
         {
             if (!sistemaArchivos.Existe(rutaCarpeta) || inspector.RutaPropia() is not { } propia)
             {
-                return new(EstadoActualizacion.SinExeEnCarpeta, carpeta, null, esAdministrador
-                    ? $"No se encontró {NombreExe} en la carpeta del exe más reciente ({carpeta}). Cópialo ahí para que las " +
-                      "máquinas puedan comparar su versión, o vacía la carpeta en \"Archivos del programa\"."
-                    : null);
+                string? avisoFalta = null;
+                if (esAdministrador)
+                {
+                    avisoFalta = $"No se encontró {NombreExe} en la carpeta del exe más reciente ({carpeta}). Cópialo ahí para que las " +
+                                 "máquinas puedan comparar su versión, o vacía la carpeta en \"Archivos del programa\".";
+                }
+
+                return new(EstadoActualizacion.SinExeEnCarpeta, carpeta, null, avisoFalta);
             }
 
             var version = inspector.Version(rutaCarpeta);
@@ -140,14 +181,25 @@ public sealed class ActualizacionExe(
             }
 
             var propiaVersion = equipo.VersionAplicacion;
+            var versionCarpeta = "desconocida";
+            if (version is not null)
+            {
+                versionCarpeta = version;
+            }
+
             return new(EstadoActualizacion.Distinto, carpeta, version,
-                $"Hay un exe distinto en la carpeta del exe más reciente (versión {version ?? "desconocida"}; esta es la " +
+                $"Hay un exe distinto en la carpeta del exe más reciente (versión {versionCarpeta}; esta es la " +
                 $"{propiaVersion}). Cierra la aplicación y reemplaza este exe por el de:{Environment.NewLine}{rutaCarpeta}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new(EstadoActualizacion.SinExeEnCarpeta, carpeta, null,
-                esAdministrador ? $"No se pudo leer la carpeta del exe más reciente ({carpeta}): {ex.Message}" : null);
+            string? avisoError = null;
+            if (esAdministrador)
+            {
+                avisoError = $"No se pudo leer la carpeta del exe más reciente ({carpeta}): {ex.Message}";
+            }
+
+            return new(EstadoActualizacion.SinExeEnCarpeta, carpeta, null, avisoError);
         }
     }
 }

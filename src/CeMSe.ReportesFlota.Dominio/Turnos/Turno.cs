@@ -60,7 +60,16 @@ public sealed record Turno : IPeriodo
             return new Turno(fecha, Vespertino);
         }
 
-        var fechaOperativa = hora < HoraDeInicio(Matutino) ? fecha.AddDays(-1) : fecha;
+        DateOnly fechaOperativa;
+        if (hora < HoraDeInicio(Matutino))
+        {
+            fechaOperativa = fecha.AddDays(-1);
+        }
+        else
+        {
+            fechaOperativa = fecha;
+        }
+
         return new Turno(fechaOperativa, Nocturno);
     }
 
@@ -71,15 +80,28 @@ public sealed record Turno : IPeriodo
     public static Turno? DesdeIntervalo(DateTime comienzo, DateTime fin)
     {
         var turno = DeMomento(comienzo);
-        return turno.Inicio == comienzo && turno.UltimoSegundo == fin ? turno : null;
+        if (turno.Inicio == comienzo && turno.UltimoSegundo == fin)
+        {
+            return turno;
+        }
+        else
+        {
+            return null;
+        }
     }
 
     public override string ToString() => $"T{Numero} {FechaOperativa:yyyy-MM-dd}";
 
-    private static TimeOnly HoraDeInicio(int numero) => numero switch
+    private static TimeOnly HoraDeInicio(int numero)
     {
-        Matutino => new TimeOnly(7, 0),
-        Vespertino => new TimeOnly(15, 0),
-        _ => new TimeOnly(23, 0),
-    };
+        switch (numero)
+        {
+            case Matutino:
+                return new TimeOnly(7, 0);
+            case Vespertino:
+                return new TimeOnly(15, 0);
+            default:
+                return new TimeOnly(23, 0);
+        }
+    }
 }

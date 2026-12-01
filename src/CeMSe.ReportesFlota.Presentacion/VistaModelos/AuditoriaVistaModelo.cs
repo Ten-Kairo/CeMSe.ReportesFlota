@@ -88,20 +88,49 @@ public sealed partial class AuditoriaVistaModelo : FormularioVistaModelo
 
         var lectura = resultado.Valor!;
         // Con un log por máquina, el orden común es la fecha (la secuencia es de cada log).
-        _todas = lectura.Eventos.OrderByDescending(e => e.Fecha ?? DateTime.MinValue).ThenByDescending(e => e.Secuencia).Select(Fila).ToList();
+        _todas = lectura.Eventos.OrderByDescending(FechaParaOrdenar).ThenByDescending(e => e.Secuencia).Select(Fila).ToList();
         HayProblemas = lectura.ConProblemas > 0;
-        Resumen =
-            $"{lectura.Eventos.Count:N0} evento(s). " +
-            (HayProblemas
-                ? $"ATENCIÓN: {lectura.ConProblemas:N0} con problemas de integridad (líneas borradas, alteradas o dañadas)."
-                : "Cadena íntegra: no falta ni se alteró ninguna línea.") +
-            (lectura.NoLegibles > 0
-                ? $" {lectura.NoLegibles:N0} evento(s) son de una instalación anterior: están completos, pero se cifraron con " +
-                  "otra clave y solo se pueden leer con ella (no es una alteración)."
-                : string.Empty) +
-            (lectura.Pendientes > 0 ? $" {lectura.Pendientes:N0} evento(s) esperan en esta máquina a que la carpeta esté disponible." : string.Empty) +
-            (lectura.Ruta is null ? string.Empty : $"{Environment.NewLine}Log: {lectura.Ruta}");
+
+        var resumen = $"{lectura.Eventos.Count:N0} evento(s). ";
+        if (HayProblemas)
+        {
+            resumen += $"ATENCIÓN: {lectura.ConProblemas:N0} con problemas de integridad (líneas borradas, alteradas o dañadas).";
+        }
+        else
+        {
+            resumen += "Cadena íntegra: no falta ni se alteró ninguna línea.";
+        }
+
+        if (lectura.NoLegibles > 0)
+        {
+            resumen += $" {lectura.NoLegibles:N0} evento(s) son de una instalación anterior: están completos, pero se cifraron con " +
+                       "otra clave y solo se pueden leer con ella (no es una alteración).";
+        }
+
+        if (lectura.Pendientes > 0)
+        {
+            resumen += $" {lectura.Pendientes:N0} evento(s) esperan en esta máquina a que la carpeta esté disponible.";
+        }
+
+        if (lectura.Ruta is not null)
+        {
+            resumen += $"{Environment.NewLine}Log: {lectura.Ruta}";
+        }
+
+        Resumen = resumen;
         Aplicar();
+    }
+
+    private static DateTime FechaParaOrdenar(EventoLeido evento)
+    {
+        if (evento.Fecha is { } fecha)
+        {
+            return fecha;
+        }
+        else
+        {
+            return DateTime.MinValue;
+        }
     }
 
     private void Aplicar()
@@ -126,19 +155,57 @@ public sealed partial class AuditoriaVistaModelo : FormularioVistaModelo
                    .Any(c => c.Contains(texto, StringComparison.CurrentCultureIgnoreCase));
     }
 
-    private static FilaAuditoria Fila(EventoLeido e) => new(
-        e.Secuencia,
-        e.Fecha?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—",
-        e.Accion ?? (e.Integro ? "(instalación anterior)" : "(no se puede leer)"),
-        e.Usuario ?? "—",
-        e.Maquina ?? "—",
-        string.Join("; ", e.Detalle.Select(d => $"{d.Key}: {d.Value}")),
-        e switch
+    private static FilaAuditoria Fila(EventoLeido e)
+    {
+        var fecha = "—";
+        if (e.Fecha is { } valor)
         {
-            { Integro: false } => "Problema",
-            { Legible: false } => "Otra clave",
-            _ => "Correcta",
-        },
-        e.Integro,
-        e);
+            fecha = valor.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        }
+
+        string accion;
+        if (e.Accion is not null)
+        {
+            accion = e.Accion;
+        }
+        else if (e.Integro)
+        {
+            accion = "(instalación anterior)";
+        }
+        else
+        {
+            accion = "(no se puede leer)";
+        }
+
+        var usuario = "—";
+        if (e.Usuario is not null)
+        {
+            usuario = e.Usuario;
+        }
+
+        var maquina = "—";
+        if (e.Maquina is not null)
+        {
+            maquina = e.Maquina;
+        }
+
+        string integridad;
+        if (!e.Integro)
+        {
+            integridad = "Problema";
+        }
+        else if (!e.Legible)
+        {
+            integridad = "Otra clave";
+        }
+        else
+        {
+            integridad = "Correcta";
+        }
+
+        return new FilaAuditoria(
+            e.Secuencia, fecha, accion, usuario, maquina,
+            string.Join("; ", e.Detalle.Select(d => $"{d.Key}: {d.Value}")),
+            integridad, e.Integro, e);
+    }
 }

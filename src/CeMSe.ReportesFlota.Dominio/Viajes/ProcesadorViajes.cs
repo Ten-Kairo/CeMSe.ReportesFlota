@@ -153,8 +153,17 @@ public static class ProcesadorViajes
 
         private double? TotalReporte { get; set; }
 
-        public void RegistrarTotal(FilaReporteViajes fila) =>
-            TotalReporte = ConvertidorNumero.IntentarLeerDecimal(fila.Kilometraje, out var total) ? total : null;
+        public void RegistrarTotal(FilaReporteViajes fila)
+        {
+            if (ConvertidorNumero.IntentarLeerDecimal(fila.Kilometraje, out var total))
+            {
+                TotalReporte = total;
+            }
+            else
+            {
+                TotalReporte = null;
+            }
+        }
 
         public ResultadoViajes Resultado() => new(
             Registros, Errores, Advertencias, FilasDetalle, FilasResumen,

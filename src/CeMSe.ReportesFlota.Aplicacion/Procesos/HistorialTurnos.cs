@@ -19,9 +19,17 @@ public sealed record TurnoRegistrado(
     DateTime Procesado,
     string ArchivoSalida)
 {
-    public string Describir() =>
-        $"{Proceso} {Turno} ya se procesó el {Procesado.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)}" +
-        $" por {Usuario ?? "(desconocido)"} y generó \"{Path.GetFileName(ArchivoSalida)}\".";
+    public string Describir()
+    {
+        var usuario = "(desconocido)";
+        if (Usuario is not null)
+        {
+            usuario = Usuario;
+        }
+
+        return $"{Proceso} {Turno} ya se procesó el {Procesado.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)}" +
+               $" por {usuario} y generó \"{Path.GetFileName(ArchivoSalida)}\".";
+    }
 }
 
 /// <summary>

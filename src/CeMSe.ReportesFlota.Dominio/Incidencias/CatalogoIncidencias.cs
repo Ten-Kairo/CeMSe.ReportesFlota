@@ -49,7 +49,15 @@ public static class CatalogoIncidencias
     public static bool CuentaParaDuplicados(string tipoGorila) => !Contiene(ExcluidosDeDuplicados, tipoGorila);
 
     /// <summary>I-07: solo la etiqueta exacta "Falsa alarma" (I-D03 confirmado).</summary>
-    public static bool EsFalsaAlarma(string? etiqueta) => SonIguales(etiqueta ?? string.Empty, EtiquetaFalsaAlarma);
+    public static bool EsFalsaAlarma(string? etiqueta)
+    {
+        if (etiqueta is null)
+        {
+            etiqueta = string.Empty;
+        }
+
+        return SonIguales(etiqueta, EtiquetaFalsaAlarma);
+    }
 
     private static string Normalizar(string tipo, (string Prefijo, string Tipo)[] prefijos)
     {

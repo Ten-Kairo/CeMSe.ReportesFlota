@@ -28,7 +28,14 @@ public sealed class RepositorioFlotillasArchivo(RepositorioUsuariosArchivo usuar
         try
         {
             var flotillas = JsonSerializer.Deserialize<List<Flotilla>>(texto, Opciones);
-            return flotillas is { Count: > 0 } ? new CatalogoFlotillas(flotillas) : null;
+            if (flotillas is { Count: > 0 })
+            {
+                return new CatalogoFlotillas(flotillas);
+            }
+            else
+            {
+                return null;
+            }
         }
         catch (JsonException)
         {
@@ -39,10 +46,25 @@ public sealed class RepositorioFlotillasArchivo(RepositorioUsuariosArchivo usuar
     public void Guardar(CatalogoFlotillas catalogo)
     {
         ArgumentNullException.ThrowIfNull(catalogo);
-        var ruta = Ruta() ?? throw new DirectoryNotFoundException("No hay carpeta compartida configurada para el catálogo de flotillas.");
+        var ruta = Ruta();
+        if (ruta is null)
+        {
+            throw new DirectoryNotFoundException("No hay carpeta compartida configurada para el catálogo de flotillas.");
+        }
+
         var json = JsonSerializer.Serialize(catalogo.Flotillas, Opciones);
         EscrituraSegura.Reemplazar(ruta, temporal => File.WriteAllText(temporal, json, new UTF8Encoding(false)), ".json");
     }
 
-    internal string? Ruta() => usuarios.CarpetaArchivoUsuarios() is { } carpeta ? Path.Combine(carpeta, NombreArchivo) : null;
+    internal string? Ruta()
+    {
+        if (usuarios.CarpetaArchivoUsuarios() is { } carpeta)
+        {
+            return Path.Combine(carpeta, NombreArchivo);
+        }
+        else
+        {
+            return null;
+        }
+    }
 }

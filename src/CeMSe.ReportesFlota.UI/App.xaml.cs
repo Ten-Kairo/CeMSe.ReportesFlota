@@ -198,6 +198,16 @@ public partial class App : Application
         return servicios.BuildServiceProvider();
     }
 
-    private static string VersionAplicacion() =>
-        Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+    private static string VersionAplicacion()
+    {
+        var version = Assembly.GetExecutingAssembly().GetName().Version;
+        if (version is null)
+        {
+            return "0.0.0";
+        }
+        else
+        {
+            return version.ToString(3);
+        }
+    }
 }

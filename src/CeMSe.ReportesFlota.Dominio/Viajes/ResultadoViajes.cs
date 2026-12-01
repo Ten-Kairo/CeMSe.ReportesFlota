@@ -15,7 +15,20 @@ public sealed record CuadreKilometraje(double SumaDetalle, double? TotalReporte)
 {
     public const double Tolerancia = 0.01;
 
-    public double? Diferencia => TotalReporte is { } total ? SumaDetalle - total : null;
+    public double? Diferencia
+    {
+        get
+        {
+            if (TotalReporte is { } total)
+            {
+                return SumaDetalle - total;
+            }
+            else
+            {
+                return null;
+            }
+        }
+    }
 
     public bool Cuadra => Diferencia is { } diferencia && Math.Abs(diferencia) < Tolerancia;
 }

@@ -66,7 +66,14 @@ public sealed class GestionFlotillas(
         {
             var flotillas = lector.Leer(ruta);
             var errores = CatalogoFlotillas.Validar(flotillas);
-            return errores.Count > 0 ? Resultado.Fallido<IReadOnlyList<Flotilla>>(errores) : Resultado.Con(flotillas);
+            if (errores.Count > 0)
+            {
+                return Resultado.Fallido<IReadOnlyList<Flotilla>>(errores);
+            }
+            else
+            {
+                return Resultado.Con(flotillas);
+            }
         }
         catch (ArchivoEntradaInvalidoException ex)
         {

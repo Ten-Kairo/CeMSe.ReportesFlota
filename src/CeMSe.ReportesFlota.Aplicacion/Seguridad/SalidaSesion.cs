@@ -31,11 +31,18 @@ public sealed class SalidaSesion(ContextoSesion contexto, IRegistroAuditoria aud
         contexto.Cerrar();
     }
 
-    private static string Texto(MotivoCierre motivo) => motivo switch
+    private static string Texto(MotivoCierre motivo)
     {
-        MotivoCierre.Usuario => "Cerrada por el usuario",
-        MotivoCierre.Inactividad => "Inactividad",
-        MotivoCierre.SalidaDeLaAplicacion => "Se cerró la aplicación",
-        _ => motivo.ToString(),
-    };
+        switch (motivo)
+        {
+            case MotivoCierre.Usuario:
+                return "Cerrada por el usuario";
+            case MotivoCierre.Inactividad:
+                return "Inactividad";
+            case MotivoCierre.SalidaDeLaAplicacion:
+                return "Se cerró la aplicación";
+            default:
+                return motivo.ToString();
+        }
+    }
 }

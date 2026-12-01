@@ -101,7 +101,15 @@ public sealed partial class CatalogoFlotillas
     private static Flotilla Normalizar(Flotilla f) =>
         new(Limpio(f.Clave).ToUpperInvariant(), Limpio(f.Nombre), Limpio(f.Direccion), Limpio(f.Region), Limpio(f.Plaza));
 
-    private static string Limpio(string? texto) => string.Join(' ', (texto ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    private static string Limpio(string? texto)
+    {
+        if (texto is null)
+        {
+            return string.Empty;
+        }
+
+        return string.Join(' ', texto.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
 
     [GeneratedRegex(@"^\s*\d+")]
     private static partial Regex NumeroInicial();

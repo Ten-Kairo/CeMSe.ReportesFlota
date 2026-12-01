@@ -33,9 +33,14 @@ public sealed class SistemaArchivosLocal : ISistemaArchivos
             return $"No existe la carpeta \"{carpeta}\" o no está disponible (¿OneDrive o la red están desconectados?).";
         }
 
-        return PuedeCrearArchivo(carpeta)
-            ? null
-            : $"No se puede escribir en \"{carpeta}\". Revisa que tengas permiso de edición en esa carpeta de SharePoint.";
+        if (PuedeCrearArchivo(carpeta))
+        {
+            return null;
+        }
+        else
+        {
+            return $"No se puede escribir en \"{carpeta}\". Revisa que tengas permiso de edición en esa carpeta de SharePoint.";
+        }
     }
 
     private static bool EsDireccionWeb(string carpeta) =>

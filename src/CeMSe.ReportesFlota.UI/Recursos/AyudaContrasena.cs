@@ -32,7 +32,14 @@ public static class AyudaContrasena
         cuadro.PasswordChanged -= AlEscribir;
         if (!(bool)cuadro.GetValue(ActualizandoProperty))
         {
-            cuadro.Password = e.NewValue as string ?? string.Empty;
+            if (e.NewValue is string contrasena)
+            {
+                cuadro.Password = contrasena;
+            }
+            else
+            {
+                cuadro.Password = string.Empty;
+            }
         }
 
         cuadro.PasswordChanged += AlEscribir;

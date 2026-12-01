@@ -22,7 +22,12 @@ internal static class EscrituraSegura
     public static void Reemplazar(string rutaDestino, Action<string> escribirTemporal, string extensionTemporal)
     {
         ArgumentNullException.ThrowIfNull(escribirTemporal);
-        var carpeta = Path.GetDirectoryName(Path.GetFullPath(rutaDestino)) ?? ".";
+        var carpeta = Path.GetDirectoryName(Path.GetFullPath(rutaDestino));
+        if (carpeta is null)
+        {
+            carpeta = ".";
+        }
+
         Directory.CreateDirectory(carpeta);
         var temporal = Path.Combine(carpeta, $"{PrefijoTemporal}{Guid.NewGuid():N}{extensionTemporal}");
         try

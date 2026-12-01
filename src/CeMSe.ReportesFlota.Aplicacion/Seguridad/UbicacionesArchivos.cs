@@ -48,8 +48,15 @@ public sealed class AvisosAdministrador(ICopiasEnConflicto copias, ContextoSesio
 /// <summary>Pantalla "Archivos del programa": solo el Administrador.</summary>
 public sealed class ConsultaUbicaciones(IUbicacionesArchivos ubicaciones, ContextoSesion contexto)
 {
-    public ResultadoOperacion<IReadOnlyList<UbicacionArchivos>> Listar() =>
-        contexto.Actual?.Puede(Permiso.VerArchivosDelPrograma) == true
-            ? Resultado.Con(ubicaciones.Listar())
-            : Resultado.Fallido<IReadOnlyList<UbicacionArchivos>>("Solo el Administrador puede ver los archivos del programa.");
+    public ResultadoOperacion<IReadOnlyList<UbicacionArchivos>> Listar()
+    {
+        if (contexto.Actual is { } sesion && sesion.Puede(Permiso.VerArchivosDelPrograma))
+        {
+            return Resultado.Con(ubicaciones.Listar());
+        }
+        else
+        {
+            return Resultado.Fallido<IReadOnlyList<UbicacionArchivos>>("Solo el Administrador puede ver los archivos del programa.");
+        }
+    }
 }

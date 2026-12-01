@@ -48,6 +48,13 @@ public sealed class AvisoVersion(IRegistroVersiones versiones, IEquipo equipo, I
             return 1;
         }
 
-        return Version.TryParse(actual, out var a) ? a.CompareTo(r) : -1;
+        if (Version.TryParse(actual, out var a))
+        {
+            return a.CompareTo(r);
+        }
+        else
+        {
+            return -1;
+        }
     }
 }

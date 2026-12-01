@@ -22,7 +22,14 @@ public sealed class ConfiguracionArchivo(string ruta) : IConfiguracion
         try
         {
             var configuracion = JsonSerializer.Deserialize<ConfiguracionAplicacion>(File.ReadAllText(Ruta), Opciones);
-            return string.IsNullOrWhiteSpace(configuracion?.RutaArchivoUsuarios) ? null : configuracion;
+            if (configuracion is null || string.IsNullOrWhiteSpace(configuracion.RutaArchivoUsuarios))
+            {
+                return null;
+            }
+            else
+            {
+                return configuracion;
+            }
         }
         catch (JsonException)
         {
@@ -32,7 +39,13 @@ public sealed class ConfiguracionArchivo(string ruta) : IConfiguracion
 
     public void Guardar(ConfiguracionAplicacion configuracion)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(Ruta)) ?? ".");
+        var carpeta = Path.GetDirectoryName(Path.GetFullPath(Ruta));
+        if (carpeta is null)
+        {
+            carpeta = ".";
+        }
+
+        Directory.CreateDirectory(carpeta);
         File.WriteAllText(Ruta, JsonSerializer.Serialize(configuracion, Opciones));
     }
 }
@@ -41,6 +54,19 @@ public sealed class EquipoLocal : IEquipo
 {
     public string NombreMaquina => Environment.MachineName;
 
-    public string VersionAplicacion { get; } =
-        (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0)).ToString(3);
+    public string VersionAplicacion { get; } = LeerVersion();
+
+    /// <summary>Versión del exe (MAYOR.MENOR.PARCHE); 0.0.0 si no se puede leer.</summary>
+    private static string LeerVersion()
+    {
+        var version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
+        if (version is null)
+        {
+            return new Version(0, 0, 0).ToString(3);
+        }
+        else
+        {
+            return version.ToString(3);
+        }
+    }
 }

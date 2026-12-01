@@ -73,7 +73,16 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
         var porInicio = registros
             .GroupBy(r => r.InicioTurno)
             .ToDictionary(g => g.Key, g => g.OrderBy(r => r.Procesado).First()); // el primero que lo procesó
-        var primero = registros.Count == 0 ? (DateTime?)null : registros.Min(r => r.InicioTurno);
+        DateTime? primero;
+        if (registros.Count == 0)
+        {
+            primero = null;
+        }
+        else
+        {
+            primero = registros.Min(r => r.InicioTurno);
+        }
+
         var ahora = reloj.Ahora;
 
         var dias = new List<DiaCalendario>();
@@ -96,17 +105,48 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
             return new TurnoDelDia(turno, EstadoTurno.Procesado, registro);
         }
 
-        var estado = ahora < turno.Inicio ? EstadoTurno.PorOcurrir
-            : ahora < turno.FinExclusivo ? EstadoTurno.EnCurso
-            : primero is null || turno.Inicio < primero ? EstadoTurno.SinRegistro
-            : EstadoTurno.Faltante;
+        EstadoTurno estado;
+        if (ahora < turno.Inicio)
+        {
+            estado = EstadoTurno.PorOcurrir;
+        }
+        else if (ahora < turno.FinExclusivo)
+        {
+            estado = EstadoTurno.EnCurso;
+        }
+        else if (primero is null || turno.Inicio < primero)
+        {
+            estado = EstadoTurno.SinRegistro;
+        }
+        else
+        {
+            estado = EstadoTurno.Faltante;
+        }
+
         return new TurnoDelDia(turno, estado, null);
     }
 
-    private static EstadoDia EstadoDelDia(IReadOnlyList<TurnoDelDia> turnos) =>
-        turnos.Any(t => t.Estado == EstadoTurno.Faltante) ? EstadoDia.Incompleto
-        : turnos.All(t => t.Estado == EstadoTurno.Procesado) ? EstadoDia.Completo
-        : turnos.Any(t => t.Estado == EstadoTurno.EnCurso) ? EstadoDia.EnCurso
-        : turnos.Any(t => t.Estado == EstadoTurno.Procesado) ? EstadoDia.Completo // procesados + previos al inicio
-        : EstadoDia.SinRegistro;
+    private static EstadoDia EstadoDelDia(IReadOnlyList<TurnoDelDia> turnos)
+    {
+        if (turnos.Any(t => t.Estado == EstadoTurno.Faltante))
+        {
+            return EstadoDia.Incompleto;
+        }
+        else if (turnos.All(t => t.Estado == EstadoTurno.Procesado))
+        {
+            return EstadoDia.Completo;
+        }
+        else if (turnos.Any(t => t.Estado == EstadoTurno.EnCurso))
+        {
+            return EstadoDia.EnCurso;
+        }
+        else if (turnos.Any(t => t.Estado == EstadoTurno.Procesado))
+        {
+            return EstadoDia.Completo; // procesados + previos al inicio
+        }
+        else
+        {
+            return EstadoDia.SinRegistro;
+        }
+    }
 }

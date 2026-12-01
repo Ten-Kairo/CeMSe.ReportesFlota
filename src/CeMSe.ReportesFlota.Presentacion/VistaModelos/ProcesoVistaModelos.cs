@@ -26,7 +26,21 @@ public abstract partial class ProcesoTurnoVistaModelo(
     protected IServicioDialogos Dialogos { get; } = dialogos;
 
     [ObservableProperty]
-    private string _carpetaSalida = preferencias.CarpetaSalida(nombreProceso) ?? string.Empty;
+    private string _carpetaSalida = CarpetaGuardada(preferencias, nombreProceso);
+
+    /// <summary>La última carpeta de salida que se usó para el proceso, o vacía.</summary>
+    private static string CarpetaGuardada(IPreferencias preferencias, string proceso)
+    {
+        var carpeta = preferencias.CarpetaSalida(proceso);
+        if (carpeta is null)
+        {
+            return string.Empty;
+        }
+        else
+        {
+            return carpeta;
+        }
+    }
 
     [ObservableProperty]
     private bool _reemplazarExistente;
@@ -122,23 +136,40 @@ public abstract partial class ProcesoTurnoVistaModelo(
     {
         if (!resultado.Exitoso)
         {
-            var prefijo = resultado.Turno is { } turno ? $"Turno {turno}:{Environment.NewLine}" : string.Empty;
+            var prefijo = string.Empty;
+            if (resultado.Turno is { } turno)
+            {
+                prefijo = $"Turno {turno}:{Environment.NewLine}";
+            }
+
             Errores = prefijo + string.Join(Environment.NewLine, resultado.ErroresBloqueantes);
             return;
         }
 
         registro.TurnoProcesado(NombreProceso, resultado, Entradas);
         preferencias.GuardarCarpetaSalida(NombreProceso, CarpetaSalida);
+        var excluidas = ".";
+        if (resultado.FilasConError > 0)
+        {
+            excluidas = $", {resultado.FilasConError:N0} fila(s) excluidas.";
+        }
+
         Resultado =
-            $"Turno {resultado.Turno}: {resultado.Registros:N0} registro(s) en la salida" +
-            (resultado.FilasConError > 0 ? $", {resultado.FilasConError:N0} fila(s) excluidas." : ".") +
+            $"Turno {resultado.Turno}: {resultado.Registros:N0} registro(s) en la salida" + excluidas +
             $"{Environment.NewLine}Salida: {resultado.RutaSalida}{Environment.NewLine}Control: {resultado.RutaControl}";
         foreach (var aviso in resultado.Avisos)
         {
             Avisos.Add(aviso);
         }
 
-        Mensaje = Avisos.Count == 0 ? "Listo. Sin avisos." : "Listo, con avisos: revisa el archivo de control.";
+        if (Avisos.Count == 0)
+        {
+            Mensaje = "Listo. Sin avisos.";
+        }
+        else
+        {
+            Mensaje = "Listo, con avisos: revisa el archivo de control.";
+        }
     }
 }
 

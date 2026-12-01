@@ -81,7 +81,19 @@ public sealed class LectorFlotillasExcel : ILectorFlotillas
         using var libro = LibroExcel.Abrir(ruta);
         var hoja = LibroExcel.Hoja(libro, "Flotillas", nombre);
         var c = LibroExcel.UbicarColumnas(hoja, Columnas, nombre);
-        string Celda(IXLRow f, string col) => LibroExcel.Texto(f.Cell(c[col]))?.Trim() ?? string.Empty;
+        string Celda(IXLRow f, string col)
+        {
+            var texto = LibroExcel.Texto(f.Cell(c[col]));
+            if (texto is null)
+            {
+                return string.Empty;
+            }
+            else
+            {
+                return texto.Trim();
+            }
+        }
+
         return LibroExcel.FilasDeDatos(hoja)
             .Select(f => new Flotilla(Celda(f, "Clave"), Celda(f, "Flotilla"), Celda(f, "Dirección"), Celda(f, "Región"), Celda(f, "Plaza")))
             .Where(f => f.Clave.Length > 0 || f.Nombre.Length > 0)
@@ -168,7 +180,15 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
             Equipo(hoja, fila, 13, r.UltimoCamara, r.SinReportarCamara, r.EstadoCamara);
             var general = hoja.Cell(fila, 16);
             general.Value = ProcesadorSaludEquipo.Texto(r.EstadoGeneral);
-            general.Style.Fill.BackgroundColor = r.EstadoGeneral == EstadoGeneral.Optimo ? Verde : Rojo;
+            if (r.EstadoGeneral == EstadoGeneral.Optimo)
+            {
+                general.Style.Fill.BackgroundColor = Verde;
+            }
+            else
+            {
+                general.Style.Fill.BackgroundColor = Rojo;
+            }
+
             hoja.Cell(fila, 17).Value = UbicacionUnidad.Texto(r.Lugar);
             hoja.Cell(fila, 18).Value = r.Geocerca;
             if (r.EntradaBodega is { } entrada)
@@ -178,7 +198,14 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
 
             if (r.Lugar == LugarUnidad.EnBodega)
             {
-                hoja.Cell(fila, 20).Value = r.DentroDeBase is { } dentro ? UbicacionUnidad.FormatoCorto(dentro) : UbicacionUnidad.SinEntradaEnBodega;
+                if (r.DentroDeBase is { } dentro)
+                {
+                    hoja.Cell(fila, 20).Value = UbicacionUnidad.FormatoCorto(dentro);
+                }
+                else
+                {
+                    hoja.Cell(fila, 20).Value = UbicacionUnidad.SinEntradaEnBodega;
+                }
             }
 
             if (r.SalidaBase is { } salida)
@@ -227,13 +254,21 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
 
         var celda = hoja.Cell(fila, col + 2);
         celda.Value = ProcesadorSaludEquipo.Texto(estado);
-        celda.Style.Fill.BackgroundColor = estado switch
+        switch (estado)
         {
-            EstadoEquipo.Funcionando => Verde,
-            EstadoEquipo.RevisarEquipo => Amarillo,
-            EstadoEquipo.SinFuncionar => Rojo,
-            _ => Gris,
-        };
+            case EstadoEquipo.Funcionando:
+                celda.Style.Fill.BackgroundColor = Verde;
+                break;
+            case EstadoEquipo.RevisarEquipo:
+                celda.Style.Fill.BackgroundColor = Amarillo;
+                break;
+            case EstadoEquipo.SinFuncionar:
+                celda.Style.Fill.BackgroundColor = Rojo;
+                break;
+            default:
+                celda.Style.Fill.BackgroundColor = Gris;
+                break;
+        }
     }
 
     private static void Resumen(XLWorkbook libro, ResultadoSalud r)
@@ -273,7 +308,17 @@ public sealed class EscritorSaludEquipo : IEscritorSaludEquipo
         renglones.Add(("Más de 8 semanas fuera de base", r.Registros.Count(x => x.MasDeOchoSemanasFuera)));
         renglones.Add(("En bodega sin entrada en el reporte de bodega",
             r.Registros.Count(x => x.Lugar == LugarUnidad.EnBodega && x.EntradaBodega is null)));
-        renglones.Add(("Sin número de unidad (corregir en el origen)", r.SinNumero.Count == 0 ? "Ninguno" : string.Join(", ", r.SinNumero)));
+        string sinNumero;
+        if (r.SinNumero.Count == 0)
+        {
+            sinNumero = "Ninguno";
+        }
+        else
+        {
+            sinNumero = string.Join(", ", r.SinNumero);
+        }
+
+        renglones.Add(("Sin número de unidad (corregir en el origen)", sinNumero));
 
         hoja.Cell(1, 1).Value = "Concepto";
         hoja.Cell(1, 2).Value = "Valor";

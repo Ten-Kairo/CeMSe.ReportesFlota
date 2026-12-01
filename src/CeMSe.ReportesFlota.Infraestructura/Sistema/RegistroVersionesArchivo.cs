@@ -8,7 +8,17 @@ public sealed class RegistroVersionesArchivo(RepositorioUsuariosArchivo usuarios
 {
     public const string NombreArchivo = "version-mas-reciente.txt";
 
-    public string? MasReciente() => Ruta() is { } ruta && File.Exists(ruta) ? File.ReadAllText(ruta).Trim() : null;
+    public string? MasReciente()
+    {
+        if (Ruta() is { } ruta && File.Exists(ruta))
+        {
+            return File.ReadAllText(ruta).Trim();
+        }
+        else
+        {
+            return null;
+        }
+    }
 
     public void Registrar(string version)
     {
@@ -18,5 +28,15 @@ public sealed class RegistroVersionesArchivo(RepositorioUsuariosArchivo usuarios
         }
     }
 
-    private string? Ruta() => usuarios.CarpetaArchivoUsuarios() is { } carpeta ? Path.Combine(carpeta, NombreArchivo) : null;
+    private string? Ruta()
+    {
+        if (usuarios.CarpetaArchivoUsuarios() is { } carpeta)
+        {
+            return Path.Combine(carpeta, NombreArchivo);
+        }
+        else
+        {
+            return null;
+        }
+    }
 }

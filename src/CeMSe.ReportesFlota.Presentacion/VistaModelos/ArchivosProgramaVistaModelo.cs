@@ -13,19 +13,42 @@ public sealed partial class FilaUbicacion(UbicacionArchivos ubicacion, IServicio
 
     public string Contenido { get; } = ubicacion.Contenido;
 
-    public string Ruta { get; } = ubicacion.Ruta ?? "(sin configurar)";
+    public string Ruta { get; } = TextoRuta(ubicacion);
 
-    public string Estado { get; } = ubicacion switch
-    {
-        { Ruta: null } => "Sin configurar",
-        { Existe: false } => "No disponible (¿OneDrive o la red desconectados?)",
-        _ => string.Empty,
-    };
+    public string Estado { get; } = TextoEstado(ubicacion);
 
     public bool PuedeAbrir => ubicacion is { Ruta: not null, Existe: true };
 
     [RelayCommand(CanExecute = nameof(PuedeAbrir))]
     private void Abrir() => dialogos.AbrirCarpeta(ubicacion.Ruta!);
+
+    private static string TextoRuta(UbicacionArchivos ubicacion)
+    {
+        if (ubicacion.Ruta is null)
+        {
+            return "(sin configurar)";
+        }
+        else
+        {
+            return ubicacion.Ruta;
+        }
+    }
+
+    private static string TextoEstado(UbicacionArchivos ubicacion)
+    {
+        if (ubicacion.Ruta is null)
+        {
+            return "Sin configurar";
+        }
+        else if (!ubicacion.Existe)
+        {
+            return "No disponible (¿OneDrive o la red desconectados?)";
+        }
+        else
+        {
+            return string.Empty;
+        }
+    }
 }
 
 /// <summary>
@@ -120,16 +143,45 @@ public sealed partial class ArchivosProgramaVistaModelo : FormularioVistaModelo
 
     private void MostrarActualizacion()
     {
-        var revision = _actualizacion?.Revisar();
-        HayCarpetaExe = revision?.Carpeta is not null;
-        CarpetaExeReciente = revision?.Carpeta ?? "Sin establecer: no se compara el exe.";
-        EstadoExeReciente = revision?.Estado switch
+        if (_actualizacion is null || _actualizacion.Revisar() is not { Carpeta: not null } revision)
         {
-            EstadoActualizacion.AlDia => $"Este exe es idéntico al de la carpeta (versión {revision.VersionCarpeta ?? "?"}).",
-            EstadoActualizacion.Distinto => revision.Aviso!,
-            EstadoActualizacion.SinExeEnCarpeta => revision.Aviso ?? $"No se encontró {ActualizacionExe.NombreExe} en la carpeta.",
-            _ => string.Empty,
-        };
+            HayCarpetaExe = false;
+            CarpetaExeReciente = "Sin establecer: no se compara el exe.";
+            EstadoExeReciente = string.Empty;
+            return;
+        }
+
+        HayCarpetaExe = true;
+        CarpetaExeReciente = revision.Carpeta;
+        switch (revision.Estado)
+        {
+            case EstadoActualizacion.AlDia:
+                var version = "?";
+                if (revision.VersionCarpeta is not null)
+                {
+                    version = revision.VersionCarpeta;
+                }
+
+                EstadoExeReciente = $"Este exe es idéntico al de la carpeta (versión {version}).";
+                break;
+            case EstadoActualizacion.Distinto:
+                EstadoExeReciente = revision.Aviso!;
+                break;
+            case EstadoActualizacion.SinExeEnCarpeta:
+                if (revision.Aviso is not null)
+                {
+                    EstadoExeReciente = revision.Aviso;
+                }
+                else
+                {
+                    EstadoExeReciente = $"No se encontró {ActualizacionExe.NombreExe} en la carpeta.";
+                }
+
+                break;
+            default:
+                EstadoExeReciente = string.Empty;
+                break;
+        }
     }
 
     /// <summary>Mueve el log de auditoría a otra carpeta (por ejemplo, una de SharePoint solo para auditoría).</summary>

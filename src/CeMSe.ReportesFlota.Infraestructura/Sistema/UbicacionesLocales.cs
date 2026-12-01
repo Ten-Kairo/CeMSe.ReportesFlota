@@ -13,11 +13,21 @@ public sealed class UbicacionesLocales(
 {
     public IReadOnlyList<UbicacionArchivos> Listar()
     {
-        var carpetaLog = auditoria.RutaLog() is { } log ? Path.GetDirectoryName(log) : null;
+        string? carpetaLog = null;
+        if (auditoria.RutaLog() is { } log)
+        {
+            carpetaLog = Path.GetDirectoryName(log);
+        }
+
+        var carpetaPrograma = Path.GetDirectoryName(Environment.ProcessPath);
+        if (carpetaPrograma is null)
+        {
+            carpetaPrograma = AppContext.BaseDirectory;
+        }
+
         return
         [
-            Ubicacion("Programa", "El ejecutable y config.json (ubicación de usuarios.sec y de la auditoría).",
-                Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory),
+            Ubicacion("Programa", "El ejecutable y config.json (ubicación de usuarios.sec y de la auditoría).", carpetaPrograma),
             Ubicacion("Archivo de usuarios", "usuarios.sec, los índices de turnos procesados (uno por máquina) y el catálogo de flotillas (flotillas.json). Carpeta compartida.",
                 usuarios.CarpetaArchivoUsuarios()),
             Ubicacion("Auditoría", "Los logs cifrados, uno por máquina (auditoria_<MÁQUINA>.alog).", carpetaLog),

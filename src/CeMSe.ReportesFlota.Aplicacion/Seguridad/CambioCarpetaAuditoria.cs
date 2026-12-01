@@ -35,7 +35,18 @@ public sealed class CambioCarpetaAuditoria(
     /// Revisa si se puede cambiar a esa carpeta sin cambiar nada. La pantalla la usa antes de pedir
     /// confirmación, para no preguntar por un cambio que de todos modos se rechazaría.
     /// </summary>
-    public ResultadoOperacion Validar(string? carpetaNueva) => Revisar(carpetaNueva).Error ?? ResultadoOperacion.Correcto;
+    public ResultadoOperacion Validar(string? carpetaNueva)
+    {
+        var error = Revisar(carpetaNueva).Error;
+        if (error is null)
+        {
+            return ResultadoOperacion.Correcto;
+        }
+        else
+        {
+            return error;
+        }
+    }
 
     public ResultadoOperacion Cambiar(string? carpetaNueva)
     {
@@ -45,9 +56,15 @@ public sealed class CambioCarpetaAuditoria(
             return error;
         }
 
+        var carpetaAnterior = "(ninguna)";
+        if (anterior is not null)
+        {
+            carpetaAnterior = anterior;
+        }
+
         // Primero el aviso, en el log de siempre: así viaja con él y queda dentro de la misma cadena.
         _eventos.Registrar(AccionesAuditoria.CarpetaAuditoriaCambiada, sesion!.Usuario.NombreUsuario,
-            ("CarpetaAnterior", anterior ?? "(ninguna)"), ("CarpetaNueva", nueva!));
+            ("CarpetaAnterior", carpetaAnterior), ("CarpetaNueva", nueva!));
         try
         {
             archivo.MoverA(nueva!);
@@ -97,6 +114,12 @@ public sealed class CambioCarpetaAuditoria(
             problema = "Ya hay un log de auditoría en esa carpeta. Elige una carpeta sin log.";
         }
 
-        return (problema is null ? null : ResultadoOperacion.Fallido(problema), sesion, actual, nueva, anterior);
+        ResultadoOperacion? resultado = null;
+        if (problema is not null)
+        {
+            resultado = ResultadoOperacion.Fallido(problema);
+        }
+
+        return (resultado, sesion, actual, nueva, anterior);
     }
 }
