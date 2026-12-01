@@ -30,8 +30,6 @@ dotnet_style_prefer_conditional_expression_over_return = false:suggestion
 dotnet_style_coalesce_expression = false:suggestion
 csharp_style_prefer_switch_expression = false:suggestion
 csharp_style_throw_expression = false:suggestion
-dotnet_style_prefer_compound_assignment = true:suggestion
-csharp_style_prefer_null_check_over_type_check = true:suggestion
 
 # Nombres: interfaces con I, privados con _camelCase
 dotnet_naming_rule.interfaces_con_i.severity = warning
