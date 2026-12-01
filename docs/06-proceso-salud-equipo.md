@@ -67,7 +67,7 @@ Tercer reporte del mismo proceso: "Utilizacion de flotilla" de 8 semanas (`… B
 | Columna y reglas de "Estado de vehículo" | ✔ (2026-11-29) Ver §6c |
 | Bajas de unidades | **Fuera de alcance**: no hay lista de unidades en baja y los reportes no lo indican. Ver idea I-05 en §6d |
 | Flotillas | ✔ Ver §8 (2026-11-29) |
-| Última posición en geocerca "MByL …" como confirmación | Propuesta, sin decidir. Requiere leer la columna "Ubicación" del GPS (solo para saber si es una bodega; nunca se copia a la salida) |
+| Última posición en geocerca "MByL …" como confirmación | ✔ Resuelta (2026-11-29): es la regla de "Unidad dentro de base" de esta misma tabla. La columna "Ubicación" del GPS solo se usa para clasificar; las direcciones y geocercas de clientes nunca se copian a la salida |
 
 ## 6c. Estado de vehículo (2026-11-29)
 

@@ -1,6 +1,6 @@
 # Dudas abiertas y riesgos de operación — CeMSe.ReportesFlota
 
-> Estado: **v0.4** (2026-11-23). Cambios de alcance en espera: CA-01…CA-03 (§3b). v0.3 (2026-11-22): Incluye las respuestas a D-01…D-11, D-19, D-23, D-24, D-27, D-29 y D-32.
+> Estado: **v0.5** (2026-12-01). Cambios de alcance (§3b): CA-01 y CA-02 implementados el 2026-11-29; CA-03 sigue en espera. v0.4 (2026-11-23): se documentaron CA-01…CA-03. v0.3 (2026-11-22): Incluye las respuestas a D-01…D-11, D-19, D-23, D-24, D-27, D-29 y D-32.
 > Prioridad: **Bloqueante** (impide avanzar en una fase) · **Alta** · **Media** · **Baja**.
 > Cada duda abierta trae una **propuesta por defecto**: si no hay respuesta, se avanza con ella.
 
@@ -90,19 +90,21 @@ Probabilidad (P) e Impacto (I): **A**lta · **M**edia · **B**aja.
 
 ---
 
-## 3b. Cambios de alcance en espera
+## 3b. Cambios de alcance
 
-Propuestas analizadas que **no** se implementan por ahora. La aplicación se queda como está hasta que se confirmen.
+Propuestas de cambio de alcance y su estado. **CA-01** y **CA-02** se implementaron el 2026-11-29 (se conserva el análisis original); **CA-03** sigue en espera.
 
-### CA-01 · Varias máquinas con la misma carpeta de SharePoint (2026-11-23)
+### CA-01 · Varias máquinas con la misma carpeta de SharePoint (2026-11-23) — ✔ Implementado
 
 **Pregunta:** ¿pueden usar la aplicación varias PCs de la misma red, todas apuntando a la misma carpeta de SharePoint con los usuarios?
 
-**Hoy:** no. D-32 define una sola máquina autorizada; en otra PC solo un Administrador puede entrar, y únicamente para reautorizarla.
+**Antes de implementarlo:** no. D-32 definía una sola máquina autorizada; en otra PC solo un Administrador puede entrar, y únicamente para reautorizarla.
 
 **Decisión (2026-11-23):** se documenta como cambio de alcance; se mantiene una sola máquina.
 
 **Implementado (2026-11-29)** a pedido del solicitante: `usuarios.sec` guarda una **lista de máquinas autorizadas**; un Administrador que entra desde una máquina nueva la **agrega** (las demás siguen autorizadas) y desde Usuarios puede **quitar** una (no la propia ni la última). La bitácora y el índice de turnos se escriben **un archivo por máquina** (`auditoria_<MÁQUINA>.alog`, `turnos-procesados_<MÁQUINA>.jsonl`) y se leen todos juntos; los archivos únicos anteriores se siguen leyendo. Eventos nuevos: `MaquinaAutorizada`, `MaquinaRetirada`. Siguen los límites de OneDrive descritos arriba; el bloqueo `.lock` entre administradores sigue pendiente.
+
+Análisis original. Se implementó todo, salvo el bloqueo `.lock`, que sigue pendiente (docs/05 §10):
 
 | Pieza | Problema con varias máquinas | Cambio necesario |
 |---|---|---|
@@ -117,17 +119,17 @@ Límites que no se eliminan: OneDrive tarda de segundos a minutos en llevar un c
 
 Esfuerzo estimado: mediano. Lo más delicado es el log por máquina. Implica revisar D-32, R-13, R-20 y R-21.
 
-### CA-02 · Qué turnos puede procesar cada nivel (2026-11-23)
+### CA-02 · Qué turnos puede procesar cada nivel (2026-11-23) — ✔ Implementado
 
 **Pedido:** que Administradores y Auditores puedan procesar registros fuera de turno, y que el usuario del turno 3 del domingo pueda procesar los tres turnos del domingo.
 
-**Hoy:** no hay restricción por turno. Cualquier nivel procesa cualquier turno que ya haya terminado; la app no sabe qué usuario trabaja qué día ni qué turno.
+**Antes de implementarlo:** no había restricción por turno. Cualquier nivel procesa cualquier turno que ya haya terminado; la app no sabe qué usuario trabaja qué día ni qué turno.
 
 **Decisión (2026-11-23):** queda como propuesta futura; faltan definir casos de uso.
 
 **Implementado (2026-11-29)**, con estas definiciones del solicitante: Operador solo el turno recién terminado; Auditor y Administrador cualquier turno ya terminado; el domingo en la noche (T3 del domingo) cualquier nivel procesa del sábado 23:00 al domingo 22:59, en tres archivos o en **uno solo con una sola salida**. Sin sesión paralela de supervisión: el Operador cierra la sesión y entra el Auditor o el Administrador. Nuevo **Calendario de turnos** (verde/rojo por día) para Auditor y Administrador. Detalle en [docs/03 §8.8](03-proceso-viajes.md).
 
-Propuesta analizada (recomendada: A + C):
+Propuesta analizada (recomendada: A + C). Se implementó A + C, con el bloque del domingo de sábado 23:00 a domingo 22:59:
 
 | Punto | Opción | Regla |
 |---|---|---|
@@ -137,9 +139,9 @@ Propuesta analizada (recomendada: A + C):
 | Domingo, turno 3 | **C** | Quien procesa durante el T3 del domingo (dom 23:00 – lun 06:59) puede procesar también T1 y T2 del domingo; el T3 lo procesa el turno del lunes, porque termina a las 06:59:59 |
 | | D | Además, una ventana de gracia el lunes de 07:00 a 07:59 para que el usuario del T3 procese su propio turno |
 
-Por definir: si el "usuario del domingo" se deduce de la hora en que procesa o se asigna por usuario (calendario de turnos), y si un procesamiento fuera de turno debe pedir confirmación y quedar marcado en la auditoría.
+Resuelto al implementarlo: el bloque del domingo se deduce de la hora en que se procesa (no se asigna por usuario), y el Calendario de turnos muestra qué turnos faltan.
 
-### CA-03 · Bitácora e inicio de sesión en SQL (2026-11-23)
+### CA-03 · Bitácora e inicio de sesión en SQL (2026-11-23) — En espera
 
 **Contexto:** la empresa se interesa en el programa y podría extender su uso, integrando la auditoría (bitácora) y el inicio de sesión con SQL. Esto revisa D-09 ("sin SQL"), D-23 y D-24.
 
@@ -191,9 +193,9 @@ Notas:
 | 2026-11-22 | D-32 | El ejecutable opera en una sola máquina autorizada (reemplazada por CA-01 el 2026-11-29) |
 | 2026-11-23 | CA-01 | Varias máquinas con la misma carpeta de SharePoint: documentado como cambio de alcance; por ahora se mantiene una sola máquina |
 | 2026-11-23 | CA-02 | Turnos que puede procesar cada nivel (fuera de turno, domingo T3): propuesta futura, sin implementar |
+| 2026-11-23 | CA-03 | Bitácora e inicio de sesión en SQL: posible extensión futura; faltan casos de uso |
 | 2026-11-29 | CA-01 | Implementado: varias máquinas autorizadas con la misma carpeta; bitácora e índice por máquina |
 | 2026-11-29 | CA-02 | Implementado: Operador solo el turno recién terminado; Auditor/Administrador cualquier turno terminado; domingo en la noche el bloque del fin de semana en uno o tres archivos; Calendario de turnos |
-| 2026-11-23 | CA-03 | Bitácora e inicio de sesión en SQL: posible extensión futura; faltan casos de uso |
 
 ## Cambio de nombre a CeMSe Reportes de Flota (2026-11-29)
 
