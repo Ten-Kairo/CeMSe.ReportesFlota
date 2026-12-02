@@ -642,3 +642,4 @@ dotnet publish src/CeMSe.ReportesFlota.UI -c Release -o dist/CeMSe.ReportesFlota
 | 2026-11-29 | Versión **2.1.2** publicada con `publicar.ps1` (cambios en CHANGELOG.md) |
 | 2026-11-29 | Releases en GitHub: `publicar-release.ps1` (exe descargable y notas del CHANGELOG por versión) y `publicar.ps1` lo llama al final; release `v2.1.2` creado sin cambiar la versión (§7) |
 | 2026-12-01 | Refactorización de estilo en todo `src`: los 78 operadores ternarios, los 76 `??` (incluidos `?? throw`) y los 19 `switch` de expresión pasan a `if / else` y `switch` con `case`, sin cambiar el comportamiento (368 pruebas en verde y prueba del exe). Métodos auxiliares nuevos para inicializadores de campo y lambdas (`MaquinaODefecto`, `CaracterParaArchivo`, `CarpetaGuardada`, `TextoOVacio`, `UltimaFila`, `DebeCambiarContrasena`, etc.). Regla en §9 y en `.editorconfig` |
+| 2026-12-01 | Versión **2.1.3** publicada con `publicar.ps1` (cambios en CHANGELOG.md) |

@@ -10,6 +10,10 @@ Cada versión se publica con `publicar.ps1`, que agrega aquí sus notas. En GitH
 
 <!-- versiones -->
 
+## [2.1.3] - 2026-12-01
+
+- Código más legible: las condiciones se escriben con if / else y switch en lugar de formas abreviadas. Sin cambios de funcionamiento.
+
 ## [2.1.2] - 2026-11-29
 
 - Visual Studio: la aplicación es el proyecto de inicio, así se depura con el botón Ejecutar (F5).
