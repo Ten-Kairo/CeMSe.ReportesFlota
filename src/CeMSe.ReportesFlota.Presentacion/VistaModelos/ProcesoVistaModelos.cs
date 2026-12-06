@@ -193,7 +193,7 @@ public sealed partial class ProcesoViajesVistaModelo(
     [RelayCommand]
     private void ElegirReporte()
     {
-        if (ElegirExcel("Reporte de Viajes del turno") is { } ruta)
+        if (ElegirExcel("Reporte de viajes del turno (nacional_viajes)") is { } ruta)
         {
             RutaReporte = ruta;
         }
@@ -226,7 +226,7 @@ public sealed partial class ProcesoIncidenciasVistaModelo(
     public override string Titulo => "Procesar Incidencias";
 
     public override string Explicacion =>
-        "Elige el reporte de Lertek y la lista de alarmas de Gorila del mismo turno, y la carpeta de salida. " +
+        "Elige el reporte de Lertek y el reporte de Gorila (lista de alarmas) del mismo turno, y la carpeta de salida. " +
         "El turno se identifica con el periodo del reporte de Lertek.";
 
 
@@ -235,7 +235,7 @@ public sealed partial class ProcesoIncidenciasVistaModelo(
     [RelayCommand]
     private void ElegirLertek()
     {
-        if (ElegirExcel("Reporte de Lertek del turno") is { } ruta)
+        if (ElegirExcel("Reporte de Lertek del turno (nacional_conduccion_eficiente)") is { } ruta)
         {
             RutaLertek = ruta;
         }
@@ -244,7 +244,7 @@ public sealed partial class ProcesoIncidenciasVistaModelo(
     [RelayCommand]
     private void ElegirGorila()
     {
-        if (ElegirExcel("Lista de alarmas de Gorila del turno") is { } ruta)
+        if (ElegirExcel("Reporte de Gorila del turno (Lista de alarmas)") is { } ruta)
         {
             RutaGorila = ruta;
         }
@@ -259,7 +259,7 @@ public sealed partial class ProcesoIncidenciasVistaModelo(
 
         if (string.IsNullOrWhiteSpace(RutaGorila))
         {
-            yield return "Elige la lista de alarmas de Gorila.";
+            yield return "Elige el reporte de Gorila (lista de alarmas).";
         }
     }
 

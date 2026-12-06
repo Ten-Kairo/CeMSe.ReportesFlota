@@ -82,7 +82,7 @@
       <StackPanel MaxWidth="640" HorizontalAlignment="Left">
         <TextBlock Text="{Binding Titulo}" Style="{StaticResource Titulo}" />
         <TextBlock Text="{Binding Explicacion}" Style="{StaticResource Explicacion}" />
-        <TextBlock Text="Reporte de Viajes" Style="{StaticResource Etiqueta}" />
+        <TextBlock Text="Reporte de viajes (nacional_viajes)" Style="{StaticResource Etiqueta}" />
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirReporteCommand}" Margin="8,0,0,0" />
           <TextBox Text="{Binding RutaReporte}" IsReadOnly="True" />
@@ -98,12 +98,12 @@
       <StackPanel MaxWidth="640" HorizontalAlignment="Left">
         <TextBlock Text="{Binding Titulo}" Style="{StaticResource Titulo}" />
         <TextBlock Text="{Binding Explicacion}" Style="{StaticResource Explicacion}" />
-        <TextBlock Text="Reporte de Lertek" Style="{StaticResource Etiqueta}" />
+        <TextBlock Text="Reporte de Lertek (nacional_conduccion_eficiente)" Style="{StaticResource Etiqueta}" />
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirLertekCommand}" Margin="8,0,0,0" />
           <TextBox Text="{Binding RutaLertek}" IsReadOnly="True" />
         </DockPanel>
-        <TextBlock Text="Lista de alarmas de Gorila" Style="{StaticResource Etiqueta}" />
+        <TextBlock Text="Reporte de Gorila (Lista de alarmas)" Style="{StaticResource Etiqueta}" />
         <DockPanel>
           <Button DockPanel.Dock="Right" Content="Elegir…" Command="{Binding ElegirGorilaCommand}" Margin="8,0,0,0" />
           <TextBox Text="{Binding RutaGorila}" IsReadOnly="True" />

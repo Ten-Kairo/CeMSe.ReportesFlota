@@ -138,7 +138,7 @@ public class ProcesoVistaModelosPruebas
 
         await vm.ProcesarCommand.ExecuteAsync(null);
 
-        Assert.Equal("Elige la lista de alarmas de Gorila.", vm.Errores);
+        Assert.Equal("Elige el reporte de Gorila (lista de alarmas).", vm.Errores);
         Assert.False(dobles.Leido);
     }
 
