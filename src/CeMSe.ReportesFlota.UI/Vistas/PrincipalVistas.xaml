@@ -247,22 +247,22 @@
           <StackPanel>
             <TextBlock Text="Cómo leer el calendario" FontWeight="SemiBold" Margin="0,0,0,6" />
             <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#555" Margin="0,0,0,10"
-                       Text="Cada día tiene tres secciones: T1, T2 y T3. Cada turno se procesa en el turno siguiente." />
+                       Text="Cada día tiene tres secciones: los turnos de trabajo T1, T2 y T3. En cada turno se ejecutan los datos del turno anterior (el T1 ejecuta los de 23:00 a 06:59). El domingo, el T3 ejecuta el fin de semana." />
             <DockPanel Margin="0,0,0,8">
               <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="2" Background="#66BB6A" Margin="0,1,8,0" VerticalAlignment="Top" />
               <TextBlock TextWrapping="Wrap" FontSize="12"><Run Text="Verde" FontWeight="SemiBold" /><Run Text=": ejecutado." /></TextBlock>
             </DockPanel>
             <DockPanel Margin="0,0,0,8">
               <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="2" Background="#E57373" Margin="0,1,8,0" VerticalAlignment="Top" />
-              <TextBlock TextWrapping="Wrap" FontSize="12"><Run Text="Rojo" FontWeight="SemiBold" /><Run Text=": no se ejecutó en su turno. Lo procesa un Auditor o Administrador." /></TextBlock>
+              <TextBlock TextWrapping="Wrap" FontSize="12"><Run Text="Rojo" FontWeight="SemiBold" /><Run Text=": el turno terminó sin ejecutar. Lo procesa un Auditor o Administrador." /></TextBlock>
             </DockPanel>
             <DockPanel Margin="0,0,0,8">
               <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="2" Background="#FFC107" Margin="0,1,8,0" VerticalAlignment="Top" />
-              <TextBlock TextWrapping="Wrap" FontSize="12"><Run Text="Amarillo" FontWeight="SemiBold" /><Run Text=": ya terminó y se debe ejecutar en el turno actual." /></TextBlock>
+              <TextBlock TextWrapping="Wrap" FontSize="12"><Run Text="Amarillo" FontWeight="SemiBold" /><Run Text=": turno actual, todavía no ejecuta." /></TextBlock>
             </DockPanel>
             <DockPanel Margin="0,0,0,8">
               <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="2" Background="#BDBDBD" Margin="0,1,8,0" VerticalAlignment="Top" />
-              <TextBlock TextWrapping="Wrap" FontSize="12"><Run Text="Gris" FontWeight="SemiBold" /><Run Text=": todavía no empieza o sigue en curso." /></TextBlock>
+              <TextBlock TextWrapping="Wrap" FontSize="12"><Run Text="Gris" FontWeight="SemiBold" /><Run Text=": el turno todavía no empieza." /></TextBlock>
             </DockPanel>
             <DockPanel>
               <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="2" Background="#F2F2F2" BorderBrush="#DDD" BorderThickness="1" Margin="0,1,8,0" VerticalAlignment="Top" />

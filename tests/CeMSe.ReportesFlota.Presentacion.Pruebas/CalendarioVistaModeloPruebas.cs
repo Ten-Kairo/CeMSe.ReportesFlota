@@ -16,10 +16,9 @@ public class CalendarioVistaModeloPruebas
         escenario.EntrarComo("auditor", "Correcta-12345");
         escenario.Entorno.Ahora = new DateTime(2026, 11, 20, 10, 0, 0);
         var indice = new IndiceEnMemoria();
-        var dia = new DateOnly(2026, 11, 2); // lunes
-        foreach (var numero in new[] { 1, 3 })
+        // Datos que ejecutan el T1 (T3 del domingo 1) y el T3 (T2 del lunes 2); el T2 del lunes no ejecutó el T1.
+        foreach (var t in new[] { new Turno(new DateOnly(2026, 11, 1), 3), new Turno(new DateOnly(2026, 11, 2), 2) })
         {
-            var t = new Turno(dia, numero);
             indice.Turnos.Add(new TurnoRegistrado("Viajes", t.Inicio, t.ToString(), null, "h", "oper", t.FinExclusivo, "Viajes.xlsx"));
         }
 
@@ -30,12 +29,12 @@ public class CalendarioVistaModeloPruebas
         var lunes2 = vm.Celdas.Single(c => c.Numero == "2");
         Assert.Equal(EstadoDia.Incompleto, lunes2.Estado);
         Assert.Equal("T1 ✓  T2 ✗  T3 ✓", lunes2.Marcas);
-        Assert.Contains("T2 2026-11-02", vm.Resumen, StringComparison.Ordinal);
+        Assert.Contains("T1 2026-11-02", vm.Resumen, StringComparison.Ordinal);
 
         vm.CeldaSeleccionada = lunes2;
         Assert.Equal(3, vm.Detalle.Count);
-        Assert.Contains("procesado por oper", vm.Detalle[0], StringComparison.Ordinal);
-        Assert.Contains("no se procesó", vm.Detalle[1], StringComparison.Ordinal);
+        Assert.Contains("ejecutado por oper", vm.Detalle[0], StringComparison.Ordinal);
+        Assert.Contains("no se ejecutó", vm.Detalle[1], StringComparison.Ordinal);
 
         vm.MesSiguienteCommand.Execute(null);
         Assert.Equal("Diciembre 2026", vm.TituloMes);

@@ -44,7 +44,7 @@ public sealed record CeldaCalendario(DiaCalendario? Dia)
         }
     }
 
-    /// <summary>"T1 ✓  T2 ✗  T3 !": ✓ procesado, ✗ faltante, ! por ejecutar en el turno actual, … todavía no, – sin registro.</summary>
+    /// <summary>"T1 ✓  T2 ✗  T3 !" por turno de trabajo: ✓ ejecutado, ✗ faltante, ! por ejecutar en el turno actual, … todavía no, – sin registro.</summary>
     public string Marcas
     {
         get
@@ -81,8 +81,9 @@ public sealed record CeldaCalendario(DiaCalendario? Dia)
 
 /// <summary>
 /// Módulo "Calendario de turnos" (todos los niveles): por proceso y mes, cada día con una sección por turno.
-/// Verde: procesado; rojo: no se procesó; amarillo: se debe procesar en el turno actual; gris: todavía no empieza o
-/// sigue en curso. Al elegir un día se ve quién procesó cada turno.
+/// Cada sección es un turno de trabajo, que ejecuta los datos del turno anterior. Verde: ejecutado; rojo: el turno
+/// terminó sin ejecutar; amarillo: turno actual, todavía no ejecuta; gris: el turno todavía no empieza (o, el domingo,
+/// sus datos esperan al T3). Al elegir un día se ve qué datos ejecuta cada turno y quién los procesó.
 /// Los turnos faltantes los procesa un Auditor o Administrador desde Viajes o Incidencias.
 /// </summary>
 public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
@@ -143,11 +144,11 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
                     usuario = r.Usuario;
                 }
 
-                Detalle.Add($"{t.Turno}: procesado por {usuario} el {r.Procesado.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} → {Path.GetFileName(r.ArchivoSalida)}");
+                Detalle.Add($"{t.Turno} (datos de {t.Datos}): ejecutado por {usuario} el {r.Procesado.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} → {Path.GetFileName(r.ArchivoSalida)}");
             }
             else
             {
-                Detalle.Add($"{t.Turno}: {Texto(t.Estado)}");
+                Detalle.Add($"{t.Turno} (datos de {t.Datos}): {Texto(t.Estado)}");
             }
         }
     }
@@ -191,10 +192,11 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
             Celdas.Add(new CeldaCalendario(dia));
         }
 
-        var faltantes = dias.SelectMany(d => d.Turnos).Where(t => t.Estado == EstadoTurno.Faltante).Select(t => t.Turno).ToList();
+        // Se listan los periodos de datos: es lo que se elige al procesar el turno faltante.
+        var faltantes = dias.SelectMany(d => d.Turnos).Where(t => t.Estado == EstadoTurno.Faltante).Select(t => t.Datos).ToList();
         if (faltantes.Count == 0)
         {
-            Resumen = $"{ProcesoSeleccionado}: sin turnos faltantes en {TituloMes}.";
+            Resumen = $"{ProcesoSeleccionado}: sin ejecuciones faltantes en {TituloMes}.";
         }
         else
         {
@@ -204,14 +206,14 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
                 cierre = "…";
             }
 
-            Resumen = $"{ProcesoSeleccionado}: {faltantes.Count} turno(s) sin procesar en {TituloMes}: {string.Join(", ", faltantes.Take(12))}" +
+            Resumen = $"{ProcesoSeleccionado}: {faltantes.Count} ejecución(es) faltante(s) en {TituloMes}. Datos sin procesar: {string.Join(", ", faltantes.Take(12))}" +
                       cierre + " Un Auditor o Administrador puede procesarlos desde el menú del proceso.";
         }
 
-        var porEjecutar = dias.SelectMany(d => d.Turnos).Where(t => t.Estado == EstadoTurno.PorEjecutar).Select(t => t.Turno).ToList();
+        var porEjecutar = dias.SelectMany(d => d.Turnos).Where(t => t.Estado == EstadoTurno.PorEjecutar).Select(t => t.Datos).ToList();
         if (porEjecutar.Count > 0)
         {
-            Resumen += $" Por ejecutar en el turno actual: {string.Join(", ", porEjecutar)}.";
+            Resumen += $" Por ejecutar en el turno actual: datos de {string.Join(", ", porEjecutar)}.";
         }
     }
 
@@ -220,13 +222,13 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
         switch (estado)
         {
             case EstadoTurno.Faltante:
-                return "no se procesó (lo procesa un Auditor o Administrador)";
+                return "no se ejecutó en su turno (lo procesa un Auditor o Administrador)";
             case EstadoTurno.PorEjecutar:
-                return "ya terminó: se debe procesar en el turno actual";
+                return "se debe ejecutar en el turno actual";
             case EstadoTurno.EnCurso:
-                return "todavía no termina (se procesa en el turno siguiente)";
+                return "se ejecuta en el T3 del domingo (bloque del fin de semana)";
             case EstadoTurno.PorOcurrir:
-                return "todavía no empieza";
+                return "el turno todavía no empieza";
             default:
                 return "sin registro (antes de empezar a usar la aplicación)";
         }

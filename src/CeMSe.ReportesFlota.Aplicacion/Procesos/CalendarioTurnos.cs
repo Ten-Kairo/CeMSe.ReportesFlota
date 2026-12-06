@@ -5,52 +5,63 @@ using CeMSe.ReportesFlota.Dominio.Turnos;
 
 namespace CeMSe.ReportesFlota.Aplicacion.Procesos;
 
+/// <summary>Estado de un turno de trabajo del calendario: si en él se ejecutó el proceso de los datos del turno anterior.</summary>
 public enum EstadoTurno
 {
-    /// <summary>Está en el índice de turnos procesados.</summary>
+    /// <summary>Los datos que le tocaba ejecutar ya están en el índice de turnos procesados (verde).</summary>
     Procesado,
 
-    /// <summary>Ya pasó el turno en que se debía procesar y no se procesó: lo procesa un Auditor o Administrador (rojo).</summary>
+    /// <summary>
+    /// Terminó el turno en que se debían ejecutar los datos y no se ejecutaron (rojo): los procesa un Auditor o
+    /// Administrador.
+    /// </summary>
     Faltante,
 
-    /// <summary>Todavía no termina; se procesará en el turno siguiente (gris).</summary>
+    /// <summary>
+    /// El turno ya empezó, pero sus datos se ejecutan más tarde (gris): el domingo, las secciones T1 y T2 antes del T3,
+    /// porque el T3 del domingo ejecuta el bloque del fin de semana.
+    /// </summary>
     EnCurso,
 
-    /// <summary>
-    /// Acaba de terminar y se debe procesar en el turno actual (amarillo). El domingo en la noche también los turnos
-    /// del bloque del fin de semana (<see cref="PoliticaTurnos.BloqueEnCurso"/>).
-    /// </summary>
+    /// <summary>Los datos se deben ejecutar en el turno actual y todavía no se ejecutan (amarillo).</summary>
     PorEjecutar,
 
-    /// <summary>Antes del primer turno procesado de ese proceso (no se exige).</summary>
+    /// <summary>Datos anteriores al primer turno procesado de ese proceso: no se exigen (sin color).</summary>
     SinRegistro,
 
-    /// <summary>Todavía no empieza.</summary>
+    /// <summary>El turno de trabajo todavía no empieza (gris).</summary>
     PorOcurrir,
 }
 
 public enum EstadoDia
 {
-    /// <summary>Los tres turnos se procesaron (verde).</summary>
+    /// <summary>Se ejecutaron los tres turnos (verde).</summary>
     Completo,
 
-    /// <summary>Falta al menos un turno ya terminado (rojo).</summary>
+    /// <summary>Falta al menos una ejecución (rojo).</summary>
     Incompleto,
 
-    /// <summary>Hoy, o días con turnos aún en curso o por ejecutar y nada faltante.</summary>
+    /// <summary>Hoy, o días con ejecuciones por hacer y nada faltante.</summary>
     EnCurso,
 
     /// <summary>Antes de que empezara a usarse el proceso, o días futuros.</summary>
     SinRegistro,
 }
 
-/// <param name="Registro">Quién lo procesó, cuándo y con qué archivo (null si no está procesado).</param>
-public sealed record TurnoDelDia(Turno Turno, EstadoTurno Estado, TurnoRegistrado? Registro);
+/// <param name="Turno">El turno de trabajo (la sección del calendario).</param>
+/// <param name="Datos">El periodo de datos que ese turno ejecuta: el turno anterior.</param>
+/// <param name="Registro">Quién ejecutó esos datos, cuándo y con qué archivo (null si no se han ejecutado).</param>
+public sealed record TurnoDelDia(Turno Turno, EstadoTurno Estado, TurnoRegistrado? Registro)
+{
+    public Turno Datos => Turno.Anterior();
+}
 
 public sealed record DiaCalendario(DateOnly Fecha, EstadoDia Estado, IReadOnlyList<TurnoDelDia> Turnos);
 
 /// <summary>
-/// Calendario de turnos de un proceso (CA-02): por día operativo, si sus tres turnos se procesaron.
+/// Calendario de turnos de un proceso (CA-02). Cada sección es un <b>turno de trabajo</b>, y cada turno ejecuta los
+/// datos del turno anterior (el T1 de las 07:00 ejecuta los datos de 23:00 a 06:59). El color dice si ese turno ya
+/// ejecutó sus datos. El domingo en la noche, el T3 ejecuta el bloque del fin de semana (sábado T3, domingo T1 y T2).
 /// Sale del índice de turnos procesados, que es rápido de leer; la evidencia formal sigue siendo la auditoría.
 /// Lo ven todos los niveles (<see cref="Permiso.VerCalendario"/>); solo hace falta una sesión iniciada.
 /// </summary>
@@ -90,14 +101,13 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
         }
 
         var ahora = reloj.Ahora;
-        var porEjecutar = TurnosPorEjecutar(ahora);
 
         var dias = new List<DiaCalendario>();
         for (var fecha = new DateOnly(anio, mes, 1); fecha.Month == mes; fecha = fecha.AddDays(1))
         {
             var turnos = new[] { Turno.Matutino, Turno.Vespertino, Turno.Nocturno }
                 .Select(n => new Turno(fecha, n))
-                .Select(t => Estado(t, porInicio.GetValueOrDefault(t.Inicio), primero, ahora, porEjecutar))
+                .Select(t => Estado(t, porInicio.GetValueOrDefault(t.Anterior().Inicio), primero, ahora))
                 .ToList();
             dias.Add(new DiaCalendario(fecha, EstadoDelDia(turnos), turnos));
         }
@@ -106,42 +116,52 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
     }
 
     /// <summary>
-    /// Los turnos que se deben procesar en el turno actual: el que acaba de terminar (el turno siguiente procesa la
-    /// información del anterior) y, el domingo en la noche, los tres del bloque del fin de semana.
+    /// El turno en que se deben ejecutar los datos de <paramref name="datos"/>: normalmente el turno siguiente; para el
+    /// sábado T3 y el domingo T1 y T2, el T3 del domingo (bloque del fin de semana, <see cref="BloqueDominical"/>).
     /// </summary>
-    private static HashSet<Turno> TurnosPorEjecutar(DateTime ahora)
+    public static Turno TurnoDeEjecucion(Turno datos)
     {
-        var turnos = new HashSet<Turno> { Turno.DeMomento(ahora).Anterior() };
-        if (PoliticaTurnos.BloqueEnCurso(ahora) is { } bloque)
+        ArgumentNullException.ThrowIfNull(datos);
+        var dia = datos.FechaOperativa.DayOfWeek;
+        if (dia == DayOfWeek.Saturday && datos.Numero == Turno.Nocturno)
         {
-            turnos.UnionWith(bloque.Turnos);
+            return new Turno(datos.FechaOperativa.AddDays(1), Turno.Nocturno);
         }
-
-        return turnos;
+        else if (dia == DayOfWeek.Sunday && datos.Numero != Turno.Nocturno)
+        {
+            return new Turno(datos.FechaOperativa, Turno.Nocturno);
+        }
+        else
+        {
+            return DeSiguienteTurno(datos);
+        }
     }
 
-    private static TurnoDelDia Estado(
-        Turno turno, TurnoRegistrado? registro, DateTime? primero, DateTime ahora, HashSet<Turno> porEjecutar)
+    private static Turno DeSiguienteTurno(Turno turno) => Turno.DeMomento(turno.FinExclusivo);
+
+    private static TurnoDelDia Estado(Turno turno, TurnoRegistrado? registro, DateTime? primero, DateTime ahora)
     {
         if (registro is not null)
         {
             return new TurnoDelDia(turno, EstadoTurno.Procesado, registro);
         }
 
+        var datos = turno.Anterior();
+        var ejecucion = TurnoDeEjecucion(datos);
         EstadoTurno estado;
         if (ahora < turno.Inicio)
         {
             estado = EstadoTurno.PorOcurrir;
         }
-        else if (ahora < turno.FinExclusivo)
+        else if (ahora < ejecucion.Inicio)
         {
-            estado = EstadoTurno.EnCurso;
+            estado = EstadoTurno.EnCurso; // el domingo: sus datos se ejecutan en el T3
         }
-        else if (porEjecutar.Contains(turno))
+        else if (ahora < ejecucion.FinExclusivo)
         {
             estado = EstadoTurno.PorEjecutar;
         }
-        else if (primero is null || turno.Inicio < primero)
+        else if (primero is null || datos.Inicio < primero)
         {
             estado = EstadoTurno.SinRegistro;
         }

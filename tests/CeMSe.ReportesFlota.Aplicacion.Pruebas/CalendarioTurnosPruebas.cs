@@ -5,6 +5,7 @@ using CeMSe.ReportesFlota.Dominio.Turnos;
 
 namespace CeMSe.ReportesFlota.Aplicacion.Pruebas;
 
+/// <summary>Cada sección del calendario es un turno de trabajo, que ejecuta los datos del turno anterior.</summary>
 public class CalendarioTurnosPruebas
 {
     private sealed class Reloj(DateTime ahora) : Puertos.IReloj
@@ -12,96 +13,104 @@ public class CalendarioTurnosPruebas
         public DateTime Ahora => ahora;
     }
 
+    /// <summary>Registro de los datos del turno (fecha, número) ya procesados.</summary>
     private static TurnoRegistrado Procesado(DateOnly fecha, int numero, string proceso = "Viajes")
     {
         var turno = new Turno(fecha, numero);
         return new TurnoRegistrado(proceso, turno.Inicio, turno.ToString(), null, "h", "oper", turno.FinExclusivo.AddMinutes(10), "x.xlsx");
     }
 
+    private static IReadOnlyList<DiaCalendario> Mes(IndiceEnMemoria indice, DateTime ahora, int mes = 11) =>
+        new CalendarioTurnos(indice, IndiceEnMemoria.SesionDe(NivelAcceso.Operador), new Reloj(ahora)).Mes("Viajes", 2026, mes).Valor!;
+
+    [Fact]
+    public void A_las_20_horas_el_T1_que_ejecuto_el_T3_de_ayer_esta_en_verde_el_T2_en_amarillo_y_el_T3_en_gris()
+    {
+        var indice = new IndiceEnMemoria();
+        indice.Turnos.Add(Procesado(new DateOnly(2026, 12, 4), Turno.Nocturno)); // datos de 23:00 del 4 a 06:59 del 5
+
+        var dias = Mes(indice, new DateTime(2026, 12, 5, 20, 0, 0), 12);
+
+        Assert.Equal([EstadoTurno.Procesado, EstadoTurno.PorEjecutar, EstadoTurno.PorOcurrir], dias[4].Turnos.Select(t => t.Estado));
+        Assert.Equal(new Turno(new DateOnly(2026, 12, 4), Turno.Nocturno), dias[4].Turnos[0].Datos);
+        Assert.Equal(EstadoDia.EnCurso, dias[4].Estado);
+    }
+
     [Fact]
     public void Marca_completo_incompleto_en_curso_y_sin_registro()
     {
         var indice = new IndiceEnMemoria();
-        var dia10 = new DateOnly(2026, 11, 10);
-        indice.Turnos.AddRange([Procesado(dia10, 1), Procesado(dia10, 2), Procesado(dia10, 3)]); // completo
-        indice.Turnos.AddRange([Procesado(dia10.AddDays(1), 1), Procesado(dia10.AddDays(1), 3)]); // falta el T2
-        indice.Turnos.Add(Procesado(dia10.AddDays(1), 1, "Incidencias")); // otro proceso: no cuenta
-        var ahora = new DateTime(2026, 11, 12, 16, 0, 0); // día 12, durante el T2
-        indice.Turnos.Add(Procesado(new DateOnly(2026, 11, 12), 1));
+        indice.Turnos.AddRange([Procesado(new(2026, 11, 9), 3), Procesado(new(2026, 11, 10), 1), Procesado(new(2026, 11, 10), 2)]); // día 10 completo
+        indice.Turnos.AddRange([Procesado(new(2026, 11, 10), 3), Procesado(new(2026, 11, 11), 2), Procesado(new(2026, 11, 11), 3)]); // día 11: el T2 no ejecutó el T1
+        indice.Turnos.Add(Procesado(new(2026, 11, 11), 1, "Incidencias")); // otro proceso: no cuenta
 
-        var resultado = new CalendarioTurnos(indice, IndiceEnMemoria.SesionDe(NivelAcceso.Auditor), new Reloj(ahora)).Mes("Viajes", 2026, 11);
+        var resultado = new CalendarioTurnos(indice, IndiceEnMemoria.SesionDe(NivelAcceso.Auditor),
+            new Reloj(new DateTime(2026, 11, 12, 16, 0, 0))).Mes("Viajes", 2026, 11);
 
         Assert.True(resultado.Exitoso);
         var dias = resultado.Valor!;
         Assert.Equal(30, dias.Count);
-        Assert.Equal(EstadoDia.SinRegistro, dias[8].Estado);  // día 9, antes del primer turno procesado
-        Assert.Equal(EstadoDia.Completo, dias[9].Estado);     // día 10
-        Assert.Equal(EstadoDia.Incompleto, dias[10].Estado);  // día 11
-        Assert.Equal(EstadoTurno.Faltante, dias[10].Turnos[1].Estado);
-        Assert.Equal(EstadoDia.EnCurso, dias[11].Estado);     // día 12: T1 hecho, T2 y T3 sin terminar
-        Assert.Equal([EstadoTurno.Procesado, EstadoTurno.EnCurso, EstadoTurno.PorOcurrir], dias[11].Turnos.Select(t => t.Estado));
+        Assert.Equal(EstadoDia.SinRegistro, dias[8].Estado); // día 9: datos anteriores al primero procesado
         Assert.Equal(EstadoTurno.SinRegistro, dias[8].Turnos[0].Estado);
-        Assert.Equal(EstadoDia.SinRegistro, dias[20].Estado); // día 21, futuro
+        Assert.Equal(EstadoDia.Completo, dias[9].Estado);
+        Assert.Equal(EstadoDia.Incompleto, dias[10].Estado);
+        Assert.Equal(EstadoTurno.Faltante, dias[10].Turnos[1].Estado);
+        Assert.Equal(EstadoDia.EnCurso, dias[11].Estado);
+        Assert.Equal([EstadoTurno.Procesado, EstadoTurno.PorEjecutar, EstadoTurno.PorOcurrir], dias[11].Turnos.Select(t => t.Estado));
         Assert.All(dias[20].Turnos, t => Assert.Equal(EstadoTurno.PorOcurrir, t.Estado));
+        Assert.Equal(EstadoDia.SinRegistro, dias[20].Estado);
         Assert.Equal("oper", dias[9].Turnos[0].Registro!.Usuario);
     }
 
     [Fact]
-    public void El_bloque_dominical_deja_completos_el_sabado_T3_y_el_domingo_T1_T2()
+    public void El_turno_que_termino_sin_ejecutar_falta_y_el_actual_esta_por_ejecutar()
+    {
+        var indice = new IndiceEnMemoria();
+        indice.Turnos.Add(Procesado(new(2026, 11, 10), 1));
+
+        var dias = Mes(indice, new DateTime(2026, 11, 11, 8, 0, 0)); // miércoles 11, durante el T1
+
+        // Día 10: el T1 ejecuta datos previos al primero (sin registro), el T2 ejecutó el T1 y el T3 no ejecutó el T2.
+        Assert.Equal([EstadoTurno.SinRegistro, EstadoTurno.Procesado, EstadoTurno.Faltante], dias[9].Turnos.Select(t => t.Estado));
+        Assert.Equal([EstadoTurno.PorEjecutar, EstadoTurno.PorOcurrir, EstadoTurno.PorOcurrir], dias[10].Turnos.Select(t => t.Estado));
+        Assert.Equal(EstadoDia.Incompleto, dias[9].Estado);
+    }
+
+    [Fact]
+    public void Sin_turnos_procesados_el_turno_actual_esta_por_ejecutar()
+    {
+        var dias = Mes(new IndiceEnMemoria(), new DateTime(2026, 11, 11, 16, 0, 0));
+
+        Assert.Equal([EstadoTurno.SinRegistro, EstadoTurno.PorEjecutar, EstadoTurno.PorOcurrir], dias[10].Turnos.Select(t => t.Estado));
+        Assert.Equal(EstadoDia.EnCurso, dias[10].Estado);
+    }
+
+    [Fact]
+    public void El_bloque_dominical_deja_completos_el_sabado_y_el_domingo()
     {
         var indice = new IndiceEnMemoria();
         var bloque = new BloqueDominical(new DateOnly(2026, 11, 29));
         indice.Turnos.AddRange(bloque.Turnos.Select(t => Procesado(t.FechaOperativa, t.Numero)));
-        indice.Turnos.AddRange([Procesado(new DateOnly(2026, 11, 28), 1), Procesado(new DateOnly(2026, 11, 28), 2)]);
-        indice.Turnos.Add(Procesado(new DateOnly(2026, 11, 29), 3));
+        indice.Turnos.AddRange([Procesado(new(2026, 11, 27), 3), Procesado(new(2026, 11, 28), 1), Procesado(new(2026, 11, 28), 2)]);
 
-        var dias = new CalendarioTurnos(indice, IndiceEnMemoria.SesionDe(NivelAcceso.Administrador),
-            new Reloj(new DateTime(2026, 11, 30, 8, 0, 0))).Mes("Viajes", 2026, 11).Valor!;
+        var dias = Mes(indice, new DateTime(2026, 11, 30, 8, 0, 0));
 
         Assert.Equal(EstadoDia.Completo, dias[27].Estado); // sábado 28
         Assert.Equal(EstadoDia.Completo, dias[28].Estado); // domingo 29
     }
 
     [Fact]
-    public void El_turno_que_acaba_de_terminar_esta_por_ejecutar_y_los_anteriores_sin_procesar_faltan()
+    public void El_domingo_de_dia_los_datos_esperan_al_T3_y_en_la_noche_estan_por_ejecutar()
     {
         var indice = new IndiceEnMemoria();
-        var dia = new DateOnly(2026, 11, 10);
-        indice.Turnos.Add(Procesado(dia, 1));
-        var ahora = new DateTime(2026, 11, 11, 8, 0, 0); // miércoles 11, durante el T1: se procesa el T3 del día 10
+        indice.Turnos.Add(Procesado(new(2026, 11, 28), 1));
 
-        var dias = new CalendarioTurnos(indice, IndiceEnMemoria.SesionDe(NivelAcceso.Operador), new Reloj(ahora)).Mes("Viajes", 2026, 11).Valor!;
+        var mediodia = Mes(indice, new DateTime(2026, 11, 29, 12, 0, 0));
+        Assert.Equal([EstadoTurno.EnCurso, EstadoTurno.PorOcurrir, EstadoTurno.PorOcurrir], mediodia[28].Turnos.Select(t => t.Estado));
+        Assert.Equal(EstadoTurno.Faltante, mediodia[27].Turnos[2].Estado); // sábado: el T3 no ejecutó el T2
 
-        Assert.Equal(
-            [EstadoTurno.Procesado, EstadoTurno.Faltante, EstadoTurno.PorEjecutar],
-            dias[9].Turnos.Select(t => t.Estado)); // T1 hecho, T2 se debió procesar en el T3 (rojo), T3 se procesa ahora (amarillo)
-        Assert.Equal([EstadoTurno.EnCurso, EstadoTurno.PorOcurrir, EstadoTurno.PorOcurrir], dias[10].Turnos.Select(t => t.Estado));
-        Assert.Equal(EstadoDia.Incompleto, dias[9].Estado);
-    }
-
-    [Fact]
-    public void Sin_turnos_procesados_el_que_acaba_de_terminar_tambien_esta_por_ejecutar()
-    {
-        var dias = new CalendarioTurnos(new IndiceEnMemoria(), IndiceEnMemoria.SesionDe(NivelAcceso.Operador),
-            new Reloj(new DateTime(2026, 11, 11, 16, 0, 0))).Mes("Viajes", 2026, 11).Valor!;
-
-        Assert.Equal([EstadoTurno.PorEjecutar, EstadoTurno.EnCurso, EstadoTurno.PorOcurrir], dias[10].Turnos.Select(t => t.Estado));
-        Assert.Equal(EstadoTurno.SinRegistro, dias[9].Turnos[2].Estado); // antes del primer turno procesado no se exige
-        Assert.Equal(EstadoDia.EnCurso, dias[10].Estado);
-    }
-
-    [Fact]
-    public void El_domingo_en_la_noche_el_bloque_del_fin_de_semana_esta_por_ejecutar()
-    {
-        var indice = new IndiceEnMemoria();
-        indice.Turnos.Add(Procesado(new DateOnly(2026, 11, 28), 1));
-        var ahora = new DateTime(2026, 11, 29, 23, 30, 0); // T3 del domingo 29
-
-        var dias = new CalendarioTurnos(indice, IndiceEnMemoria.SesionDe(NivelAcceso.Operador), new Reloj(ahora)).Mes("Viajes", 2026, 11).Valor!;
-
-        Assert.Equal(EstadoTurno.Faltante, dias[27].Turnos[1].Estado);    // sábado T2: ya pasó su turno
-        Assert.Equal(EstadoTurno.PorEjecutar, dias[27].Turnos[2].Estado); // sábado T3
-        Assert.Equal([EstadoTurno.PorEjecutar, EstadoTurno.PorEjecutar, EstadoTurno.EnCurso], dias[28].Turnos.Select(t => t.Estado));
+        var noche = Mes(indice, new DateTime(2026, 11, 29, 23, 30, 0));
+        Assert.All(noche[28].Turnos, t => Assert.Equal(EstadoTurno.PorEjecutar, t.Estado));
     }
 
     [Theory]
