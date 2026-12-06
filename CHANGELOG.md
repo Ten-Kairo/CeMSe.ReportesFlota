@@ -10,6 +10,11 @@ Cada versión se publica con `publicar.ps1`, que agrega aquí sus notas. En GitH
 
 <!-- versiones -->
 
+## [2.2.0] - 2026-12-05
+
+- El Calendario de turnos lo ven todos los niveles (Operador, Auditor y Administrador).
+- Etiquetas nuevas: Reporte de viajes (nacional_viajes), Reporte de Lertek (nacional_conduccion_eficiente) y Reporte de Gorila (Lista de alarmas).
+
 ## [2.1.3] - 2026-12-01
 
 - Código más legible: las condiciones se escriben con if / else y switch en lugar de formas abreviadas. Sin cambios de funcionamiento.

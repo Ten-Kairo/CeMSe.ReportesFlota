@@ -645,3 +645,4 @@ dotnet publish src/CeMSe.ReportesFlota.UI -c Release -o dist/CeMSe.ReportesFlota
 | 2026-12-01 | Versión **2.1.3** publicada con `publicar.ps1` (cambios en CHANGELOG.md) |
 | 2026-12-02 | El Calendario de turnos lo ven todos los niveles: permiso nuevo `Permiso.VerCalendario` (todos), que usan `CalendarioTurnos.Mes` y el menú de `PrincipalVistaModelo`; la Auditoría sigue con `LeerAuditoria`. Pruebas: matriz de permisos, calendario por nivel y sin sesión, menú del Operador (§2, §3.2, §5.1) |
 | 2026-12-05 | Etiquetas de las pantallas de proceso, a pedido del solicitante: "Reporte de viajes (nacional_viajes)", "Reporte de Lertek (nacional_conduccion_eficiente)" y "Reporte de Gorila (Lista de alarmas)". Mismos nombres en los títulos de los diálogos para elegir archivo, en la explicación de Incidencias y en el aviso de archivo faltante de Gorila (`ProcesoVistaModelos`) (§5.1) |
+| 2026-12-05 | Versión **2.2.0** publicada con `publicar.ps1` (cambios en CHANGELOG.md) |
