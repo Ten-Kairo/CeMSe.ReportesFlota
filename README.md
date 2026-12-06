@@ -22,7 +22,7 @@ Aplicación de escritorio en C# (.NET 10, WPF + MVVM) para sanitizar, validar y 
 | Inicio | Todos | Avisos: exe distinto del de la carpeta del exe más reciente, exe más antiguo que el que ya usó la carpeta, copias en conflicto de OneDrive (Administrador) |
 | Viajes, Incidencias | Todos | Procesan un turno (o el bloque del domingo) y guardan la salida y su archivo de control |
 | Salud de equipo | Todos | GPS + cámaras + utilización de flotilla → `Salud de equipo <fecha hora>.xlsx` |
-| Calendario de turnos | Auditor, Administrador | Por día, un cuadro con un color por turno: procesado, faltante o por ocurrir |
+| Calendario de turnos | Todos | Por día, un cuadro con un color por turno: procesado, faltante o por ocurrir |
 | Auditoría | Auditor, Administrador | Bitácora cifrada con filtros, revisión de la cadena y exportación a Excel |
 | Flotillas | Auditor, Administrador | Catálogo de flotillas; reemplazo completo desde Excel |
 | Usuarios | Administrador (el Auditor solo consulta) | Altas, niveles, contraseñas temporales, activar o desactivar, máquinas autorizadas |

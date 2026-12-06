@@ -192,6 +192,8 @@ public class FlujoAccesoPruebas
 
         var principal = Assert.IsType<PrincipalVistaModelo>(app.Pantalla);
         Assert.DoesNotContain(principal.Modulos, m => m.Titulo == "Usuarios");
+        Assert.Equal(["Inicio", "Viajes", "Incidencias", "Salud de equipo", "Calendario de turnos", "Mi contraseña"],
+            principal.Modulos.Select(m => m.Titulo)); // el Operador ve el calendario, no la Auditoría
     }
 
     [Fact]

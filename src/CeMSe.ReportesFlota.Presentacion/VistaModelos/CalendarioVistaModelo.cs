@@ -78,7 +78,7 @@ public sealed record CeldaCalendario(DiaCalendario? Dia)
 }
 
 /// <summary>
-/// Módulo "Calendario de turnos" (Auditor y Administrador): por proceso y mes, cada día en verde si sus tres turnos
+/// Módulo "Calendario de turnos" (todos los niveles): por proceso y mes, cada día en verde si sus tres turnos
 /// se procesaron y en rojo si falta alguno ya terminado. Al elegir un día se ve quién procesó cada turno.
 /// Los turnos faltantes los procesa un Auditor o Administrador desde Viajes o Incidencias.
 /// </summary>

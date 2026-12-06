@@ -26,6 +26,9 @@ public enum Permiso
 
     /// <summary>Reemplazar el catálogo de flotillas (Auditor y Administrador).</summary>
     AdministrarFlotillas,
+
+    /// <summary>Ver el calendario de turnos procesados (todos los niveles).</summary>
+    VerCalendario,
 }
 
 /// <summary>Matriz de permisos por nivel. Única fuente de verdad: la UI y los casos de uso la consultan.</summary>
@@ -37,6 +40,7 @@ public static class Permisos
         {
             case Permiso.ProcesarArchivos:
             case Permiso.CambiarContrasenaPropia:
+            case Permiso.VerCalendario:
                 return true;
             case Permiso.LeerAuditoria:
             case Permiso.VerUsuarios:

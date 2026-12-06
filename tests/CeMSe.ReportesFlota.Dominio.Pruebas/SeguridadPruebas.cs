@@ -17,6 +17,9 @@ public class SeguridadPruebas
     [InlineData(NivelAcceso.Administrador, Permiso.VerArchivosDelPrograma, true)]
     [InlineData(NivelAcceso.Auditor, Permiso.VerArchivosDelPrograma, false)]
     [InlineData(NivelAcceso.Operador, Permiso.VerArchivosDelPrograma, false)]
+    [InlineData(NivelAcceso.Operador, Permiso.VerCalendario, true)] // el calendario lo ven todos los niveles
+    [InlineData(NivelAcceso.Auditor, Permiso.VerCalendario, true)]
+    [InlineData(NivelAcceso.Administrador, Permiso.VerCalendario, true)]
     public void Matriz_de_permisos(NivelAcceso nivel, Permiso permiso, bool esperado) =>
         Assert.Equal(esperado, Permisos.Tiene(nivel, permiso));
 

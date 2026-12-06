@@ -127,7 +127,7 @@ Esfuerzo estimado: mediano. Lo más delicado es el log por máquina. Implica rev
 
 **Decisión (2026-11-23):** queda como propuesta futura; faltan definir casos de uso.
 
-**Implementado (2026-11-29)**, con estas definiciones del solicitante: Operador solo el turno recién terminado; Auditor y Administrador cualquier turno ya terminado; el domingo en la noche (T3 del domingo) cualquier nivel procesa del sábado 23:00 al domingo 22:59, en tres archivos o en **uno solo con una sola salida**. Sin sesión paralela de supervisión: el Operador cierra la sesión y entra el Auditor o el Administrador. Nuevo **Calendario de turnos** (verde/rojo por día) para Auditor y Administrador. Detalle en [docs/03 §8.8](03-proceso-viajes.md).
+**Implementado (2026-11-29)**, con estas definiciones del solicitante: Operador solo el turno recién terminado; Auditor y Administrador cualquier turno ya terminado; el domingo en la noche (T3 del domingo) cualquier nivel procesa del sábado 23:00 al domingo 22:59, en tres archivos o en **uno solo con una sola salida**. Sin sesión paralela de supervisión: el Operador cierra la sesión y entra el Auditor o el Administrador. Nuevo **Calendario de turnos** (verde/rojo por día) para Auditor y Administrador; desde el 2026-12-02 lo ven todos los niveles. Detalle en [docs/03 §8.8](03-proceso-viajes.md).
 
 Propuesta analizada (recomendada: A + C). Se implementó A + C, con el bloque del domingo de sábado 23:00 a domingo 22:59:
 

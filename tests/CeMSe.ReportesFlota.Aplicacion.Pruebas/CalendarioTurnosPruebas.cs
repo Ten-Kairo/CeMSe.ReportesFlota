@@ -62,11 +62,22 @@ public class CalendarioTurnosPruebas
         Assert.Equal(EstadoDia.Completo, dias[28].Estado); // domingo 29
     }
 
-    [Fact]
-    public void El_operador_no_ve_el_calendario()
+    [Theory]
+    [InlineData(NivelAcceso.Operador)]
+    [InlineData(NivelAcceso.Auditor)]
+    [InlineData(NivelAcceso.Administrador)]
+    public void Cualquier_nivel_ve_el_calendario(NivelAcceso nivel)
     {
-        var resultado = new CalendarioTurnos(new IndiceEnMemoria(), IndiceEnMemoria.SesionDe(NivelAcceso.Operador),
+        var resultado = new CalendarioTurnos(new IndiceEnMemoria(), IndiceEnMemoria.SesionDe(nivel),
             new Reloj(DateTime.Now)).Mes("Viajes", 2026, 11);
+
+        Assert.True(resultado.Exitoso);
+    }
+
+    [Fact]
+    public void Sin_sesion_no_se_ve_el_calendario()
+    {
+        var resultado = new CalendarioTurnos(new IndiceEnMemoria(), new global::CeMSe.ReportesFlota.Aplicacion.Seguridad.ContextoSesion(), new Reloj(DateTime.Now)).Mes("Viajes", 2026, 11);
 
         Assert.False(resultado.Exitoso);
     }

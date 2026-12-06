@@ -46,15 +46,15 @@ public sealed record DiaCalendario(DateOnly Fecha, EstadoDia Estado, IReadOnlyLi
 /// <summary>
 /// Calendario de turnos de un proceso (CA-02): por día operativo, si sus tres turnos se procesaron.
 /// Sale del índice de turnos procesados, que es rápido de leer; la evidencia formal sigue siendo la auditoría.
-/// Solo Auditor y Administrador.
+/// Lo ven todos los niveles (<see cref="Permiso.VerCalendario"/>); solo hace falta una sesión iniciada.
 /// </summary>
 public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contexto, IReloj reloj)
 {
     public ResultadoOperacion<IReadOnlyList<DiaCalendario>> Mes(string proceso, int anio, int mes)
     {
-        if (contexto.Actual?.Puede(Permiso.LeerAuditoria) != true)
+        if (contexto.Actual is not { } sesion || !sesion.Puede(Permiso.VerCalendario))
         {
-            return Resultado.Fallido<IReadOnlyList<DiaCalendario>>("Solo el Auditor y el Administrador ven el calendario de turnos.");
+            return Resultado.Fallido<IReadOnlyList<DiaCalendario>>("Inicia sesión para ver el calendario de turnos.");
         }
 
         List<TurnoRegistrado> registros;
