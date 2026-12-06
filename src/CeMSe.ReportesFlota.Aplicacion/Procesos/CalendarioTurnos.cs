@@ -10,11 +10,17 @@ public enum EstadoTurno
     /// <summary>Está en el índice de turnos procesados.</summary>
     Procesado,
 
-    /// <summary>Ya terminó y no se procesó: lo debe procesar un Auditor o Administrador.</summary>
+    /// <summary>Ya pasó el turno en que se debía procesar y no se procesó: lo procesa un Auditor o Administrador (rojo).</summary>
     Faltante,
 
-    /// <summary>Todavía no termina.</summary>
+    /// <summary>Todavía no termina; se procesará en el turno siguiente (gris).</summary>
     EnCurso,
+
+    /// <summary>
+    /// Acaba de terminar y se debe procesar en el turno actual (amarillo). El domingo en la noche también los turnos
+    /// del bloque del fin de semana (<see cref="PoliticaTurnos.BloqueEnCurso"/>).
+    /// </summary>
+    PorEjecutar,
 
     /// <summary>Antes del primer turno procesado de ese proceso (no se exige).</summary>
     SinRegistro,
@@ -31,7 +37,7 @@ public enum EstadoDia
     /// <summary>Falta al menos un turno ya terminado (rojo).</summary>
     Incompleto,
 
-    /// <summary>Hoy, o días con turnos aún en curso y nada faltante.</summary>
+    /// <summary>Hoy, o días con turnos aún en curso o por ejecutar y nada faltante.</summary>
     EnCurso,
 
     /// <summary>Antes de que empezara a usarse el proceso, o días futuros.</summary>
@@ -84,13 +90,14 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
         }
 
         var ahora = reloj.Ahora;
+        var porEjecutar = TurnosPorEjecutar(ahora);
 
         var dias = new List<DiaCalendario>();
         for (var fecha = new DateOnly(anio, mes, 1); fecha.Month == mes; fecha = fecha.AddDays(1))
         {
             var turnos = new[] { Turno.Matutino, Turno.Vespertino, Turno.Nocturno }
                 .Select(n => new Turno(fecha, n))
-                .Select(t => Estado(t, porInicio.GetValueOrDefault(t.Inicio), primero, ahora))
+                .Select(t => Estado(t, porInicio.GetValueOrDefault(t.Inicio), primero, ahora, porEjecutar))
                 .ToList();
             dias.Add(new DiaCalendario(fecha, EstadoDelDia(turnos), turnos));
         }
@@ -98,7 +105,23 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
         return Resultado.Con<IReadOnlyList<DiaCalendario>>(dias);
     }
 
-    private static TurnoDelDia Estado(Turno turno, TurnoRegistrado? registro, DateTime? primero, DateTime ahora)
+    /// <summary>
+    /// Los turnos que se deben procesar en el turno actual: el que acaba de terminar (el turno siguiente procesa la
+    /// información del anterior) y, el domingo en la noche, los tres del bloque del fin de semana.
+    /// </summary>
+    private static HashSet<Turno> TurnosPorEjecutar(DateTime ahora)
+    {
+        var turnos = new HashSet<Turno> { Turno.DeMomento(ahora).Anterior() };
+        if (PoliticaTurnos.BloqueEnCurso(ahora) is { } bloque)
+        {
+            turnos.UnionWith(bloque.Turnos);
+        }
+
+        return turnos;
+    }
+
+    private static TurnoDelDia Estado(
+        Turno turno, TurnoRegistrado? registro, DateTime? primero, DateTime ahora, HashSet<Turno> porEjecutar)
     {
         if (registro is not null)
         {
@@ -113,6 +136,10 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
         else if (ahora < turno.FinExclusivo)
         {
             estado = EstadoTurno.EnCurso;
+        }
+        else if (porEjecutar.Contains(turno))
+        {
+            estado = EstadoTurno.PorEjecutar;
         }
         else if (primero is null || turno.Inicio < primero)
         {
@@ -136,7 +163,7 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
         {
             return EstadoDia.Completo;
         }
-        else if (turnos.Any(t => t.Estado == EstadoTurno.EnCurso))
+        else if (turnos.Any(t => t.Estado is EstadoTurno.EnCurso or EstadoTurno.PorEjecutar))
         {
             return EstadoDia.EnCurso;
         }

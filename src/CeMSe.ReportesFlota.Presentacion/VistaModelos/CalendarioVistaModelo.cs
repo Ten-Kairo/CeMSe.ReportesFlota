@@ -44,7 +44,7 @@ public sealed record CeldaCalendario(DiaCalendario? Dia)
         }
     }
 
-    /// <summary>"T1 ✓  T2 ✗  T3 ✓": ✓ procesado, ✗ faltante, … en curso, – sin registro.</summary>
+    /// <summary>"T1 ✓  T2 ✗  T3 !": ✓ procesado, ✗ faltante, ! por ejecutar en el turno actual, … todavía no, – sin registro.</summary>
     public string Marcas
     {
         get
@@ -68,6 +68,8 @@ public sealed record CeldaCalendario(DiaCalendario? Dia)
                 return "✓";
             case EstadoTurno.Faltante:
                 return "✗";
+            case EstadoTurno.PorEjecutar:
+                return "!";
             case EstadoTurno.EnCurso:
             case EstadoTurno.PorOcurrir:
                 return "…";
@@ -78,8 +80,9 @@ public sealed record CeldaCalendario(DiaCalendario? Dia)
 }
 
 /// <summary>
-/// Módulo "Calendario de turnos" (todos los niveles): por proceso y mes, cada día en verde si sus tres turnos
-/// se procesaron y en rojo si falta alguno ya terminado. Al elegir un día se ve quién procesó cada turno.
+/// Módulo "Calendario de turnos" (todos los niveles): por proceso y mes, cada día con una sección por turno.
+/// Verde: procesado; rojo: no se procesó; amarillo: se debe procesar en el turno actual; gris: todavía no empieza o
+/// sigue en curso. Al elegir un día se ve quién procesó cada turno.
 /// Los turnos faltantes los procesa un Auditor o Administrador desde Viajes o Incidencias.
 /// </summary>
 public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
@@ -204,6 +207,12 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
             Resumen = $"{ProcesoSeleccionado}: {faltantes.Count} turno(s) sin procesar en {TituloMes}: {string.Join(", ", faltantes.Take(12))}" +
                       cierre + " Un Auditor o Administrador puede procesarlos desde el menú del proceso.";
         }
+
+        var porEjecutar = dias.SelectMany(d => d.Turnos).Where(t => t.Estado == EstadoTurno.PorEjecutar).Select(t => t.Turno).ToList();
+        if (porEjecutar.Count > 0)
+        {
+            Resumen += $" Por ejecutar en el turno actual: {string.Join(", ", porEjecutar)}.";
+        }
     }
 
     private static string Texto(EstadoTurno estado)
@@ -212,8 +221,10 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
         {
             case EstadoTurno.Faltante:
                 return "no se procesó (lo procesa un Auditor o Administrador)";
+            case EstadoTurno.PorEjecutar:
+                return "ya terminó: se debe procesar en el turno actual";
             case EstadoTurno.EnCurso:
-                return "todavía no termina";
+                return "todavía no termina (se procesa en el turno siguiente)";
             case EstadoTurno.PorOcurrir:
                 return "todavía no empieza";
             default:
