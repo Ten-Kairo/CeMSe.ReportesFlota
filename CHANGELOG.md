@@ -10,6 +10,10 @@ Cada versión se publica con `publicar.ps1`, que agrega aquí sus notas. En GitH
 
 <!-- versiones -->
 
+## [2.3.0] - 2026-12-05
+
+- Calendario de turnos con semáforo: verde ejecutado, rojo no se ejecutó, amarillo se debe ejecutar en el turno actual y gris todavía no empieza. Leyenda a un lado del calendario.
+
 ## [2.2.0] - 2026-12-05
 
 - El Calendario de turnos lo ven todos los niveles (Operador, Auditor y Administrador).
