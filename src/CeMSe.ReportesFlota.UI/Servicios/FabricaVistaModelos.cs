@@ -9,4 +9,6 @@ public sealed class FabricaVistaModelos(IServiceProvider servicios) : IFabricaVi
 {
     public T Crear<T>()
         where T : ObservableObject => servicios.GetRequiredService<T>();
+
+    // Prueba de commit.
 }
