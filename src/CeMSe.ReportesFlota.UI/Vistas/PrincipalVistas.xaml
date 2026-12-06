@@ -214,7 +214,7 @@
                     <TextBlock Text="{Binding Numero}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12" />
                     <ItemsControl Grid.Row="1" ItemsSource="{Binding Turnos}" Margin="1,0,1,1">
                       <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -247,7 +247,7 @@
           <StackPanel>
             <TextBlock Text="Cómo leer el calendario" FontWeight="SemiBold" Margin="0,0,0,6" />
             <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#555" Margin="0,0,0,10"
-                       Text="Cada día tiene tres secciones: los turnos de trabajo T1, T2 y T3. En cada turno se ejecutan los datos del turno anterior (el T1 ejecuta los de 23:00 a 06:59). El domingo, el T3 ejecuta el fin de semana." />
+                       Text="Cada día tiene tres secciones: los turnos de trabajo T1, T2 y T3. En cada turno se ejecutan los datos del turno anterior (el T1 ejecuta los de 23:00 a 06:59). El domingo, el T3 ejecuta el fin de semana. Salud de equipo va por día, con una sola sección: amarillo desde las 10:00 y rojo si a las 17:00 no se ejecutó." />
             <DockPanel Margin="0,0,0,8">
               <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="2" Background="#66BB6A" Margin="0,1,8,0" VerticalAlignment="Top" />
               <TextBlock TextWrapping="Wrap" FontSize="12"><Run Text="Verde" FontWeight="SemiBold" /><Run Text=": ejecutado." /></TextBlock>

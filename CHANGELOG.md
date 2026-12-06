@@ -10,6 +10,11 @@ Cada versión se publica con `publicar.ps1`, que agrega aquí sus notas. En GitH
 
 <!-- versiones -->
 
+## [2.4.0] - 2026-12-05
+
+- Calendario: Salud de equipo por día (gris antes de las 10:00, amarillo desde las 10:00, verde ejecutado, rojo si a las 17:00 no se ejecutó).
+- Salud de equipo: el Operador lo ejecuta de 11:00 a 16:00; Auditor y Administrador a cualquier hora. Se puede ejecutar otra vez el mismo día para reemplazar un reporte adelantado.
+
 ## [2.3.1] - 2026-12-05
 
 - Calendario: cada sección es el turno de trabajo que ejecuta los datos del turno anterior; el turno que ya los ejecutó sale en verde.

@@ -7,7 +7,7 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <Company>CeMSe.ReportesFlota</Company>
     <Product>CeMSe.ReportesFlota</Product>
-    <Version>2.3.1</Version>
+    <Version>2.4.0</Version>
     <NeutralLanguage>es-MX</NeutralLanguage>
   </PropertyGroup>
 

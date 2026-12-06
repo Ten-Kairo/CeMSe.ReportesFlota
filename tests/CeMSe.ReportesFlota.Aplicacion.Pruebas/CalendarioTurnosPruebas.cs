@@ -113,6 +113,44 @@ public class CalendarioTurnosPruebas
         Assert.All(noche[28].Turnos, t => Assert.Equal(EstadoTurno.PorEjecutar, t.Estado));
     }
 
+    private static TurnoRegistrado Salud(DateTime cuando, string usuario = "oper") =>
+        new(ProcesarSaludEquipo.NombreProceso, cuando.Date, cuando.ToString("yyyy-MM-dd"), null, string.Empty, usuario, cuando, "s.xlsx");
+
+    [Theory]
+    [InlineData(9, 59, EstadoTurno.PorOcurrir)]
+    [InlineData(10, 0, EstadoTurno.PorEjecutar)]
+    [InlineData(16, 59, EstadoTurno.PorEjecutar)]
+    [InlineData(17, 0, EstadoTurno.Faltante)]
+    public void Salud_de_equipo_va_por_dia_segun_su_horario(int hora, int minuto, EstadoTurno esperado)
+    {
+        var indice = new IndiceEnMemoria();
+        indice.Turnos.Add(Salud(new DateTime(2026, 12, 3, 12, 0, 0)));
+
+        var dias = new CalendarioTurnos(indice, IndiceEnMemoria.SesionDe(NivelAcceso.Operador),
+            new Reloj(new DateTime(2026, 12, 5, hora, minuto, 0))).Mes(ProcesarSaludEquipo.NombreProceso, 2026, 12).Valor!;
+
+        Assert.Equal(esperado, Assert.Single(dias[4].Turnos).Estado);
+        Assert.Equal(EstadoTurno.Procesado, dias[2].Turnos[0].Estado);
+        Assert.Equal(EstadoTurno.Faltante, dias[3].Turnos[0].Estado); // día 4 sin ejecutar
+        Assert.Equal(EstadoTurno.SinRegistro, dias[1].Turnos[0].Estado); // antes de la primera ejecución
+        Assert.Equal(EstadoTurno.PorOcurrir, dias[5].Turnos[0].Estado);
+    }
+
+    [Fact]
+    public void Salud_de_equipo_ejecutado_temprano_queda_en_verde_y_muestra_la_ultima_ejecucion()
+    {
+        var indice = new IndiceEnMemoria();
+        indice.Turnos.Add(Salud(new DateTime(2026, 12, 5, 8, 0, 0), "admin")); // adelantado para una junta
+        indice.Turnos.Add(Salud(new DateTime(2026, 12, 5, 15, 30, 0), "oper")); // el completo, al final del turno
+
+        var dias = new CalendarioTurnos(indice, IndiceEnMemoria.SesionDe(NivelAcceso.Operador),
+            new Reloj(new DateTime(2026, 12, 5, 9, 0, 0))).Mes(ProcesarSaludEquipo.NombreProceso, 2026, 12).Valor!;
+
+        Assert.Equal(EstadoTurno.Procesado, dias[4].Turnos[0].Estado);
+        Assert.Equal("oper", dias[4].Turnos[0].Registro!.Usuario);
+        Assert.Equal(EstadoDia.Completo, dias[4].Estado);
+    }
+
     [Theory]
     [InlineData(NivelAcceso.Operador)]
     [InlineData(NivelAcceso.Auditor)]

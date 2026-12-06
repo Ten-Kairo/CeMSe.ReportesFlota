@@ -113,7 +113,13 @@ Los resúmenes por flotilla y región se harán en **Power BI** a partir del arc
 
 | ID | Duda | Propuesta |
 |---|---|---|
-| S-D01 | ¿Se procesa por turno como Viajes e Incidencias, o cuando se necesite? | ✔ Aceptada (2026-11-29): cuando se necesite; es una foto del momento, no un periodo. No usa el índice de turnos ni el calendario |
+| S-D01 | ¿Se procesa por turno como Viajes e Incidencias, o cuando se necesite? | ✔ Aceptada (2026-11-29): cuando se necesite; es una foto del momento, no un periodo. **Cambio (2026-12-05):** se exige una vez por día y cada ejecución se anota en el índice de turnos con su día, para el Calendario de turnos (ver "Horario y calendario") |
 | S-D02 | Nombre del archivo de salida | ✔ Aceptada (2026-11-29): `Salud de equipo <yyyy-MM-dd HHmm de la hora del proceso>.xlsx` |
-| S-D03 | ¿Quién puede ejecutarlo? | ✔ Aceptada (2026-11-29): cualquier nivel |
+| S-D03 | ¿Quién puede ejecutarlo? | ✔ Aceptada (2026-11-29): cualquier nivel. **Cambio (2026-12-05):** el Operador solo de 11:00 a 15:59; el Auditor y el Administrador, a cualquier hora |
 | S-D04 | La unidad nombrada con el IMEI: ¿se corrige en el sistema de GPS o se mantiene una tabla de equivalencias? | ✔ **Resuelta (2026-11-29):** en operación las unidades vendrán con su nombre convencional. Si aparece un renglón sin número de unidad, se deja en su propio renglón, sin cruzar, y se lista aparte en el resumen del reporte, como en la prueba |
+
+## Horario y calendario (2026-12-05)
+
+- El Operador ejecuta Salud de equipo de **11:00 a 16:00** (a las 16:00 ya no). El Auditor y el Administrador lo ejecutan a cualquier hora, incluso fuera de horario, por ejemplo si urge el reporte para una junta.
+- Se puede ejecutar otra vez el mismo día: así el reporte adelantado se reemplaza al final del turno por el completo. Cada ejecución deja su propio archivo (con la hora en el nombre) y el calendario muestra la última.
+- En el Calendario de turnos, Salud de equipo va **por día**, con una sola sección: **gris** antes de las 10:00; **amarillo** desde las 10:00 si no se ha ejecutado; **verde** cuando se ejecuta (a cualquier hora del día); **rojo** si a las 17:00 no se ejecutó; sin color antes de la primera ejecución registrada.

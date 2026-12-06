@@ -15,11 +15,15 @@ public class ProcesarSaludEquipoPruebas
 
         public string? Error { get; init; }
 
-        public DateTime Ahora => new(2026, 11, 29, 16, 5, 30);
+        public DateTime Ahora { get; init; } = new(2026, 11, 29, 16, 5, 30);
+
+        public Dominio.Seguridad.NivelAcceso Nivel { get; init; } = Dominio.Seguridad.NivelAcceso.Auditor;
+
+        public Seguridad.IndiceEnMemoria Indice { get; } = new();
 
         public Seguridad.FlotillasEnMemoria Flotillas { get; } = new();
 
-        public ProcesarSaludEquipo Caso() => new(this, this, this, this, this, this, Flotillas);
+        public ProcesarSaludEquipo Caso() => new(this, this, this, this, this, this, Flotillas, Indice, Seguridad.IndiceEnMemoria.SesionDe(Nivel));
 
         IReadOnlyList<FilaGps> ILectorReporteGps.Leer(string ruta) => Error is null
             ? [new(2, "4146 MTY", "29/11/2026 10:00:00"), new(3, "860369055162505(404150)", "29/11/2026 10:00:00")]
@@ -94,5 +98,34 @@ public class ProcesarSaludEquipoPruebas
         Assert.False(r.Exitoso);
         Assert.Contains("¿Es el reporte correcto?", r.Errores[0], StringComparison.Ordinal);
         Assert.Null(dobles.Escrito);
+    }
+
+    [Theory]
+    [InlineData(10, 59, false)]
+    [InlineData(11, 0, true)]
+    [InlineData(15, 59, true)]
+    [InlineData(16, 0, false)]
+    public void El_operador_solo_lo_ejecuta_de_11_a_16(int hora, int minuto, bool permitido)
+    {
+        var dobles = new Dobles { Nivel = Dominio.Seguridad.NivelAcceso.Operador, Ahora = new DateTime(2026, 12, 5, hora, minuto, 0) };
+
+        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", "bodega.xlsx", Carpeta, false));
+
+        Assert.Equal(permitido, r.Exitoso);
+    }
+
+    [Theory]
+    [InlineData(Dominio.Seguridad.NivelAcceso.Auditor)]
+    [InlineData(Dominio.Seguridad.NivelAcceso.Administrador)]
+    public void Auditor_y_administrador_lo_ejecutan_fuera_de_horario_y_queda_anotado_con_el_dia(Dominio.Seguridad.NivelAcceso nivel)
+    {
+        var dobles = new Dobles { Nivel = nivel, Ahora = new DateTime(2026, 12, 5, 8, 30, 0) };
+
+        var r = dobles.Caso().Ejecutar(new SolicitudSaludEquipo("gps.xlsx", "camaras.xlsx", "bodega.xlsx", Carpeta, false));
+
+        Assert.True(r.Exitoso, string.Join(" ", r.Errores));
+        var anotado = Assert.Single(dobles.Indice.Turnos);
+        Assert.Equal(ProcesarSaludEquipo.NombreProceso, anotado.Proceso);
+        Assert.Equal(new DateTime(2026, 12, 5), anotado.InicioTurno);
     }
 }

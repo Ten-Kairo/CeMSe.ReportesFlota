@@ -101,6 +101,10 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
         }
 
         var ahora = reloj.Ahora;
+        if (string.Equals(proceso, ProcesarSaludEquipo.NombreProceso, StringComparison.OrdinalIgnoreCase))
+        {
+            return Resultado.Con<IReadOnlyList<DiaCalendario>>(MesDiario(registros, anio, mes, ahora));
+        }
 
         var dias = new List<DiaCalendario>();
         for (var fecha = new DateOnly(anio, mes, 1); fecha.Month == mes; fecha = fecha.AddDays(1))
@@ -113,6 +117,56 @@ public sealed class CalendarioTurnos(IIndiceTurnos indice, ContextoSesion contex
         }
 
         return Resultado.Con<IReadOnlyList<DiaCalendario>>(dias);
+    }
+
+    /// <summary>
+    /// Salud de equipo va por día (<see cref="HorarioSaludEquipo"/>): cada día lleva una sola sección, cuyo turno es el
+    /// T1 de ese día. Verde si se ejecutó ese día (se muestra la última ejecución); gris antes de las 10:00; amarillo desde
+    /// las 10:00 sin ejecutar; rojo si a las 17:00 no se ejecutó; sin color antes de la primera ejecución.
+    /// </summary>
+    private static List<DiaCalendario> MesDiario(List<TurnoRegistrado> registros, int anio, int mes, DateTime ahora)
+    {
+        var porDia = registros
+            .GroupBy(r => DateOnly.FromDateTime(r.InicioTurno))
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Procesado).First());
+        DateOnly? primero = null;
+        if (porDia.Count > 0)
+        {
+            primero = porDia.Keys.Min();
+        }
+
+        var dias = new List<DiaCalendario>();
+        for (var fecha = new DateOnly(anio, mes, 1); fecha.Month == mes; fecha = fecha.AddDays(1))
+        {
+            var turno = new Turno(fecha, Turno.Matutino);
+            EstadoTurno estado;
+            var registro = porDia.GetValueOrDefault(fecha);
+            if (registro is not null)
+            {
+                estado = EstadoTurno.Procesado;
+            }
+            else if (ahora < fecha.ToDateTime(HorarioSaludEquipo.Aviso))
+            {
+                estado = EstadoTurno.PorOcurrir;
+            }
+            else if (ahora < fecha.ToDateTime(HorarioSaludEquipo.Limite))
+            {
+                estado = EstadoTurno.PorEjecutar;
+            }
+            else if (primero is null || fecha < primero)
+            {
+                estado = EstadoTurno.SinRegistro;
+            }
+            else
+            {
+                estado = EstadoTurno.Faltante;
+            }
+
+            var turnos = new List<TurnoDelDia> { new(turno, estado, registro) };
+            dias.Add(new DiaCalendario(fecha, EstadoDelDia(turnos), turnos));
+        }
+
+        return dias;
     }
 
     /// <summary>

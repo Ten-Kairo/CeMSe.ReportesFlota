@@ -55,6 +55,11 @@ public sealed record CeldaCalendario(DiaCalendario? Dia)
             }
             else
             {
+                if (Dia.Turnos.Count == 1)
+                {
+                    return $"Salud de equipo {Marca(Dia.Turnos[0].Estado)}";
+                }
+
                 return string.Join("  ", Dia.Turnos.Select(t => $"T{t.Turno.Numero} {Marca(t.Estado)}"));
             }
         }
@@ -100,7 +105,7 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
         Recargar();
     }
 
-    public IReadOnlyList<string> Procesos { get; } = [ProcesarTurnoViajes.NombreProceso, ProcesarTurnoIncidencias.NombreProceso];
+    public IReadOnlyList<string> Procesos { get; } = [ProcesarTurnoViajes.NombreProceso, ProcesarTurnoIncidencias.NombreProceso, ProcesarSaludEquipo.NombreProceso];
 
     public IReadOnlyList<string> DiasSemana { get; } = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
 
@@ -124,6 +129,9 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
 
     public string TituloMes => Espanol.TextInfo.ToTitleCase(Mes.ToString("MMMM yyyy", Espanol));
 
+    /// <summary>Salud de equipo va por día (una sección), no por turno.</summary>
+    private bool EsDiario => string.Equals(ProcesoSeleccionado, ProcesarSaludEquipo.NombreProceso, StringComparison.Ordinal);
+
     partial void OnProcesoSeleccionadoChanged(string value) => Recargar();
 
     partial void OnCeldaSeleccionadaChanged(CeldaCalendario? value)
@@ -131,6 +139,28 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
         Detalle.Clear();
         if (value?.Dia is not { } dia)
         {
+            return;
+        }
+
+        if (EsDiario)
+        {
+            var t = dia.Turnos[0];
+            var fecha = dia.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (t.Registro is { } ultima)
+            {
+                var quien = "(desconocido)";
+                if (ultima.Usuario is not null)
+                {
+                    quien = ultima.Usuario;
+                }
+
+                Detalle.Add($"Salud de equipo {fecha}: última ejecución por {quien} el {ultima.Procesado.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)} → {Path.GetFileName(ultima.ArchivoSalida)}");
+            }
+            else
+            {
+                Detalle.Add($"Salud de equipo {fecha}: {TextoDiario(t.Estado)}");
+            }
+
             return;
         }
 
@@ -192,6 +222,21 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
             Celdas.Add(new CeldaCalendario(dia));
         }
 
+        if (EsDiario)
+        {
+            var sin = dias.Where(d => d.Turnos[0].Estado == EstadoTurno.Faltante).Select(d => d.Fecha.Day).ToList();
+            if (sin.Count == 0)
+            {
+                Resumen = $"{ProcesoSeleccionado}: sin días faltantes en {TituloMes}.";
+            }
+            else
+            {
+                Resumen = $"{ProcesoSeleccionado}: {sin.Count} día(s) sin ejecutar en {TituloMes}: {string.Join(", ", sin)}.";
+            }
+
+            return;
+        }
+
         // Se listan los periodos de datos: es lo que se elige al procesar el turno faltante.
         var faltantes = dias.SelectMany(d => d.Turnos).Where(t => t.Estado == EstadoTurno.Faltante).Select(t => t.Datos).ToList();
         if (faltantes.Count == 0)
@@ -214,6 +259,21 @@ public sealed partial class CalendarioVistaModelo : FormularioVistaModelo
         if (porEjecutar.Count > 0)
         {
             Resumen += $" Por ejecutar en el turno actual: datos de {string.Join(", ", porEjecutar)}.";
+        }
+    }
+
+    private static string TextoDiario(EstadoTurno estado)
+    {
+        switch (estado)
+        {
+            case EstadoTurno.Faltante:
+                return "no se ejecutó (a las 17:00 seguía sin ejecutar)";
+            case EstadoTurno.PorEjecutar:
+                return "se debe ejecutar hoy, de 11:00 a 16:00";
+            case EstadoTurno.PorOcurrir:
+                return "todavía no es hora (se espera desde las 10:00)";
+            default:
+                return "sin registro (antes de la primera ejecución)";
         }
     }
 
